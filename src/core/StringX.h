@@ -24,6 +24,7 @@
 #include <cstddef> // for ptrdiff_t
 #include <cstdlib> // for malloc
 #include <cstring> // for memset
+#include <sodium/utils.h>
 
 #include "../os/typedefs.h"
 #include "./PwsPlatform.h"
@@ -115,7 +116,7 @@ namespace S_Alloc
 
         if (n > 0) {
           const size_type N = n * sizeof(T);
-          std::memset(p,    0, N);
+          sodium_memzero(p, N);
         }
         std::free(p);
       }

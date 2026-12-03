@@ -39,7 +39,8 @@ using pws_os::CUUID;
 #define V3TAG "LuM3"
 
 PWSfileV3::PWSfileV3(const StringX &filename, RWmode mode, VERSION version)
-: PWSfile(filename, mode), m_HashPasses(1), m_HashMemKiB(1<<20), m_headerWritten(false)
+: PWSfile(filename, mode), m_HashPasses(1), m_HashMemKiB(1<<20), m_headerWritten(false),
+  m_nonce{}, m_key{}
 {
   m_curversion = version;
   m_rawpos = 0;
@@ -47,6 +48,12 @@ PWSfileV3::PWSfileV3(const StringX &filename, RWmode mode, VERSION version)
 
 PWSfileV3::~PWSfileV3()
 {
+  sodium_memzero(m_key, sizeof(m_key));
+  sodium_memzero(m_nonce, sizeof(m_nonce));
+  if (!m_rawdata.empty()) {
+    sodium_memzero(m_rawdata.data(), m_rawdata.size());
+    m_rawdata.clear();
+  }
 }
 
 typedef struct {
@@ -68,6 +75,7 @@ bool PWSfileV3::Argon2HashPass(const StringX &passkey, const struct TAGHDR *tagh
     fprintf(stderr, "ConvertStringNFC failed\n");
     return false;
   }
+  ZeroingByteArray pstrOwner(pstr, ZeroingByteArrayDeleter{passLen + 1});
 
   switch (copytag.Argon2Type) {
     case PWSfileV3::V3_ARGON2_D10:
@@ -99,13 +107,13 @@ bool PWSfileV3::Argon2HashPass(const StringX &passkey, const struct TAGHDR *tagh
       fprintf(stderr, "Argon2 error: unsupported type %u\n", copytag.Argon2Type);
       return false;
   }
-  /* password is cleared by Argon2 */
-  fprintf(stderr, "Argon2%s version=%u outlen=%zu passlen=%zu saltlen=%zu t_cost=%u m_cost=%u nLanes=%u starting...",
-          muchfun.name, muchfun.version, outlen, passLen, saltlen, t_cost, m_cost, nLanes);
+  /* password is cleared by Argon2 and unconditionally wiped by pstrOwner */
+  fprintf(stderr, "Argon2%s version=%u outlen=%zu saltlen=%zu t_cost=%u m_cost=%u nLanes=%u starting...",
+          muchfun.name, muchfun.version, outlen, saltlen, t_cost, m_cost, nLanes);
   argon2_context ctx;
   ctx.out = out;
   ctx.outlen = uint32_t(outlen);
-  ctx.pwd = pstr;
+  ctx.pwd = pstrOwner.get();
   ctx.pwdlen = uint32_t(passLen);
   ctx.salt = salt;
   ctx.saltlen = uint32_t(saltlen);
@@ -129,7 +137,7 @@ bool PWSfileV3::Argon2HashPass(const StringX &passkey, const struct TAGHDR *tagh
   ctx.free_cbk = NULL;
   ctx.flags = ARGON2_FLAG_CLEAR_PASSWORD;
   aret = argon2_ctx(&ctx, muchfun.type);
-  delete[] pstr;
+  pstrOwner.reset();
 
   if (aret != ARGON2_OK) {
     fprintf(stderr, " error: %s\n", argon2_error_message(aret));
@@ -179,7 +187,12 @@ int PWSfileV3::Open(const StringX &passkey)
 int PWSfileV3::AbortClose()
 {
   m_headerWritten = false;
-  m_rawdata.clear();
+  sodium_memzero(m_key, sizeof(m_key));
+  sodium_memzero(m_nonce, sizeof(m_nonce));
+  if (!m_rawdata.empty()) {
+    sodium_memzero(m_rawdata.data(), m_rawdata.size());
+    m_rawdata.clear();
+  }
   return PWSfile::AbortClose();
 }
 
@@ -224,9 +237,22 @@ int PWSfileV3::Close()
     fprintf(stderr, "...fwrite OK for %llu bytes (incl. %zu for encsz)\n",
             static_cast<unsigned long long>(sizeof(encsz)) + ctlen, sizeof(encsz));
     m_headerWritten = false;
+    sodium_memzero(m_key, sizeof(m_key));
+    sodium_memzero(m_nonce, sizeof(m_nonce));
+    if (!m_rawdata.empty()) {
+      sodium_memzero(m_rawdata.data(), m_rawdata.size());
+      m_rawdata.clear();
+    }
     return PWSfile::CloseSync();
   } else { // Read
-    if (m_rawdata.size() == 0) {
+    const bool empty_rawdata = m_rawdata.empty();
+    sodium_memzero(m_key, sizeof(m_key));
+    sodium_memzero(m_nonce, sizeof(m_nonce));
+    if (!empty_rawdata) {
+      sodium_memzero(m_rawdata.data(), m_rawdata.size());
+      m_rawdata.clear();
+    }
+    if (empty_rawdata) {
       fprintf(stderr, "Closing corrupted database\n");
       PWSfile::Close();
       return FAILURE;
@@ -246,7 +272,9 @@ int PWSfileV3::CheckPasskey(const StringX &filename,
   int retval = SUCCESS;
   uint32 nT, nM, nL;
   unsigned char Ptag[ARGON2_TAGLEN];
+  ScopedMemZero wipePtag(Ptag, sizeof(Ptag));
   unsigned char checkHPtag[HPTAGLEN];
+  ScopedMemZero wipeCheckHPtag(checkHPtag, sizeof(checkHPtag));
   PWSfileV3::PTHDR hdr;
 
   if (passkey.empty()) {
@@ -293,7 +321,7 @@ int PWSfileV3::CheckPasskey(const StringX &filename,
                                         sizeof(Ptag), NULL, 0) != 0) {
     fprintf(stderr, "blake2b fail\n");
     retval = PWScore::CRYPTO_ERROR;
-  } else if (memcmp(hdr.HPtag, checkHPtag, sizeof(checkHPtag)) != 0) {
+  } else if (sodium_memcmp(hdr.HPtag, checkHPtag, sizeof(checkHPtag)) != 0) {
     fprintf(stderr, "PWSfileV3::CheckPasskey WRONG_PASSWORD\n");
     retval = PWScore::WRONG_PASSWORD;
   } else {
@@ -301,6 +329,10 @@ int PWSfileV3::CheckPasskey(const StringX &filename,
       *tCOST = nT;
     if (mCOST != NULL)
       *mCOST = nM;
+  }
+
+  if (retval != SUCCESS && aPtag != Ptag) {
+    sodium_memzero(aPtag, sizeof(Ptag));
   }
 
 err:
@@ -332,6 +364,7 @@ int PWSfileV3::WriteHeader()
   int status = PWScore::SUCCESS;
   PWSfileV3::PTHDR hdr;
   unsigned char Ptag[PWSfileV3::ARGON2_TAGLEN];
+  ScopedMemZero wipePtag(Ptag, sizeof(Ptag));
 
   // See formatV3.txt for explanation of what's written here and why
   uint32 NumHashPasses = std::max(m_HashPasses, MIN_HASH_PASSES);
@@ -349,7 +382,7 @@ int PWSfileV3::WriteHeader()
   hdr.taghdr.Argon2Type = V3_ARGON2_D13; // XXX make configurable
   hdr.taghdr.AEAD = V3_AEAD_CHACHA20POLY1305;
   hdr.taghdr.Hash = V3_HASH_BLAKE2B;
-  PWSrand::GetInstance()->GetRandomData(hdr.salt, sizeof(hdr.salt));
+  randombytes_buf(hdr.salt, sizeof(hdr.salt));
   putInt32(&hdr.nPasses[0], NumHashPasses);
   putInt32(&hdr.nMemKiB[0], NumHashMemKiB);
   putInt32(&hdr.nLanes[0], nLanes);
@@ -568,6 +601,7 @@ int PWSfileV3::ReadHeader()
 
   fprintf(stderr, "PWSfileV3::ReadHeader m_rawpos=%zu\n", m_rawpos);
   unsigned char Ptag[ARGON2_TAGLEN];
+  ScopedMemZero wipePtag(Ptag, sizeof(Ptag));
   int status = CheckPasskey(m_filename, m_passkey, m_fd,
                             Ptag, &m_HashPasses, &m_HashMemKiB);
   if (status != SUCCESS) {

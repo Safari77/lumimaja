@@ -24,7 +24,9 @@
 #include <stdarg.h>
 #include <stdalign.h>
 #include <iostream>
+#include <memory>
 #include <vector>
+#include <sodium/utils.h>
 
 #define SaltLength 20
 #define StuffSize 10
@@ -44,6 +46,36 @@
 
 extern void trashMemory(void *buffer, size_t length);
 extern void trashMemory(LPTSTR buffer, size_t length);
+
+class ScopedMemZero {
+public:
+  ScopedMemZero(void *ptr, size_t len) noexcept : m_ptr(ptr), m_len(len) {}
+  ~ScopedMemZero() {
+    if (m_ptr != nullptr && m_len > 0) {
+      sodium_memzero(m_ptr, m_len);
+    }
+  }
+  ScopedMemZero(const ScopedMemZero &) = delete;
+  ScopedMemZero &operator=(const ScopedMemZero &) = delete;
+
+private:
+  void *m_ptr;
+  size_t m_len;
+};
+
+struct ZeroingByteArrayDeleter {
+  size_t len{0};
+  void operator()(unsigned char *p) const noexcept {
+    if (p != nullptr) {
+      if (len > 0) {
+        sodium_memzero(p, len);
+      }
+      delete[] p;
+    }
+  }
+};
+
+using ZeroingByteArray = std::unique_ptr<unsigned char[], ZeroingByteArrayDeleter>;
 
 extern void ConvertString(const StringX &text,
                           unsigned char *&txt, size_t &txtlen);

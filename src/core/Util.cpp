@@ -46,10 +46,8 @@ using namespace std;
 void trashMemory(void *buffer, size_t length)
 {
   ASSERT(buffer != NULL);
-  // {kjp} no point in looping around doing nothing is there?
-  if (length > 0) {
-    std::memset(buffer,    0, length);
-    barrier();
+  if (buffer != nullptr && length > 0) {
+    sodium_memzero(buffer, length);
   }
 }
 #ifdef _WIN32
@@ -88,26 +86,64 @@ bool ConvertStringNFC(const StringX &text,
                       unsigned char *&txt,
                       size_t &txtlen)
 {
-  LPCTSTR txtstr = text.c_str();
-  txtlen = text.length();
-  bool replaced = false;
-  char *mbtxt;
-  mbstate_t mbs = {0};
+  txt = nullptr;
+  txtlen = 0;
 
-  size_t len = wcsrtombs(NULL, &txtstr, 0, &mbs);
-  if (len == (size_t)-1) {
-    txtlen = 0;
+  struct ScopedStringZero {
+    std::string &s;
+    ~ScopedStringZero() {
+      if (!s.empty()) {
+        sodium_memzero(&s[0], s.size());
+      }
+    }
+  };
+
+  std::string u8tmp;
+  u8tmp.reserve(text.length() * 4);
+  ScopedStringZero wipe_u8tmp{u8tmp};
+
+  if constexpr (sizeof(wchar_t) == 4) {
+    for (wchar_t wc : text) {
+      const uint32_t cp = static_cast<uint32_t>(wc);
+      if (cp > 0x10FFFFu || (cp >= 0xD800u && cp <= 0xDFFFu)) {
+        return false;
+      }
+      miniutf::utf8_encode(static_cast<char32_t>(cp), u8tmp);
+    }
+  } else {
+    for (size_t i = 0; i < text.length(); ++i) {
+      const uint32_t w1 = static_cast<uint16_t>(text[i]);
+      if (w1 >= 0xD800u && w1 <= 0xDBFFu) {
+        if (i + 1 >= text.length()) {
+          return false;
+        }
+        const uint32_t w2 = static_cast<uint16_t>(text[++i]);
+        if (w2 < 0xDC00u || w2 > 0xDFFFu) {
+          return false;
+        }
+        const char32_t cp = static_cast<char32_t>(
+            0x10000u + (((w1 - 0xD800u) << 10) | (w2 - 0xDC00u)));
+        miniutf::utf8_encode(cp, u8tmp);
+      } else if (w1 >= 0xDC00u && w1 <= 0xDFFFu) {
+        return false;
+      } else {
+        miniutf::utf8_encode(static_cast<char32_t>(w1), u8tmp);
+      }
+    }
+  }
+
+  bool replaced = false;
+  std::string tonfc(miniutf::nfc(u8tmp, &replaced));
+  ScopedStringZero wipe_tonfc{tonfc};
+  if (replaced) {
     return false;
   }
-  mbtxt = new char[len + 1];
-  len = wcsrtombs(reinterpret_cast<char *>(mbtxt), &txtstr, len, &mbs);
-  mbtxt[len] = '\0';
-  std::string u8tmp = mbtxt;
-  delete[] mbtxt;
-  std::string tonfc(miniutf::nfc(u8tmp, &replaced));
+
   txtlen = tonfc.length();
   txt = new unsigned char[txtlen + 1];
-  memcpy(txt, tonfc.c_str(), txtlen);
+  if (txtlen > 0) {
+    memcpy(txt, tonfc.data(), txtlen);
+  }
   txt[txtlen] = '\0';
   return true;
 }
