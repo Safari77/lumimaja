@@ -1429,15 +1429,15 @@ int PasswordSafeFrame::SaveAs()
   m_core.SetRUEList(RUElist);
 
   int rc = m_core.WriteFile(newfile);
-  m_core.ResetStateAfterSave();
-  m_core.ClearChangedNodes();
 
   if (rc != PWScore::SUCCESS) {
     m_core.SetFileUUID(file_uuid);
     m_core.UnlockFile2(newfile.c_str());
     DisplayFileWriteError(rc, newfile);
-    return PWScore::CANT_OPEN_FILE;
+    return rc;
   }
+  m_core.ResetStateAfterSave();
+  m_core.ClearChangedNodes();
   if (!m_core.GetCurFile().empty())
     m_core.UnlockFile(m_core.GetCurFile().c_str());
 
@@ -2282,13 +2282,18 @@ static void DisplayFileWriteError(int rc, const StringX &fname)
   case PWScore::FAILURE:
     cs_temp = _("Writing Lumimaja database failed!");
     break;
+  case PWScore::ARGON2_FAIL:
+    cs_temp = fname.c_str();
+    cs_temp += wxT("\n\n");
+    cs_temp += wxString::FromUTF8(PWScore::GetReturnValueString(rc).c_str());
+    break;
   case PWScore::CRYPTO_ERROR:
     cs_temp = _("Corrupt Lumimaja database or unsupported cipher/hash");
     break;
   default:
     cs_temp = fname.c_str();
     cs_temp += wxT("\n\n");
-    cs_temp += _("Unknown error");
+    cs_temp += wxString::FromUTF8(PWScore::GetReturnValueString(rc).c_str());
     break;
   }
   wxMessageDialog err(NULL, cs_temp, cs_title, wxOK | wxICON_ERROR);

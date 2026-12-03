@@ -486,7 +486,10 @@ void CSafeCombinationEntry::OnNewDbClick( wxCommandEvent& /* evt */ )
     EndModal(wxID_OK);
   }
   else {
-    wxMessageBox(wxString()<< newfile << wxT("\n\n") << _("Could not open file for writing!"),
+    wxString errmsg = (rc == PWScore::CANT_OPEN_FILE)
+      ? _("Could not open file for writing!")
+      : wxString::FromUTF8(m_core.GetReturnValueString(rc).c_str());
+    wxMessageBox(wxString() << newfile << wxT("\n\n") << errmsg,
                  _("Write Error"), wxOK | wxICON_ERROR, this);
   }
 }

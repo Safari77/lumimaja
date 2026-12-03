@@ -85,6 +85,7 @@ public:
   virtual int Open(const StringX &passkey) = 0;
   virtual int Close();
   virtual int CloseSync(); /* also fsync */
+  virtual int AbortClose(); /* close and discard any temporary write file */
 
   virtual int WriteRecord(const CItemData &item) = 0;
   virtual int ReadRecord(CItemData &item) = 0;

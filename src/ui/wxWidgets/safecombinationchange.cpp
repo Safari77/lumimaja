@@ -284,6 +284,10 @@ void CSafeCombinationChange::OnOkClick( wxCommandEvent& /* evt */ )
       wxMessageDialog err(this, _("Cannot verify old safe combination - file gone?"),
                           _("Error"), wxOK | wxICON_EXCLAMATION);
       err.ShowModal();
+    } else if (rc != PWScore::SUCCESS) {
+      wxMessageDialog err(this, wxString::FromUTF8(m_core.GetReturnValueString(rc).c_str()),
+                          _("Error"), wxOK | wxICON_EXCLAMATION);
+      err.ShowModal();
     } else if (m_confirm != m_newpasswd) {
       wxMessageDialog err(this, _("New safe combination and confirmation do not match"),
                           _("Error"), wxOK | wxICON_EXCLAMATION);
@@ -356,6 +360,10 @@ void CSafeCombinationChange::OnYubibtnClick( wxCommandEvent& /* event */ )
         m_oldresponse.clear();
         m_yubiStatusCtrl->SetForegroundColour(*wxRED);
         m_yubiStatusCtrl->SetLabel(_("YubiKey safe combination incorrect"));
+      } else if (rc != PWScore::SUCCESS) {
+        m_oldresponse.clear();
+        m_yubiStatusCtrl->SetForegroundColour(*wxRED);
+        m_yubiStatusCtrl->SetLabel(wxString::FromUTF8(m_core.GetReturnValueString(rc).c_str()));
       } else {
         m_yubiMixin2.SetPrompt1(_("Enter new safe combination (if any) and click on bottom Yubikey button"));
         m_yubiMixin2.UpdateStatus();
@@ -387,18 +395,22 @@ void CSafeCombinationChange::OnYubibtn2Click( wxCommandEvent& /* event */ )
     // 2. If there's an old response, it should already have been checked, but JIC:
     if (!m_oldresponse.empty()) {
       rc = m_core.CheckPasskey(m_core.GetCurFile(), m_oldresponse);
-      if (rc == PWScore::WRONG_PASSWORD) {
+      if (rc != PWScore::SUCCESS) {
         m_oldresponse.clear();
         m_yubiStatusCtrl->SetForegroundColour(*wxRED);
-        m_yubiStatusCtrl->SetLabel(_("YubiKey safe combination incorrect"));
+        m_yubiStatusCtrl->SetLabel(rc == PWScore::WRONG_PASSWORD
+                                   ? _("YubiKey safe combination incorrect")
+                                   : wxString::FromUTF8(m_core.GetReturnValueString(rc).c_str()));
         return;
       }
     } else {
       // 3. No old response, we can only check the old password
       rc = m_core.CheckPasskey(m_core.GetCurFile(), m_oldpasswd);
-      if (rc == PWScore::WRONG_PASSWORD) {
+      if (rc != PWScore::SUCCESS) {
         m_yubiStatusCtrl->SetForegroundColour(*wxRED);
-        m_yubiStatusCtrl->SetLabel(_("Current safe combination incorrect"));
+        m_yubiStatusCtrl->SetLabel(rc == PWScore::WRONG_PASSWORD
+                                   ? _("Current safe combination incorrect")
+                                   : wxString::FromUTF8(m_core.GetReturnValueString(rc).c_str()));
         return;
       }
     }

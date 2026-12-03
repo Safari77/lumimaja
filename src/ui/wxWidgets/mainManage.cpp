@@ -118,12 +118,16 @@ void PasswordSafeFrame::OnBackupSafe(wxCommandEvent& /*evt*/)
 #endif
 
   if (!backupfile.empty()) {  //i.e. if user didn't cancel
-    if (m_core.WriteFile(backupfile) == PWScore::CANT_OPEN_FILE) {
-      wxMessageBox( wxbf << wxT("\n\n") << _("Could not open file for writing!"),
-                    _("Write Error"), wxOK|wxICON_ERROR, this);
+    const int rc = m_core.WriteFile(backupfile);
+    if (rc != PWScore::SUCCESS) {
+      wxString errmsg = (rc == PWScore::CANT_OPEN_FILE)
+        ? _("Could not open file for writing!")
+        : wxString::FromUTF8(m_core.GetReturnValueString(rc).c_str());
+      wxMessageBox(wxbf << wxT("\n\n") << errmsg,
+                   _("Write Error"), wxOK|wxICON_ERROR, this);
+    } else {
+      prefs->SetPref(PWSprefs::CurrentBackup, backupfile);
     }
-
-    prefs->SetPref(PWSprefs::CurrentBackup, backupfile);
   }
 }
 
@@ -174,10 +178,14 @@ void PasswordSafeFrame::OnRestoreSafe(wxCommandEvent& /*evt*/)
     // clear the data before restoring
     ClearData();
 
-    if (m_core.ReadFile(tostringx(wxbf), passkey, true, MAXTEXTCHARS) == PWScore::CANT_OPEN_FILE) {
-      wxMessageBox(wxbf << wxT("\n\n") << _("Could not open file for reading!"),
-                      _("File Read Error"), wxOK | wxICON_ERROR, this);
-      return /*PWScore::CANT_OPEN_FILE*/;
+    const int rc = m_core.ReadFile(tostringx(wxbf), passkey, true, MAXTEXTCHARS);
+    if (rc != PWScore::SUCCESS) {
+      wxString errmsg = (rc == PWScore::CANT_OPEN_FILE)
+        ? _("Could not open file for reading!")
+        : wxString::FromUTF8(m_core.GetReturnValueString(rc).c_str());
+      wxMessageBox(wxbf << wxT("\n\n") << errmsg,
+                   _("File Read Error"), wxOK | wxICON_ERROR, this);
+      return;
     }
 
     m_core.SetCurFile(wxT(""));    // Force a Save As...

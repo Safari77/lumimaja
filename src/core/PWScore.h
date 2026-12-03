@@ -485,7 +485,7 @@ public:
   void SetHashPasses(uint32 value);
   void SetHashMemKiB(uint32 value);
 
-  const std::string& GetReturnValueString(int ret);
+  static const std::string& GetReturnValueString(int ret);
 
 protected:
   bool m_isAuxCore; // set in c'tor, if true, never update prefs from DB.  

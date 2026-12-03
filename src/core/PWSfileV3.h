@@ -102,6 +102,7 @@ public:
 
   virtual int Open(const StringX &passkey);
   virtual int Close();
+  virtual int AbortClose();
 
   virtual int WriteRecord(const CItemData &item);
   virtual int ReadRecord(CItemData &item);
@@ -124,6 +125,7 @@ public:
 private:
   uint32 m_HashPasses; /* Argon2 t_cost */
   uint32 m_HashMemKiB; /* Argon2 m_cost */
+  bool m_headerWritten;
   uint8_t m_nonce[crypto_aead_chacha20poly1305_NPUBBYTES];
   uint8_t m_key[crypto_aead_chacha20poly1305_KEYBYTES];
 

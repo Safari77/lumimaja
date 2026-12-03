@@ -538,7 +538,7 @@ int PWScore::WriteFile(const StringX &filename, const bool bUpdateSig,
     }
   }
   catch (...) {
-    out->Close();
+    out->AbortClose();
     fprintf(stderr, "catch PWScore::WriteFile\n");
     delete out;
     return FAILURE;
@@ -546,6 +546,10 @@ int PWScore::WriteFile(const StringX &filename, const bool bUpdateSig,
   status = out->Close();
   fprintf(stderr, "PWScore::WriteFile out->CloseSync=%d\n", status);
   delete out;
+
+  if (status != PWSfile::SUCCESS) {
+    return status;
+  }
 
   // Again update info only if CURRENT_VERSION
   if (version == PWSfile::VCURRENT) {

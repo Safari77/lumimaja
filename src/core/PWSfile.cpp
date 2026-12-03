@@ -61,7 +61,7 @@ PWSfile::PWSfile(const StringX &filename, RWmode mode)
 
 PWSfile::~PWSfile()
 {
-  Close(); // idempotent
+  AbortClose(); // idempotent; discards any uncommitted temporary write file
 }
 
 PWSfile::HeaderRecord::HeaderRecord()
@@ -145,20 +145,28 @@ void PWSfile::FOpen()
   m_fileLength = pws_os::fileLength(m_fd);
 }
 
+int PWSfile::AbortClose()
+{
+  if (m_fd != NULL) {
+    fclose(m_fd);
+    m_fd = NULL;
+  }
+  if (!m_filename_tmp.empty()) {
+    pws_os::DeleteAFile(m_filename_tmp.c_str());
+    m_filename_tmp.clear();
+  }
+  return SUCCESS;
+}
+
 int PWSfile::Close()
 {
   fprintf(stderr, "PWSfile::Close m_filename=[%ls] m_filename_tmp=[%ls]\n",
          stringx2std(m_filename).c_str(), m_filename_tmp.c_str());
+  if (m_rw == Write) {
+    return AbortClose();
+  }
   if (m_fd != NULL) {
-    fflush(m_fd);
     fclose(m_fd);
-    if (m_filename_tmp.size()) {
-      if (pws_os::RenameFile(m_filename_tmp.c_str(),
-                             m_filename.c_str()) == false) {
-        fprintf(stderr, "PWSfile::Close rename error: %s\n", strerror(errno));
-      }
-      m_filename_tmp.clear();
-    }
     m_fd = NULL;
   }
   return SUCCESS;
@@ -173,18 +181,23 @@ int PWSfile::CloseSync()
   fprintf(stderr, "PWSfile::CloseSync m_filename=[%ls] m_filename_tmp=[%ls]\n",
          stringx2std(m_filename).c_str(), m_filename_tmp.c_str());
   if (m_fd != NULL) {
-    if (fflush(m_fd)) ret = FAILURE;
-    if (fsync(fileno(m_fd)) == -1) ret = FAILURE;
-    if (fclose(m_fd)) ret = FAILURE;
-    if (m_filename_tmp.size()) {
-      if (pws_os::RenameFile(m_filename_tmp.c_str(),
-                             m_filename.c_str()) == false) {
-        fprintf(stderr, "PWSfile::CloseSync rename error: %s\n", strerror(errno));
-        ret = FAILURE;
+    if (fflush(m_fd) != 0) ret = FAILURE;
+    if (ret == SUCCESS && fsync(fileno(m_fd)) == -1) ret = FAILURE;
+    if (fclose(m_fd) != 0) ret = FAILURE;
+    m_fd = NULL;
+    if (!m_filename_tmp.empty()) {
+      if (ret == SUCCESS) {
+        if (pws_os::RenameFile(m_filename_tmp.c_str(),
+                               m_filename.c_str()) == false) {
+          fprintf(stderr, "PWSfile::CloseSync rename error: %s\n", strerror(errno));
+          pws_os::DeleteAFile(m_filename_tmp.c_str());
+          ret = FAILURE;
+        }
+      } else {
+        pws_os::DeleteAFile(m_filename_tmp.c_str());
       }
       m_filename_tmp.clear();
     }
-    m_fd = NULL;
   }
   return ret;
 }

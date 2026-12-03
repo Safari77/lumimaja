@@ -39,7 +39,7 @@ using pws_os::CUUID;
 #define V3TAG "LuM3"
 
 PWSfileV3::PWSfileV3(const StringX &filename, RWmode mode, VERSION version)
-: PWSfile(filename, mode), m_HashPasses(1), m_HashMemKiB(1<<20)
+: PWSfile(filename, mode), m_HashPasses(1), m_HashMemKiB(1<<20), m_headerWritten(false)
 {
   m_curversion = version;
   m_rawpos = 0;
@@ -176,6 +176,13 @@ int PWSfileV3::Open(const StringX &passkey)
   return status;
 }
 
+int PWSfileV3::AbortClose()
+{
+  m_headerWritten = false;
+  m_rawdata.clear();
+  return PWSfile::AbortClose();
+}
+
 int PWSfileV3::Close()
 {
   PWS_LOGIT;
@@ -188,31 +195,35 @@ int PWSfileV3::Close()
 
   // Write or verify HMAC, depending on RWmode.
   if (m_rw == Write) {
-    unsigned long long ctlen;
+    if (!m_headerWritten) {
+      AbortClose();
+      return FAILURE;
+    }
+
+    unsigned long long ctlen = 0;
     ENCSIZEHDR encsz;
-    uint8_t *ct;
 
     putInt64(reinterpret_cast<unsigned char *>(&encsz.sz), m_rawdata.size());
     if ((crypto_aead_chacha20poly1305_encrypt(reinterpret_cast<unsigned char *>(&encsz),
              &ctlen, reinterpret_cast<unsigned char *>(&encsz.sz), sizeof(encsz.sz),
-             NULL, 0, NULL, m_nonce, m_key) == -1) ||
+             NULL, 0, NULL, m_nonce, m_key) != 0) ||
         (fwrite(&encsz, ctlen, 1, m_fd) != 1)) {
-      PWSfile::Close();
+      AbortClose();
       return FAILURE;
     }
-    m_nonce[0]++; // 😇
+    m_nonce[0]++;
 
-    ct = new uint8_t[m_rawdata.size() + crypto_aead_chacha20poly1305_ABYTES];
-    if ((crypto_aead_chacha20poly1305_encrypt(ct, &ctlen, &m_rawdata[0],
-             m_rawdata.size(), NULL, 0, NULL, m_nonce, m_key) == -1) ||
-        (fwrite(ct, ctlen, 1, m_fd) != 1)) {
-      delete[] ct;
-      PWSfile::Close();
+    std::vector<uint8_t> ct(m_rawdata.size() + crypto_aead_chacha20poly1305_ABYTES);
+    const unsigned char *pt = m_rawdata.empty() ? nullptr : m_rawdata.data();
+    if ((crypto_aead_chacha20poly1305_encrypt(ct.data(), &ctlen, pt,
+             m_rawdata.size(), NULL, 0, NULL, m_nonce, m_key) != 0) ||
+        (fwrite(ct.data(), ctlen, 1, m_fd) != 1)) {
+      AbortClose();
       return FAILURE;
     }
-    delete[] ct;
     fprintf(stderr, "...fwrite OK for %llu bytes (incl. %zu for encsz)\n",
-            sizeof(encsz) + ctlen, sizeof(encsz));
+            static_cast<unsigned long long>(sizeof(encsz)) + ctlen, sizeof(encsz));
+    m_headerWritten = false;
     return PWSfile::CloseSync();
   } else { // Read
     if (m_rawdata.size() == 0) {
@@ -272,26 +283,24 @@ int PWSfileV3::CheckPasskey(const StringX &filename,
   nM = getInt32(&hdr.nMemKiB[0]);
   nL = getInt32(&hdr.nLanes[0]);
 
-  if (tCOST != NULL)
-    *tCOST = nT;
-  if (mCOST != NULL)
-    *mCOST = nM;
   if (aPtag == NULL)
     aPtag = Ptag;
 
   if (Argon2HashPass(passkey, &hdr.taghdr, aPtag, sizeof(Ptag), hdr.salt,
                      sizeof(hdr.salt), nT, nM, nL) != true) {
     retval = PWScore::ARGON2_FAIL;
+  } else if (crypto_generichash_blake2b(checkHPtag, sizeof(checkHPtag), aPtag,
+                                        sizeof(Ptag), NULL, 0) != 0) {
+    fprintf(stderr, "blake2b fail\n");
+    retval = PWScore::CRYPTO_ERROR;
+  } else if (memcmp(hdr.HPtag, checkHPtag, sizeof(checkHPtag)) != 0) {
+    fprintf(stderr, "PWSfileV3::CheckPasskey WRONG_PASSWORD\n");
+    retval = PWScore::WRONG_PASSWORD;
   } else {
-    if (crypto_generichash_blake2b(checkHPtag, sizeof(checkHPtag), aPtag,
-                                   sizeof(Ptag), NULL, 0) != 0) {
-      fprintf(stderr, "blake2b fail\n");
-      retval = PWScore::WRONG_PASSWORD;
-    }
-    if (memcmp(hdr.HPtag, checkHPtag, sizeof(checkHPtag)) != 0) {
-      fprintf(stderr, "PWSfileV3::CheckPasskey WRONG_PASSWORD\n");
-      retval = PWScore::WRONG_PASSWORD;
-    }
+    if (tCOST != NULL)
+      *tCOST = nT;
+    if (mCOST != NULL)
+      *mCOST = nM;
   }
 
 err:
@@ -366,6 +375,7 @@ int PWSfileV3::WriteHeader()
       status = FAILURE;
       goto end;
   }
+  m_headerWritten = true;
   fprintf(stderr, "PWSfileV3::WriteHeader fpos=%ld\n", ftell(m_fd));
   m_rawdata.clear();
 
@@ -546,7 +556,7 @@ int PWSfileV3::WriteHeader()
 
 end:
   if (status != SUCCESS) {
-    Close();
+    AbortClose();
   }
   fprintf(stderr, "end of WriteHeader HDR_END %zu\n", m_rawdata.size());
   return status;
