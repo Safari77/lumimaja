@@ -98,6 +98,9 @@ class wxBookCtrlEvent;
 #define ID_CHECKBOX29 10180
 #define ID_SPINCTRL12 10181
 #define ID_SLIDER 10059
+#define ID_SLIDER_MEM 10188
+#define ID_SPINCTRL_MEM 10189
+#define ID_SPINCTRL_PASSES 10190
 #define ID_PANEL6 10137
 #define ID_CHECKBOX30 10182
 #define ID_SPINCTRL13 10183
@@ -314,6 +317,12 @@ public:
   wxIcon GetIconResource( const wxString& name );
 ////@end COptions member function declarations
   void OnOk(wxCommandEvent& evt);
+  void OnHashMemSlider(wxCommandEvent& evt);
+  void OnHashMemSpin(wxSpinEvent& evt);
+  void OnHashMemText(wxCommandEvent& evt);
+  void OnHashPassesSlider(wxCommandEvent& evt);
+  void OnHashPassesSpin(wxSpinEvent& evt);
+  void OnHashPassesText(wxCommandEvent& evt);
   /// Should we show tooltips?
   static bool ShowToolTips();
 
@@ -340,6 +349,10 @@ public:
   wxButton* m_pwhistapplyBN;
   wxCheckBox* m_seclockonidleCB;
   wxSpinCtrl* m_secidletimeoutSB;
+  wxSlider* m_hashMemSlider;
+  wxSpinCtrl* m_hashMemMiBSB;
+  wxSlider* m_hashPassesSliderCtrl;
+  wxSpinCtrl* m_hashPassesSB;
   wxCheckBox* m_sysusesystrayCB;
   wxRadioBox* m_systrayclosediconcolourRB;
   wxSpinCtrl* m_sysmaxREitemsSB;
@@ -354,6 +367,12 @@ private:
   bool m_escexits;
   int m_hashPassesSlider;
   int m_hashMemKiBSlider;
+  uint32 m_maxHashMemMiB;
+  uint32 m_origHashMemKiB;
+  uint32 m_origHashPasses;
+  bool m_hashMemModified;
+  bool m_hashPassesModified;
+  bool m_syncingArgon2Controls;
   int m_inittreeview;
   bool m_maintaindatetimestamps;
   bool m_minauto;

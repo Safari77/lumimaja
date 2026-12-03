@@ -37,6 +37,9 @@
 #include "./wxutils.h"
 #include "./pwsmenushortcuts.h"
 #include "pwsafeapp.h" // for set/get hashMemKiB / hashPasses
+#include "../../core/PWSfileV3.h"
+#include <algorithm>
+#include <cmath>
 #if defined(__X__) || defined(__WXGTK__)
 #include "pwsclip.h"
 #endif
@@ -82,6 +85,12 @@ EVT_BUTTON( wxID_OK, COptions::OnOk )
   EVT_BUTTON( ID_PWHISTNOCHANGE, COptions::OnPWHistApply )
   EVT_CHECKBOX( ID_CHECKBOX29, COptions::OnLockOnIdleClick )
   EVT_CHECKBOX( ID_CHECKBOX30, COptions::OnUseSystrayClick )
+  EVT_SLIDER( ID_SLIDER_MEM, COptions::OnHashMemSlider )
+  EVT_SPINCTRL( ID_SPINCTRL_MEM, COptions::OnHashMemSpin )
+  EVT_TEXT( ID_SPINCTRL_MEM, COptions::OnHashMemText )
+  EVT_SLIDER( ID_SLIDER, COptions::OnHashPassesSlider )
+  EVT_SPINCTRL( ID_SPINCTRL_PASSES, COptions::OnHashPassesSpin )
+  EVT_TEXT( ID_SPINCTRL_PASSES, COptions::OnHashPassesText )
 ////@end COptions event table entries
 
   EVT_BOOKCTRL_PAGE_CHANGING(wxID_ANY, COptions::OnPageChanging)
@@ -193,10 +202,22 @@ void COptions::Init()
   m_pwhistapplyBN = NULL;
   m_seclockonidleCB = NULL;
   m_secidletimeoutSB = NULL;
+  m_hashMemSlider = NULL;
+  m_hashMemMiBSB = NULL;
+  m_hashPassesSliderCtrl = NULL;
+  m_hashPassesSB = NULL;
   m_sysusesystrayCB = NULL;
   m_systrayclosediconcolourRB = NULL;
   m_sysmaxREitemsSB = NULL;
   m_systrayWarning = NULL;
+  m_hashPassesSlider = DEFAULT_HASH_PASSES;
+  m_hashMemKiBSlider = 0;
+  m_maxHashMemMiB = MAX_HASH_MEM_KIB / 1024;
+  m_origHashMemKiB = DEFAULT_HASH_MEM_KIB;
+  m_origHashPasses = DEFAULT_HASH_PASSES;
+  m_hashMemModified = false;
+  m_hashPassesModified = false;
+  m_syncingArgon2Controls = false;
 ////@end COptions member initialisation
 }
 
@@ -533,41 +554,70 @@ void COptions::CreateControls()
   wxStaticText* itemStaticText96 = new wxStaticText( itemPanel86, wxID_STATIC, _("minutes idle"), wxDefaultPosition, wxDefaultSize, 0 );
   itemBoxSizer93->Add(itemStaticText96, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
+  const uint32 minHashMemMiB = MIN_HASH_MEM_KIB / 1024;
+  m_maxHashMemMiB = std::max<uint32>(minHashMemMiB, PWSfileV3::GetMaxTotalRamArgon2MemKiB() / 1024);
+
   wxBoxSizer* itemBoxSizer97 = new wxBoxSizer(wxVERTICAL);
   itemBoxSizer87->Add(itemBoxSizer97, 0, wxGROW|wxALL, 5);
+  wxBoxSizer* itemBoxSizer97Header = new wxBoxSizer(wxHORIZONTAL);
+  itemBoxSizer97->Add(itemBoxSizer97Header, 0, wxGROW|wxALL, 0);
   wxStaticText* itemStaticText98 = new wxStaticText( itemPanel86, wxID_STATIC, _("Argon2 memory usage"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer97->Add(itemStaticText98, 0, wxALIGN_LEFT|wxALL, 5);
+  itemBoxSizer97Header->Add(itemStaticText98, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  itemBoxSizer97Header->AddStretchSpacer(1);
+  m_hashMemMiBSB = new wxSpinCtrl( itemPanel86, ID_SPINCTRL_MEM, wxEmptyString, wxDefaultPosition, wxDefaultSize,
+                                   wxSP_ARROW_KEYS, static_cast<int>(minHashMemMiB), static_cast<int>(m_maxHashMemMiB),
+                                   static_cast<int>(std::min<uint32>(DEFAULT_HASH_MEM_KIB / 1024, m_maxHashMemMiB)) );
+  itemBoxSizer97Header->Add(m_hashMemMiBSB, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  wxStaticText* itemStaticTextMemUnit = new wxStaticText( itemPanel86, wxID_STATIC, _("MiB"), wxDefaultPosition, wxDefaultSize, 0 );
+  itemBoxSizer97Header->Add(itemStaticTextMemUnit, 0, wxALIGN_CENTER_VERTICAL|wxRIGHT|wxTOP|wxBOTTOM, 5);
 
-  wxSlider* itemSlider100 = new wxSlider( itemPanel86, ID_SLIDER, 0, 0, 100, wxDefaultPosition, wxDefaultSize, wxSL_HORIZONTAL|wxSL_AUTOTICKS );
-  itemBoxSizer97->Add(itemSlider100, 0, wxGROW|wxALL, 5);
+  m_hashMemSlider = new wxSlider( itemPanel86, ID_SLIDER_MEM, 0, 0, 1000, wxDefaultPosition, wxDefaultSize, wxSL_HORIZONTAL );
+  itemBoxSizer97->Add(m_hashMemSlider, 0, wxGROW|wxALL, 5);
 
   wxBoxSizer* itemBoxSizer100 = new wxBoxSizer(wxHORIZONTAL);
-  itemBoxSizer97->Add(itemBoxSizer100, 0, wxGROW|wxALL, 5);
-  wxStaticText* itemStaticText101 = new wxStaticText( itemPanel86, wxID_STATIC, _("32 MiB"), wxDefaultPosition, wxDefaultSize, 0 );
+  itemBoxSizer97->Add(itemBoxSizer100, 0, wxGROW|wxALL, 0);
+  wxStaticText* itemStaticText101 = new wxStaticText( itemPanel86, wxID_STATIC,
+                                                      wxString::Format(_("%u MiB"), minHashMemMiB),
+                                                      wxDefaultPosition, wxDefaultSize, 0 );
   itemBoxSizer100->Add(itemStaticText101, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  itemBoxSizer100->Add(10, 13, 10, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  itemBoxSizer100->AddStretchSpacer(1);
 
-  wxStaticText* itemStaticText102 = new wxStaticText( itemPanel86, wxID_STATIC, _("32 GiB"), wxDefaultPosition, wxDefaultSize, 0 );
+  wxString maxMemLabel = (m_maxHashMemMiB >= 1024)
+    ? wxString::Format(_("%u MiB (%.1f GiB)"), m_maxHashMemMiB, static_cast<double>(m_maxHashMemMiB) / 1024.0)
+    : wxString::Format(_("%u MiB"), m_maxHashMemMiB);
+  wxStaticText* itemStaticText102 = new wxStaticText( itemPanel86, wxID_STATIC, maxMemLabel, wxDefaultPosition, wxDefaultSize, 0 );
   itemBoxSizer100->Add(itemStaticText102, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
   wxBoxSizer* itemBoxSizer98 = new wxBoxSizer(wxVERTICAL);
   itemBoxSizer87->Add(itemBoxSizer98, 0, wxGROW|wxALL, 5);
+  wxBoxSizer* itemBoxSizer98Header = new wxBoxSizer(wxHORIZONTAL);
+  itemBoxSizer98->Add(itemBoxSizer98Header, 0, wxGROW|wxALL, 0);
   wxStaticText* itemStaticText99 = new wxStaticText( itemPanel86, wxID_STATIC, _("Argon2 passes"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer98->Add(itemStaticText99, 0, wxALIGN_LEFT|wxALL, 5);
+  itemBoxSizer98Header->Add(itemStaticText99, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  itemBoxSizer98Header->AddStretchSpacer(1);
+  m_hashPassesSB = new wxSpinCtrl( itemPanel86, ID_SPINCTRL_PASSES, wxEmptyString, wxDefaultPosition, wxDefaultSize,
+                                   wxSP_ARROW_KEYS, static_cast<int>(MIN_HASH_PASSES), static_cast<int>(MAX_HASH_PASSES),
+                                   static_cast<int>(DEFAULT_HASH_PASSES) );
+  itemBoxSizer98Header->Add(m_hashPassesSB, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxSlider* itemSlider99 = new wxSlider( itemPanel86, ID_SLIDER, 5, MIN_HASH_PASSES, MAX_HASH_PASSES, wxDefaultPosition, wxDefaultSize,
-                                         wxSL_HORIZONTAL|wxSL_AUTOTICKS|wxSL_VALUE_LABEL );
-  itemBoxSizer98->Add(itemSlider99, 0, wxGROW|wxALL, 5);
+  m_hashPassesSliderCtrl = new wxSlider( itemPanel86, ID_SLIDER, static_cast<int>(DEFAULT_HASH_PASSES),
+                                         static_cast<int>(MIN_HASH_PASSES), static_cast<int>(MAX_HASH_PASSES),
+                                         wxDefaultPosition, wxDefaultSize, wxSL_HORIZONTAL );
+  itemBoxSizer98->Add(m_hashPassesSliderCtrl, 0, wxGROW|wxALL, 5);
 
   wxBoxSizer* itemBoxSizer101 = new wxBoxSizer(wxHORIZONTAL);
-  itemBoxSizer98->Add(itemBoxSizer101, 0, wxGROW|wxALL, 5);
-  wxStaticText* itemStaticText103 = new wxStaticText( itemPanel86, wxID_STATIC, _("Minimum"), wxDefaultPosition, wxDefaultSize, 0 );
+  itemBoxSizer98->Add(itemBoxSizer101, 0, wxGROW|wxALL, 0);
+  wxStaticText* itemStaticText103 = new wxStaticText( itemPanel86, wxID_STATIC,
+                                                      wxString::Format(_("Minimum (%u)"), MIN_HASH_PASSES),
+                                                      wxDefaultPosition, wxDefaultSize, 0 );
   itemBoxSizer101->Add(itemStaticText103, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  itemBoxSizer101->Add(10, 13, 10, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  itemBoxSizer101->AddStretchSpacer(1);
 
-  wxStaticText* itemStaticText104 = new wxStaticText( itemPanel86, wxID_STATIC, _("Maximum"), wxDefaultPosition, wxDefaultSize, 0 );
+  wxStaticText* itemStaticText104 = new wxStaticText( itemPanel86, wxID_STATIC,
+                                                      wxString::Format(_("Maximum (%u)"), MAX_HASH_PASSES),
+                                                      wxDefaultPosition, wxDefaultSize, 0 );
   itemBoxSizer101->Add(itemStaticText104, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
 
@@ -691,8 +741,6 @@ void COptions::CreateControls()
   itemCheckBox90->SetValidator( wxGenericValidator(& m_secconfrmcpy) );
   itemCheckBox91->SetValidator( wxGenericValidator(& m_seclockonmin) );
   itemCheckBox92->SetValidator( wxGenericValidator(& m_seclockonwinlock) );
-  itemSlider99->SetValidator( wxGenericValidator(& m_hashPassesSlider) );
-  itemSlider100->SetValidator( wxGenericValidator(& m_hashMemKiBSlider) );
   itemCheckBox112->SetValidator( wxGenericValidator(& m_sysstartup) );
   itemSpinCtrl116->SetValidator( wxGenericValidator(& m_sysmaxmru) );
   itemCheckBox118->SetValidator( wxGenericValidator(& m_sysmruonfilemenu) );
@@ -818,22 +866,42 @@ void COptions::PrefsToPropSheet()
   m_seclockonidleCB->SetValue(prefs->GetPref(PWSprefs::LockDBOnIdleTimeout));
   m_secidletimeoutSB->SetValue(prefs->GetPref(PWSprefs::IdleTimeout));
   PwsafeApp *app = dynamic_cast<PwsafeApp *>(wxTheApp);
-  uint32 hashPasses = app->GetHashPasses();
-  if (hashPasses < MIN_HASH_PASSES) {
-    hashPasses = MIN_HASH_PASSES;
-  }
-  if (hashPasses > MAX_HASH_PASSES) {
-    hashPasses = MAX_HASH_PASSES;
-  }
-  m_hashPassesSlider = hashPasses;
+  m_origHashPasses = app->GetHashPasses();
+  const uint32 displayPasses = std::clamp(m_origHashPasses, MIN_HASH_PASSES, MAX_HASH_PASSES);
+  m_hashPassesSlider = static_cast<int>(displayPasses);
 
-  uint32 hashMemKiB = app->GetHashMemKiB();
-  if (hashMemKiB <= MIN_HASH_MEM_KIB) {
-    m_hashMemKiBSlider = 0;
-  } else {
-    const int step = MAX_HASH_MEM_KIB/100;
-    m_hashMemKiBSlider = uint32(hashMemKiB/step);
+  m_origHashMemKiB = app->GetHashMemKiB();
+  const uint32 minHashMemMiB = MIN_HASH_MEM_KIB / 1024;
+  const uint32 origMemMiB = std::clamp<uint32>(
+      (m_origHashMemKiB + 512U) / 1024U, minHashMemMiB, m_maxHashMemMiB);
+
+  m_syncingArgon2Controls = true;
+  if (m_hashPassesSB) {
+    m_hashPassesSB->SetValue(static_cast<int>(displayPasses));
   }
+  if (m_hashPassesSliderCtrl) {
+    m_hashPassesSliderCtrl->SetValue(static_cast<int>(displayPasses));
+  }
+  if (m_hashMemMiBSB) {
+    m_hashMemMiBSB->SetValue(static_cast<int>(origMemMiB));
+  }
+  if (m_hashMemSlider) {
+    int sliderPos = 0;
+    if (m_maxHashMemMiB > minHashMemMiB && origMemMiB > minHashMemMiB) {
+      if (origMemMiB >= m_maxHashMemMiB) {
+        sliderPos = 1000;
+      } else {
+        const double t = std::log(static_cast<double>(origMemMiB) / minHashMemMiB) /
+                         std::log(static_cast<double>(m_maxHashMemMiB) / minHashMemMiB);
+        sliderPos = std::clamp<int>(static_cast<int>(std::lround(t * 1000.0)), 0, 1000);
+      }
+    }
+    m_hashMemKiBSlider = sliderPos;
+    m_hashMemSlider->SetValue(sliderPos);
+  }
+  m_syncingArgon2Controls = false;
+  m_hashMemModified = false;
+  m_hashPassesModified = false;
 
   // System preferences
   m_sysmaxREitemsSB->SetValue(prefs->GetPref(PWSprefs::MaxREItems));
@@ -923,20 +991,21 @@ void COptions::PropSheetToPrefs()
   prefs->SetPref(PWSprefs::DontAskQuestion, m_secconfrmcpy);
   prefs->SetPref(PWSprefs::LockOnWindowLock, m_seclockonwinlock);
   PwsafeApp *app = dynamic_cast<PwsafeApp *>(wxTheApp);
-  if (m_hashPassesSlider > MAX_HASH_PASSES) {
-    m_hashPassesSlider = MAX_HASH_PASSES;
+  if (m_hashPassesModified && m_hashPassesSB != NULL) {
+    const uint32 passes = std::clamp<uint32>(
+        static_cast<uint32>(std::max(0, m_hashPassesSB->GetValue())),
+        MIN_HASH_PASSES, MAX_HASH_PASSES);
+    m_hashPassesSlider = static_cast<int>(passes);
+    app->SetHashPasses(passes);
   }
-  if (m_hashPassesSlider < MIN_HASH_PASSES) {
-    m_hashPassesSlider = MIN_HASH_PASSES;
-  }
-  app->SetHashPasses(m_hashPassesSlider);
 
-  uint32 value = MIN_HASH_MEM_KIB;
-  if (m_hashMemKiBSlider > 0) {
-    const int step = MAX_HASH_MEM_KIB/100;
-    value = uint32(m_hashMemKiBSlider*step);
+  if (m_hashMemModified && m_hashMemMiBSB != NULL) {
+    const uint32 minHashMemMiB = MIN_HASH_MEM_KIB / 1024;
+    const uint32 memMiB = std::clamp<uint32>(
+        static_cast<uint32>(std::max(0, m_hashMemMiBSB->GetValue())),
+        minHashMemMiB, m_maxHashMemMiB);
+    app->SetHashMemKiB(memMiB * 1024U);
   }
-  app->SetHashMemKiB(value);
 
   // System preferences
   prefs->SetPref(PWSprefs::MaxREItems, m_sysmaxREitemsSB->GetValue());
@@ -1220,5 +1289,127 @@ void COptions::OnPageChanging(wxBookCtrlEvent& evt)
     if (validator && !validator->Validate(this))
       evt.Veto();
   }
+}
+
+namespace {
+
+int SliderPosToMemMiB(int pos, uint32 minMiB, uint32 maxMiB)
+{
+  if (maxMiB <= minMiB || pos <= 0) {
+    return static_cast<int>(minMiB);
+  }
+  if (pos >= 1000) {
+    return static_cast<int>(maxMiB);
+  }
+  const double t = static_cast<double>(pos) / 1000.0;
+  const double ratio = static_cast<double>(maxMiB) / static_cast<double>(minMiB);
+  const long val = std::lround(static_cast<double>(minMiB) * std::pow(ratio, t));
+  return static_cast<int>(std::clamp<long>(val, static_cast<long>(minMiB), static_cast<long>(maxMiB)));
+}
+
+int MemMiBToSliderPos(uint32 memMiB, uint32 minMiB, uint32 maxMiB)
+{
+  if (maxMiB <= minMiB || memMiB <= minMiB) {
+    return 0;
+  }
+  if (memMiB >= maxMiB) {
+    return 1000;
+  }
+  const double t = std::log(static_cast<double>(memMiB) / static_cast<double>(minMiB)) /
+                   std::log(static_cast<double>(maxMiB) / static_cast<double>(minMiB));
+  return std::clamp<int>(static_cast<int>(std::lround(t * 1000.0)), 0, 1000);
+}
+
+} // namespace
+
+void COptions::OnHashMemSlider(wxCommandEvent& /* evt */)
+{
+  if (m_syncingArgon2Controls || m_hashMemSlider == NULL || m_hashMemMiBSB == NULL) {
+    return;
+  }
+  m_syncingArgon2Controls = true;
+  const int pos = m_hashMemSlider->GetValue();
+  m_hashMemKiBSlider = pos;
+  const int memMiB = SliderPosToMemMiB(pos, MIN_HASH_MEM_KIB / 1024, m_maxHashMemMiB);
+  m_hashMemMiBSB->SetValue(memMiB);
+  m_hashMemModified = true;
+  m_syncingArgon2Controls = false;
+}
+
+void COptions::OnHashMemSpin(wxSpinEvent& /* evt */)
+{
+  if (m_syncingArgon2Controls || m_hashMemSlider == NULL || m_hashMemMiBSB == NULL) {
+    return;
+  }
+  m_syncingArgon2Controls = true;
+  const uint32 minMiB = MIN_HASH_MEM_KIB / 1024;
+  const uint32 memMiB = std::clamp<uint32>(
+      static_cast<uint32>(std::max(0, m_hashMemMiBSB->GetValue())), minMiB, m_maxHashMemMiB);
+  const int pos = MemMiBToSliderPos(memMiB, minMiB, m_maxHashMemMiB);
+  m_hashMemKiBSlider = pos;
+  m_hashMemSlider->SetValue(pos);
+  m_hashMemModified = true;
+  m_syncingArgon2Controls = false;
+}
+
+void COptions::OnHashMemText(wxCommandEvent& evt)
+{
+  if (m_syncingArgon2Controls || m_hashMemSlider == NULL || m_hashMemMiBSB == NULL) {
+    evt.Skip();
+    return;
+  }
+  m_syncingArgon2Controls = true;
+  const uint32 minMiB = MIN_HASH_MEM_KIB / 1024;
+  const uint32 memMiB = std::clamp<uint32>(
+      static_cast<uint32>(std::max(0, m_hashMemMiBSB->GetValue())), minMiB, m_maxHashMemMiB);
+  const int pos = MemMiBToSliderPos(memMiB, minMiB, m_maxHashMemMiB);
+  m_hashMemKiBSlider = pos;
+  m_hashMemSlider->SetValue(pos);
+  m_hashMemModified = true;
+  m_syncingArgon2Controls = false;
+  evt.Skip();
+}
+
+void COptions::OnHashPassesSlider(wxCommandEvent& /* evt */)
+{
+  if (m_syncingArgon2Controls || m_hashPassesSliderCtrl == NULL || m_hashPassesSB == NULL) {
+    return;
+  }
+  m_syncingArgon2Controls = true;
+  const int passes = m_hashPassesSliderCtrl->GetValue();
+  m_hashPassesSlider = passes;
+  m_hashPassesSB->SetValue(passes);
+  m_hashPassesModified = true;
+  m_syncingArgon2Controls = false;
+}
+
+void COptions::OnHashPassesSpin(wxSpinEvent& /* evt */)
+{
+  if (m_syncingArgon2Controls || m_hashPassesSliderCtrl == NULL || m_hashPassesSB == NULL) {
+    return;
+  }
+  m_syncingArgon2Controls = true;
+  const int passes = std::clamp<int>(
+      m_hashPassesSB->GetValue(), static_cast<int>(MIN_HASH_PASSES), static_cast<int>(MAX_HASH_PASSES));
+  m_hashPassesSlider = passes;
+  m_hashPassesSliderCtrl->SetValue(passes);
+  m_hashPassesModified = true;
+  m_syncingArgon2Controls = false;
+}
+
+void COptions::OnHashPassesText(wxCommandEvent& evt)
+{
+  if (m_syncingArgon2Controls || m_hashPassesSliderCtrl == NULL || m_hashPassesSB == NULL) {
+    evt.Skip();
+    return;
+  }
+  m_syncingArgon2Controls = true;
+  const int passes = std::clamp<int>(
+      m_hashPassesSB->GetValue(), static_cast<int>(MIN_HASH_PASSES), static_cast<int>(MAX_HASH_PASSES));
+  m_hashPassesSlider = passes;
+  m_hashPassesSliderCtrl->SetValue(passes);
+  m_hashPassesModified = true;
+  m_syncingArgon2Controls = false;
+  evt.Skip();
 }
 
