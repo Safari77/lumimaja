@@ -28,6 +28,8 @@ Remember to change Argon2 parameters at
   Manage → Options → Security → Argon2 memory usage / passes
 after you have initially added the passwords to your database.
 
+Run tests with "ctest --test-dir build --output-on-failure".
+
 Lumimaja? My Finnish translation for "Snowden".
 
 Source code is licensed under Artistic License 2.0, see file LICENSE.

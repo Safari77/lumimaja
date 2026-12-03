@@ -258,7 +258,7 @@ list(APPEND LUMIMAJA_HDRS
 )
 
 
-list(APPEND LUMIMAJA_SRCS
+list(APPEND LUMIMAJA_CORE_SRCS
     src/core/Util.cpp
     src/core/PWSdirs.cpp
     src/core/PWCharPool.cpp
@@ -315,6 +315,16 @@ list(APPEND LUMIMAJA_SRCS
     src/os/linux/pws_time.cpp
     src/os/linux/registry.cpp
     src/os/linux/run.cpp
+    src/core/core_st.cpp
+    src/core/argon2/argon2.c
+    src/core/argon2/core.c
+    src/core/argon2/encoding.c
+    src/core/argon2/opt.c
+    src/core/argon2/thread.c
+    src/core/argon2/blake2/blake2b.c
+)
+
+list(APPEND LUMIMAJA_SRCS
     src/ui/wxWidgets/optionspropsheet.cpp
     src/ui/wxWidgets/CompareDlg.cpp
     src/ui/wxWidgets/ImportTextDlg.cpp
@@ -363,13 +373,6 @@ list(APPEND LUMIMAJA_SRCS
     src/ui/wxWidgets/SelectionCriteria.cpp
     src/ui/wxWidgets/SizeRestrictedPanel.cpp
     src/ui/wxWidgets/TimedTaskChain.cpp
-    src/core/core_st.cpp
-    src/core/argon2/argon2.c
-    src/core/argon2/core.c
-    src/core/argon2/encoding.c
-    src/core/argon2/opt.c
-    src/core/argon2/thread.c
-    src/core/argon2/blake2/blake2b.c
 )
 
 #add_custom_command(
@@ -382,7 +385,11 @@ list(APPEND LUMIMAJA_SRCS
 #set_property(SOURCE src/core/StringX.cpp APPEND PROPERTY OBJECT_DEPENDS core_st.h core_st.cpp)
 # XXX
 
-add_executable(lumimaja ${LUMIMAJA_SRCS})
+add_library(lumimaja_core OBJECT ${LUMIMAJA_CORE_SRCS})
+set_property(TARGET lumimaja_core PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE True)
+target_compile_features(lumimaja_core PUBLIC cxx_std_17)
+
+add_executable(lumimaja $<TARGET_OBJECTS:lumimaja_core> ${LUMIMAJA_SRCS})
 set_property(TARGET lumimaja PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE True)
 target_compile_features(lumimaja PUBLIC cxx_std_17)
 #  poor gcc!
@@ -392,4 +399,10 @@ if (NOT NO_QR)
   target_link_libraries(lumimaja qrencode ${CMAKE_REQUIRED_LIBRARIES})
 endif (NOT NO_QR)
 target_link_libraries(lumimaja ${wxWidgets_LIBRARIES} uuid Xtst X11 Threads::Threads ${CMAKE_REQUIRED_LIBRARIES} ${XercesC_LIBRARY})
+
+add_executable(argon2_tests $<TARGET_OBJECTS:lumimaja_core> src/test/argon2_tests.cpp)
+set_property(TARGET argon2_tests PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE True)
+target_compile_features(argon2_tests PUBLIC cxx_std_17)
+target_link_libraries(argon2_tests ${wxWidgets_LIBRARIES} uuid Xtst X11 Threads::Threads ${CMAKE_REQUIRED_LIBRARIES} ${XercesC_LIBRARY})
+add_test(NAME argon2_tests COMMAND argon2_tests)
 

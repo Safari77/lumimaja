@@ -291,7 +291,7 @@ int PWSfileV3::Open(const StringX &passkey)
     fprintf(stderr, "PWSfileV3::Open WRITE start pos=%ld\n", ftell(m_fd));
     status = WriteHeader();
     fprintf(stderr, "PWSfileV3::Open WRITE status=%d pos=%ld\n",
-            status, ftell(m_fd));
+            status, m_fd ? ftell(m_fd) : -1L);
   } else { // open for read
     fprintf(stderr, "PWSfileV3::Open READ start\n");
     status = ReadHeader();
