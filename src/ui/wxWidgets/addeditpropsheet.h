@@ -26,6 +26,7 @@
 #include "wx/datectrl.h"
 #include "wx/dateevt.h"
 #include "wx/statline.h"
+#include "wx/tglbtn.h"
 #include "wx/timer.h"
 ////@end includes
 #include "core/ItemData.h"
@@ -71,6 +72,7 @@ class UIInterFace;
 #define ID_COPY_TOTP_BTN 10217
 #define ID_TOTP_TIMER 10218
 #define ID_VIEW_TOTP_BTN 10219
+#define ID_NOTES_MONO_BTN 10220
 #define ID_TEXTCTRL7 10098
 #define ID_PANEL_ADDITIONAL 10085
 #define ID_TEXTCTRL6 10094
@@ -166,6 +168,8 @@ public:
   void OnCopyTotpClick( wxCommandEvent& event );
   void OnTotpKeyChanged( wxCommandEvent& event );
   void OnTotpTimer( wxTimerEvent& event );
+  void OnNotesMonoToggle( wxCommandEvent& event );
+  void OnSize( wxSizeEvent& event );
 
   /// wxEVT_SET_FOCUS event handler for ID_TEXTCTRL7
   void OnNoteSetFocus( wxFocusEvent& event );
@@ -288,6 +292,7 @@ public:
   wxButton* m_CopyTotpBtn;
   wxStaticText* m_TotpCodeLabel;
   wxTimer m_TotpTimer;
+  wxToggleButton* m_NotesMonoBtn;
   wxTextCtrl* m_noteTX;
   wxComboBox* m_DCAcomboBox;
   wxComboBox* m_SDCAcomboBox;
@@ -339,6 +344,9 @@ private:
   bool m_isPWHidden;
   StringX m_twoFactorKey;
   bool m_isTotpKeyHidden;
+  wxFont m_defaultNotesFont;
+  bool m_isNotesMono;
+  wxSize m_savedSize;
   PWScore &m_core;
   UIInterFace *m_ui;
   wxString m_selectedGroup;  //Group title in tree view user right-clicked on to add an item
@@ -358,6 +366,9 @@ private:
   void HidePassword();
   StringX GetEffectiveTotpKey() const;
   void UpdateTotpDisplay();
+  void ApplyNotesFont();
+  void RestoreDialogSize();
+  void SaveDialogSize() const;
   int GetRequiredPWLength() const;
 };
 

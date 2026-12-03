@@ -128,6 +128,7 @@ const PWSprefs::boolPref PWSprefs::m_bool_prefs[NumBoolPrefs] = {
   {_T("UseAltAutoType"), false, ptApplication},             //application
   {_T("IgnoreHelpLoadError"), false, ptApplication},        //application
   {_T("VKPlaySound"), false, ptApplication},                //application
+  {_T("NotesMonospace"), false, ptApplication},             //application
 };
 
 // Default value = -1 means set at runtime
@@ -165,6 +166,8 @@ const PWSprefs::intPref PWSprefs::m_int_prefs[NumIntPrefs] = {
   {_T("TimedTaskChainDelay"), 100, ptApplication, -1, -1},         // application
   {_T("AutotypeSelectAllKeyCode"), 0, ptApplication, 0, 255},         // application
   {_T("AutotypeSelectAllModMask"), 0, ptApplication, 0, 255},         // application
+  {_T("AddEditDlgWidth"), 0, ptApplication, 0, 16384},                // application
+  {_T("AddEditDlgHeight"), 0, ptApplication, 0, 16384},               // application
 };
 
 const PWSprefs::stringPref PWSprefs::m_string_prefs[NumStringPrefs] = {
@@ -193,6 +196,7 @@ const PWSprefs::stringPref PWSprefs::m_string_prefs[NumStringPrefs] = {
   {_T("NotesFont"), _T(""), ptApplication},                         // application
   {_T("NotesSampleText"), _T("AaBbYyZz 0O1IlL"), ptApplication},    // application
   {_T("AutotypeTaskDelays"), _T("100,100,100"), ptApplication},     // application
+  {_T("NotesMonoFont"), _T(""), ptApplication},                     // application
 };
 
 PWSprefs *PWSprefs::GetInstance()
@@ -314,7 +318,8 @@ StringX PWSprefs::GetAllStringPrefs(const bool bUseCopy)
     LastView, TreeFont, BackupPrefixValue, ListColumns,
     ColumnWidths, MainToolBarButtons, PasswordFont,
     TreeListSampleText, PswdSampleText,
-    LastUsedKeyboard, VKeyboardFontName, VKSampleText, LanguageFile
+    LastUsedKeyboard, VKeyboardFontName, VKSampleText, LanguageFile,
+    NotesFont, NotesMonoFont
   };
 
   TCHAR delim;

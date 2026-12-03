@@ -25,6 +25,7 @@
 ////@end includes
 
 #include "wx/dirdlg.h"
+#include "wx/fontdlg.h"
 #include "wx/msgdlg.h"
 #include "wx/debug.h"
 #include <wx/taskbar.h>
@@ -75,6 +76,10 @@ EVT_BUTTON( wxID_OK, COptions::OnOk )
   EVT_BUTTON( ID_BUTTON, COptions::OnBuDirBrowseClick )
   EVT_CHECKBOX( ID_CHECKBOX13, COptions::OnShowUsernameInTreeCB )
   EVT_CHECKBOX( ID_CHECKBOX19, COptions::OnPreExpiryWarnClick )
+  EVT_BUTTON( ID_BTN_NOTES_FONT, COptions::OnSelectNotesFont )
+  EVT_BUTTON( ID_BTN_NOTES_FONT_RESET, COptions::OnResetNotesFont )
+  EVT_BUTTON( ID_BTN_NOTES_MONO_FONT, COptions::OnSelectNotesMonoFont )
+  EVT_BUTTON( ID_BTN_NOTES_MONO_FONT_RESET, COptions::OnResetNotesMonoFont )
   EVT_CHECKBOX( ID_CHECKBOX24, COptions::OnUseDefaultUserClick )
   EVT_BUTTON( ID_BUTTON8, COptions::OnBrowseLocationClick )
   EVT_CHECKBOX( ID_CHECKBOX26, COptions::OnPWHistSaveClick )
@@ -193,6 +198,10 @@ void COptions::Init()
   m_showpasswordintreeCB = NULL;
   m_preexpirywarnCB = NULL;
   m_preexpirywarndaysSB = NULL;
+  m_notesNormalFontLBL = NULL;
+  m_notesMonoFontLBL = NULL;
+  m_notesNormalFontResetBN = NULL;
+  m_notesMonoFontResetBN = NULL;
   m_DCACB = NULL;
   m_SDCACB = NULL;
   m_defusernameTXT = NULL;
@@ -371,6 +380,38 @@ void COptions::CreateControls()
   wxRadioBox* itemRadioBox43 = new wxRadioBox( itemPanel29, ID_RADIOBOX, _("Initial Tree View"), wxDefaultPosition, wxDefaultSize, itemRadioBox43Strings, 1, wxRA_SPECIFY_COLS );
   itemRadioBox43->SetSelection(0);
   itemBoxSizer30->Add(itemRadioBox43, 0, wxGROW|wxALL, 5);
+
+  wxStaticBox* notesFontsBox = new wxStaticBox(itemPanel29, wxID_ANY, _("Notes Fonts"));
+  wxStaticBoxSizer* notesFontsSizer = new wxStaticBoxSizer(notesFontsBox, wxVERTICAL);
+  itemBoxSizer30->Add(notesFontsSizer, 0, wxGROW|wxALL, 5);
+
+  wxFlexGridSizer* notesFontsGrid = new wxFlexGridSizer(2, 3, 4, 8);
+  notesFontsGrid->AddGrowableCol(1, 1);
+  notesFontsSizer->Add(notesFontsGrid, 0, wxGROW|wxALL, 5);
+
+  notesFontsGrid->Add(new wxStaticText(itemPanel29, wxID_STATIC, _("Normal font:")),
+                      0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 0);
+  m_notesNormalFontLBL = new wxStaticText(itemPanel29, wxID_STATIC, _("Default"),
+                                          wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END);
+  notesFontsGrid->Add(m_notesNormalFontLBL, 1, wxEXPAND|wxALIGN_CENTER_VERTICAL, 0);
+  wxBoxSizer* normalFontBtns = new wxBoxSizer(wxHORIZONTAL);
+  normalFontBtns->Add(new wxButton(itemPanel29, ID_BTN_NOTES_FONT, _("Select...")),
+                      0, wxALIGN_CENTER_VERTICAL|wxRIGHT, 4);
+  m_notesNormalFontResetBN = new wxButton(itemPanel29, ID_BTN_NOTES_FONT_RESET, _("Reset"));
+  normalFontBtns->Add(m_notesNormalFontResetBN, 0, wxALIGN_CENTER_VERTICAL, 0);
+  notesFontsGrid->Add(normalFontBtns, 0, wxALIGN_RIGHT|wxALIGN_CENTER_VERTICAL, 0);
+
+  notesFontsGrid->Add(new wxStaticText(itemPanel29, wxID_STATIC, _("Monospace font:")),
+                      0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 0);
+  m_notesMonoFontLBL = new wxStaticText(itemPanel29, wxID_STATIC, _("Default (Monospace)"),
+                                        wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END);
+  notesFontsGrid->Add(m_notesMonoFontLBL, 1, wxEXPAND|wxALIGN_CENTER_VERTICAL, 0);
+  wxBoxSizer* monoFontBtns = new wxBoxSizer(wxHORIZONTAL);
+  monoFontBtns->Add(new wxButton(itemPanel29, ID_BTN_NOTES_MONO_FONT, _("Select...")),
+                    0, wxALIGN_CENTER_VERTICAL|wxRIGHT, 4);
+  m_notesMonoFontResetBN = new wxButton(itemPanel29, ID_BTN_NOTES_MONO_FONT_RESET, _("Reset"));
+  monoFontBtns->Add(m_notesMonoFontResetBN, 0, wxALIGN_CENTER_VERTICAL, 0);
+  notesFontsGrid->Add(monoFontBtns, 0, wxALIGN_RIGHT|wxALIGN_CENTER_VERTICAL, 0);
 
   GetBookCtrl()->AddPage(itemPanel29, _("Display"));
 
@@ -826,6 +867,9 @@ void COptions::PrefsToPropSheet()
   m_preexpirywarndaysSB->SetValue(prefs->GetPref(PWSprefs::PreExpiryWarnDays));
   m_preexpirywarndaysSB->Enable(m_preexpirywarn);
   m_inittreeview = prefs->GetPref(PWSprefs::TreeDisplayStatusAtOpen);
+  m_notesFontDesc = towxstring(prefs->GetPref(PWSprefs::NotesFont));
+  m_notesMonoFontDesc = towxstring(prefs->GetPref(PWSprefs::NotesMonoFont));
+  UpdateNotesFontLabels();
 
   // Misc. preferences
   m_confirmdelete = !prefs->GetPref(PWSprefs::DeleteQuestion);
@@ -968,6 +1012,8 @@ void COptions::PropSheetToPrefs()
   if (m_preexpirywarn)
     prefs->SetPref(PWSprefs::PreExpiryWarnDays,
                    m_preexpirywarndaysSB->GetValue());
+  prefs->SetPref(PWSprefs::NotesFont, tostringx(m_notesFontDesc));
+  prefs->SetPref(PWSprefs::NotesMonoFont, tostringx(m_notesMonoFontDesc));
 
   // Misc. preferences
   prefs->SetPref(PWSprefs::DeleteQuestion, !m_confirmdelete);
@@ -1411,5 +1457,76 @@ void COptions::OnHashPassesText(wxCommandEvent& evt)
   m_hashPassesModified = true;
   m_syncingArgon2Controls = false;
   evt.Skip();
+}
+
+void COptions::UpdateNotesFontLabels()
+{
+  if (m_notesNormalFontLBL != NULL) {
+    if (!m_notesFontDesc.IsEmpty()) {
+      wxFont f(m_notesFontDesc);
+      m_notesNormalFontLBL->SetLabel(f.IsOk() ? f.GetNativeFontInfoUserDesc() : m_notesFontDesc);
+    } else {
+      m_notesNormalFontLBL->SetLabel(_("Default"));
+    }
+  }
+  if (m_notesNormalFontResetBN != NULL) {
+    m_notesNormalFontResetBN->Enable(!m_notesFontDesc.IsEmpty());
+  }
+
+  if (m_notesMonoFontLBL != NULL) {
+    if (!m_notesMonoFontDesc.IsEmpty()) {
+      wxFont f(m_notesMonoFontDesc);
+      m_notesMonoFontLBL->SetLabel(f.IsOk() ? f.GetNativeFontInfoUserDesc() : m_notesMonoFontDesc);
+    } else {
+      m_notesMonoFontLBL->SetLabel(_("Default (Monospace)"));
+    }
+  }
+  if (m_notesMonoFontResetBN != NULL) {
+    m_notesMonoFontResetBN->Enable(!m_notesMonoFontDesc.IsEmpty());
+  }
+}
+
+void COptions::OnSelectNotesFont(wxCommandEvent& /* evt */)
+{
+  wxFont currentFont = GetFont();
+  if (!m_notesFontDesc.IsEmpty()) {
+    wxFont parsed(m_notesFontDesc);
+    if (parsed.IsOk()) {
+      currentFont = parsed;
+    }
+  }
+  wxFont newFont = ::wxGetFontFromUser(this, currentFont, _("Select Notes Normal Font"));
+  if (newFont.IsOk()) {
+    m_notesFontDesc = newFont.GetNativeFontInfoDesc();
+    UpdateNotesFontLabels();
+  }
+}
+
+void COptions::OnResetNotesFont(wxCommandEvent& /* evt */)
+{
+  m_notesFontDesc.clear();
+  UpdateNotesFontLabels();
+}
+
+void COptions::OnSelectNotesMonoFont(wxCommandEvent& /* evt */)
+{
+  wxFont currentFont = GetNotesMonoFont(GetFont());
+  if (!m_notesMonoFontDesc.IsEmpty()) {
+    wxFont parsed(m_notesMonoFontDesc);
+    if (parsed.IsOk()) {
+      currentFont = parsed;
+    }
+  }
+  wxFont newFont = ::wxGetFontFromUser(this, currentFont, _("Select Notes Monospace Font"));
+  if (newFont.IsOk()) {
+    m_notesMonoFontDesc = newFont.GetNativeFontInfoDesc();
+    UpdateNotesFontLabels();
+  }
+}
+
+void COptions::OnResetNotesMonoFont(wxCommandEvent& /* evt */)
+{
+  m_notesMonoFontDesc.clear();
+  UpdateNotesFontLabels();
 }
 

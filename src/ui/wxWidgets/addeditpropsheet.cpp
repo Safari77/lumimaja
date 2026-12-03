@@ -70,6 +70,8 @@ BEGIN_EVENT_TABLE( AddEditPropSheet, wxPropertySheetDialog )
   EVT_BUTTON( ID_COPY_TOTP_BTN, AddEditPropSheet::OnCopyTotpClick )
   EVT_TEXT( ID_TEXTCTRL_TOTP, AddEditPropSheet::OnTotpKeyChanged )
   EVT_TIMER( ID_TOTP_TIMER, AddEditPropSheet::OnTotpTimer )
+  EVT_TOGGLEBUTTON( ID_NOTES_MONO_BTN, AddEditPropSheet::OnNotesMonoToggle )
+  EVT_SIZE( AddEditPropSheet::OnSize )
   EVT_CHECKBOX( ID_CHECKBOX1, AddEditPropSheet::OnKeepHistoryClick )
   EVT_RADIOBUTTON( ID_RADIOBUTTON, AddEditPropSheet::OnRadiobuttonSelected )
   EVT_DATE_CHANGED( ID_DATECTRL, AddEditPropSheet::OnExpDateChanged )
@@ -137,6 +139,7 @@ bool AddEditPropSheet::Create( wxWindow* parent, wxWindowID id, const wxString& 
   CreateButtons(flags);
   CreateControls();
   LayoutDialog();
+  RestoreDialogSize();
   Centre();
 ////@end AddEditPropSheet creation
   ItemFieldsToPropSheet();
@@ -150,6 +153,7 @@ bool AddEditPropSheet::Create( wxWindow* parent, wxWindowID id, const wxString& 
 AddEditPropSheet::~AddEditPropSheet()
 {
   m_TotpTimer.Stop();
+  SaveDialogSize();
 ////@begin AddEditPropSheet destruction
 ////@end AddEditPropSheet destruction
 }
@@ -176,7 +180,10 @@ void AddEditPropSheet::Init()
   m_CopyTotpBtn = NULL;
   m_TotpCodeLabel = NULL;
   m_isTotpKeyHidden = false;
+  m_isNotesMono = PWSprefs::GetInstance()->GetPref(PWSprefs::NotesMonospace);
+  m_savedSize = wxDefaultSize;
   m_TotpTimer.SetOwner(this, ID_TOTP_TIMER);
+  m_NotesMonoBtn = NULL;
   m_noteTX = NULL;
   m_DCAcomboBox = NULL;
   m_SDCAcomboBox = NULL;
@@ -353,11 +360,18 @@ void AddEditPropSheet::CreateControls()
 
   wxBoxSizer* itemBoxSizer35 = new wxBoxSizer(wxHORIZONTAL);
   itemBoxSizer3->Add(itemBoxSizer35, 1, wxGROW|wxALL, 5);
+  wxBoxSizer* notesLeftSizer = new wxBoxSizer(wxVERTICAL);
+  itemBoxSizer35->Add(notesLeftSizer, 0, wxALIGN_TOP|wxALL, 5);
   wxStaticText* itemStaticText36 = new wxStaticText( m_BasicPanel, wxID_STATIC, _("Notes:"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer35->Add(itemStaticText36, 0, wxALIGN_TOP|wxALL, 5);
-  itemBoxSizer35->Add(27, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  notesLeftSizer->Add(itemStaticText36, 0, wxALIGN_LEFT|wxBOTTOM, 6);
+  m_NotesMonoBtn = new wxToggleButton( m_BasicPanel, ID_NOTES_MONO_BTN, _("Mono"), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT );
+  m_NotesMonoBtn->SetToolTip(_("Toggle between normal and monospace font for Notes"));
+  m_NotesMonoBtn->SetValue(m_isNotesMono);
+  notesLeftSizer->Add(m_NotesMonoBtn, 0, wxALIGN_LEFT, 0);
 
   m_noteTX = new wxTextCtrl( m_BasicPanel, ID_TEXTCTRL7, wxEmptyString, wxDefaultPosition, wxSize(-1, m_BasicPanel->ConvertDialogToPixels(wxSize(-1, 50)).y), wxTE_MULTILINE );
+  m_defaultNotesFont = m_noteTX->GetFont();
+  ApplyNotesFont();
   itemBoxSizer35->Add(m_noteTX, 5, wxGROW|wxALL, 3);
 
   GetBookCtrl()->AddPage(m_BasicPanel, _("Basic"));
@@ -1853,5 +1867,73 @@ void AddEditPropSheet::OnTotpKeyChanged(wxCommandEvent& event)
 void AddEditPropSheet::OnTotpTimer(wxTimerEvent& WXUNUSED(event))
 {
   UpdateTotpDisplay();
+}
+
+void AddEditPropSheet::ApplyNotesFont()
+{
+  if (m_noteTX == NULL) {
+    return;
+  }
+  const wxFont font = m_isNotesMono
+      ? GetNotesMonoFont(m_defaultNotesFont)
+      : GetNotesNormalFont(m_defaultNotesFont);
+  if (font.IsOk()) {
+    m_noteTX->SetFont(font);
+    m_noteTX->Refresh();
+  }
+}
+
+void AddEditPropSheet::OnNotesMonoToggle(wxCommandEvent& WXUNUSED(event))
+{
+  if (m_NotesMonoBtn == NULL) {
+    return;
+  }
+  m_isNotesMono = m_NotesMonoBtn->GetValue();
+  PWSprefs::GetInstance()->SetPref(PWSprefs::NotesMonospace, m_isNotesMono);
+  ApplyNotesFont();
+}
+
+void AddEditPropSheet::OnSize(wxSizeEvent& event)
+{
+  if (IsShown() && !IsIconized()) {
+    const wxSize sz = GetSize();
+    if (sz.GetWidth() > 0 && sz.GetHeight() > 0) {
+      m_savedSize = sz;
+    }
+  }
+  event.Skip();
+}
+
+void AddEditPropSheet::RestoreDialogSize()
+{
+  PWSprefs *prefs = PWSprefs::GetInstance();
+  const int savedW = static_cast<int>(prefs->GetPref(PWSprefs::AddEditDlgWidth));
+  const int savedH = static_cast<int>(prefs->GetPref(PWSprefs::AddEditDlgHeight));
+  if (savedW <= 0 || savedH <= 0) {
+    return;
+  }
+  const wxSize minSz = GetEffectiveMinSize();
+  const wxRect displayRect = wxGetClientDisplayRect();
+  int w = std::max(savedW, minSz.GetWidth());
+  int h = std::max(savedH, minSz.GetHeight());
+  if (displayRect.GetWidth() > 0 && displayRect.GetHeight() > 0) {
+    w = std::min(w, displayRect.GetWidth());
+    h = std::min(h, displayRect.GetHeight());
+  }
+  SetSize(wxSize(w, h));
+}
+
+void AddEditPropSheet::SaveDialogSize() const
+{
+  PWSprefs *prefs = PWSprefs::GetInstance();
+  wxSize sz = m_savedSize;
+  if (sz == wxDefaultSize && !IsIconized()) {
+    sz = GetSize();
+  }
+  if (sz.GetWidth() > 0 && sz.GetHeight() > 0) {
+    prefs->SetPref(PWSprefs::AddEditDlgWidth, static_cast<unsigned int>(sz.GetWidth()));
+    prefs->SetPref(PWSprefs::AddEditDlgHeight, static_cast<unsigned int>(sz.GetHeight()));
+  }
+  prefs->SaveApplicationPreferences();
 }
 

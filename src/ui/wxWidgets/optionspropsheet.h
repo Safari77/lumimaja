@@ -101,6 +101,10 @@ class wxBookCtrlEvent;
 #define ID_SLIDER_MEM 10188
 #define ID_SPINCTRL_MEM 10189
 #define ID_SPINCTRL_PASSES 10190
+#define ID_BTN_NOTES_FONT 10191
+#define ID_BTN_NOTES_FONT_RESET 10192
+#define ID_BTN_NOTES_MONO_FONT 10193
+#define ID_BTN_NOTES_MONO_FONT_RESET 10194
 #define ID_PANEL6 10137
 #define ID_CHECKBOX30 10182
 #define ID_SPINCTRL13 10183
@@ -323,6 +327,10 @@ public:
   void OnHashPassesSlider(wxCommandEvent& evt);
   void OnHashPassesSpin(wxSpinEvent& evt);
   void OnHashPassesText(wxCommandEvent& evt);
+  void OnSelectNotesFont(wxCommandEvent& evt);
+  void OnResetNotesFont(wxCommandEvent& evt);
+  void OnSelectNotesMonoFont(wxCommandEvent& evt);
+  void OnResetNotesMonoFont(wxCommandEvent& evt);
   /// Should we show tooltips?
   static bool ShowToolTips();
 
@@ -340,6 +348,10 @@ public:
   wxCheckBox* m_showpasswordintreeCB;
   wxCheckBox* m_preexpirywarnCB;
   wxSpinCtrl* m_preexpirywarndaysSB;
+  wxStaticText* m_notesNormalFontLBL;
+  wxStaticText* m_notesMonoFontLBL;
+  wxButton* m_notesNormalFontResetBN;
+  wxButton* m_notesMonoFontResetBN;
   wxComboBox* m_DCACB;
   wxComboBox* m_SDCACB;
   wxTextCtrl* m_defusernameTXT;
@@ -405,8 +417,11 @@ private:
   bool m_usePrimarySelection;
 #endif
  private:
+  wxString m_notesFontDesc;
+  wxString m_notesMonoFontDesc;
   void PrefsToPropSheet();
   void PropSheetToPrefs();
+  void UpdateNotesFontLabels();
   int GetRequiredPWLength() const;
 };
 

@@ -62,6 +62,31 @@ inline void ApplyPasswordFont(wxWindow* win)
   }
 }
 
+inline wxFont GetNotesNormalFont(const wxFont& fallbackFont)
+{
+  const wxString desc = towxstring(PWSprefs::GetInstance()->GetPref(PWSprefs::NotesFont));
+  if (!desc.IsEmpty()) {
+    wxFont font(desc);
+    if (font.IsOk()) {
+      return font;
+    }
+  }
+  return fallbackFont;
+}
+
+inline wxFont GetNotesMonoFont(const wxFont& fallbackFont)
+{
+  const wxString desc = towxstring(PWSprefs::GetInstance()->GetPref(PWSprefs::NotesMonoFont));
+  if (!desc.IsEmpty()) {
+    wxFont font(desc);
+    if (font.IsOk()) {
+      return font;
+    }
+  }
+  const int ptSize = fallbackFont.IsOk() ? fallbackFont.GetPointSize() : 10;
+  return wxFont(ptSize, wxFONTFAMILY_TELETYPE, wxFONTSTYLE_NORMAL, wxFONTWEIGHT_NORMAL);
+}
+
 //
 // Macro to add RTTI to class templates that use DECLARE_CLASS macro
 //
