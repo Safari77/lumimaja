@@ -46,6 +46,7 @@ struct pw_entry {
   StringX symbols;
   StringX policyname;
   StringX kbshortcut;
+  StringX twofactorkey;
   unsigned char ucprotected;
   PWPolicy pwp;
   int entrytype;

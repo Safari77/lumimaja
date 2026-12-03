@@ -161,9 +161,10 @@ xmlns:xs="http://www.w3.org/2001/XMLSchema" version="3.18">
 </xs:complexType>
 
 <!-- Start of proper Lumimaja validation XSD -->
-  <xs:element name="passwordsafe">
+  <xs:element name="lumimaja" type="databaseType" />
+  <xs:element name="passwordsafe" type="databaseType" />
   <!-- Start Database -->
-    <xs:complexType>
+    <xs:complexType name="databaseType">
       <xs:sequence>
         <!-- Start Database Preferences -->
         <xs:element name="Preferences" minOccurs="0" maxOccurs="1">
@@ -189,7 +190,7 @@ xmlns:xs="http://www.w3.org/2001/XMLSchema" version="3.18">
               <xs:element name="SortAscending" type="boolType" minOccurs="0" maxOccurs="1" />
               <xs:element name="UseDefaultUser" type="boolType" minOccurs="0" maxOccurs="1" />
               <xs:element name="CopyPasswordWhenBrowseToURL" type="boolType" minOccurs="0" maxOccurs="1" />
-  
+
               <!-- Integer Preferences -->
               <xs:element name="PWDefaultLength" type="passwordlengthType" minOccurs="0" maxOccurs="1" />
               <xs:element name="IdleTimeout" type="timeoutType" minOccurs="0" maxOccurs="1" />
@@ -199,7 +200,7 @@ xmlns:xs="http://www.w3.org/2001/XMLSchema" version="3.18">
               <xs:element name="PWLowercaseMinLength" type="passwordlengthType2" minOccurs="0" maxOccurs="1" />
               <xs:element name="PWSymbolMinLength" type="passwordlengthType2" minOccurs="0" maxOccurs="1" />
               <xs:element name="PWUppercaseMinLength" type="passwordlengthType2" minOccurs="0" maxOccurs="1" />
-  
+
               <!-- String Preferences -->
               <xs:element name="DefaultUsername" type="stringType" minOccurs="0" maxOccurs="1" />
               <xs:element name="DefaultAutotypeString" type="stringType" minOccurs="0" maxOccurs="1" />
@@ -211,9 +212,9 @@ xmlns:xs="http://www.w3.org/2001/XMLSchema" version="3.18">
 
         <!-- Multiple PolicyNames in database -->
         <xs:element name="NamedPasswordPolicies" type="policynamesType" minOccurs="0" maxOccurs="1" />
-        
+
         <xs:element name="EmptyGroups" type="EmptyGroupsType" minOccurs="0" maxOccurs="1" />
-        
+
         <!-- Start Database Entries -->
         <xs:element name="entry" minOccurs="0" maxOccurs="unbounded">
           <xs:complexType>
@@ -266,6 +267,7 @@ xmlns:xs="http://www.w3.org/2001/XMLSchema" version="3.18">
               <xs:element name="protected" type="boolType" minOccurs="0" maxOccurs="1" />
               <xs:element name="symbols" type="stringType" minOccurs="0" maxOccurs="1" />
               <xs:element name="kbshortcut" type="kbshortcutType" minOccurs="0" maxOccurs="1" />
+              <xs:element name="twofactorkey" type="stringType" minOccurs="0" maxOccurs="1" />
             </xs:all>
             <xs:attribute name="id" type="xs:int" use="optional" />
             <xs:attribute name="normal" type="xs:boolean" use="optional" />
@@ -285,7 +287,6 @@ xmlns:xs="http://www.w3.org/2001/XMLSchema" version="3.18">
       <!-- End Database Attributes -->
     </xs:complexType>
   <!-- End Database -->
-  </xs:element>
 
   <!-- Since can't put xs:choice within xs:all - do it this way! -->
   <xs:element name="entrypolicyType" abstract="true" />

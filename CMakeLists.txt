@@ -429,6 +429,7 @@ add_test(NAME argon2_tests COMMAND argon2_tests)
 add_executable(totp_tests $<TARGET_OBJECTS:lumimaja_core> src/test/totp_tests.cpp)
 set_property(TARGET totp_tests PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE True)
 target_compile_features(totp_tests PUBLIC cxx_std_17)
+target_compile_definitions(totp_tests PRIVATE LUMIMAJA_XSD_PATH="${CMAKE_CURRENT_SOURCE_DIR}/xml/lumimaja.xsd")
 target_link_libraries(totp_tests ${wxWidgets_LIBRARIES} uuid Xtst X11 Threads::Threads ${CMAKE_REQUIRED_LIBRARIES} ${XercesC_LIBRARY})
 add_test(NAME totp_tests COMMAND totp_tests)
 

@@ -94,6 +94,7 @@ enum XLE_PASSWORDSAFE {
   XLE_PROTECTED,
   XLE_SYMBOLS,
   XLE_KBSHORTCUT,
+  XLE_TWOFACTORKEY,
   XLE_ENTRY_PASSWORDPOLICY,
   XLE_ENTRY_PASSWORDPOLICYNAME,
 
@@ -155,7 +156,7 @@ private:
 
   static const struct st_file_elements {
     const TCHAR *name; st_file_element_data file_element_data;
-  } m_file_elements[XLE_ELEMENTS];
+  } m_file_elements[];
 };
 
 #endif /* USE_XML_LIBRARY */

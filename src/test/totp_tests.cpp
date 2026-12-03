@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "ItemData.h"
 #include "PWSAuxParse.h"
 #include "PWScore.h"
+#include "Report.h"
 #include "TotpCore.h"
 
 namespace fs = std::filesystem;
@@ -468,6 +470,158 @@ void TestOtpAuthUriBuildAndParse()
   }
 }
 
+void TestPlaintextAndXmlRoundTrip()
+{
+  std::cout << "[8/8] Plain Text and XML export/import round-trip for TWOFACTORKEY...\n";
+
+  TempDir tmp;
+  const StringX secret(L"ODAVH3CHB2ZBAVON");
+  const fs::path txtPath = tmp.path() / "totp_export.txt";
+  const fs::path xmlPath = tmp.path() / "totp_export.xml";
+
+  // Build source DB with a TOTP entry
+  PWScore srcCore;
+  srcCore.NewFile(StringX(L"MasterPass!123"));
+  {
+    CItemData item;
+    item.CreateUUID();
+    item.SetGroup(StringX(L"Work"));
+    item.SetTitle(StringX(L"GitHub"));
+    item.SetUser(StringX(L"octocat"));
+    item.SetPassword(StringX(L"s3cr3t-pw"));
+    item.SetEmail(StringX(L"octocat@example.com"));
+    item.SetTwoFactorKey(secret);
+    item.SetNotes(StringX(L"Backup notes"));
+    srcCore.Execute(AddEntryCommand::Create(&srcCore, item));
+  }
+
+  CItemData::FieldBits allFields;
+  allFields.set();
+
+  // 1) Plain Text Export -> Import
+  {
+    int numExported = 0;
+    const int wrc = srcCore.WritePlaintextFile(
+        PathToStringX(txtPath), allFields, stringT(), 0, 0, L'\u00bb', numExported);
+    EXPECT(wrc == PWScore::SUCCESS);
+    EXPECT(numExported == 1);
+
+    PWScore dstCore;
+    dstCore.NewFile(StringX(L"MasterPass!123"));
+    stringT strErrors;
+    int numImported = 0, numSkipped = 0, numPWHErrors = 0, numRenamed = 0, numNoPolicy = 0;
+    CReport rpt;
+    Command *pcmd = nullptr;
+    const int irc = dstCore.ImportPlaintextFile(
+        StringX(), PathToStringX(txtPath), L'\t', L'\u00bb', false,
+        strErrors, numImported, numSkipped, numPWHErrors, numRenamed, numNoPolicy,
+        rpt, pcmd);
+    if (irc != PWScore::SUCCESS) {
+      std::wcerr << L"Plaintext import irc=" << irc << L" err=" << strErrors
+                 << L" numSkipped=" << numSkipped << L"\n";
+    }
+    EXPECT(irc == PWScore::SUCCESS);
+    EXPECT(numImported == 1);
+    EXPECT(pcmd != nullptr);
+    if (pcmd != nullptr) {
+      dstCore.Execute(pcmd);
+    }
+    EXPECT(dstCore.GetNumEntries() == 1);
+    auto it = dstCore.GetEntryIter();
+    if (it != dstCore.GetEntryEndIter()) {
+      EXPECT(it->second.GetTitle() == StringX(L"GitHub"));
+      EXPECT(it->second.IsTwoFactorKeySet());
+      EXPECT(it->second.GetTwoFactorKey() == secret);
+      EXPECT(IsSixDigits(it->second.GetTotpAuthCode()));
+    }
+  }
+
+  // 2) Legacy Plain Text Import (without Two Factor Key column) still works
+  {
+    const fs::path legacyTxt = tmp.path() / "legacy.txt";
+    {
+      std::ofstream out(legacyTxt, std::ios::binary);
+      out << "Group/Title\tUsername\tPassword\tNotes\n";
+      out << "LegacyEntry\talice\tpass123\t\"hello\"\n";
+    }
+    PWScore dstCore;
+    dstCore.NewFile(StringX(L"MasterPass!123"));
+    stringT strErrors;
+    int numImported = 0, numSkipped = 0, numPWHErrors = 0, numRenamed = 0, numNoPolicy = 0;
+    CReport rpt;
+    Command *pcmd = nullptr;
+    const int irc = dstCore.ImportPlaintextFile(
+        StringX(), PathToStringX(legacyTxt), L'\t', L'\u00bb', false,
+        strErrors, numImported, numSkipped, numPWHErrors, numRenamed, numNoPolicy,
+        rpt, pcmd);
+    EXPECT(irc == PWScore::SUCCESS);
+    EXPECT(numImported == 1);
+    if (pcmd != nullptr) {
+      dstCore.Execute(pcmd);
+    }
+    EXPECT(dstCore.GetNumEntries() == 1);
+    auto it = dstCore.GetEntryIter();
+    if (it != dstCore.GetEntryEndIter()) {
+      EXPECT(!it->second.IsTwoFactorKeySet());
+    }
+  }
+
+  // 3) XML Export -> Import with full XSD schema validation
+  {
+    int numExported = 0;
+    CReport exportRpt;
+    const int wrc = srcCore.WriteXMLFile(
+        PathToStringX(xmlPath), allFields, stringT(), 0, 0, L'\u00bb', numExported,
+        nullptr, false, &exportRpt);
+    EXPECT(wrc == PWScore::SUCCESS);
+    EXPECT(numExported == 1);
+
+    // Verify <twofactorkey> element is present in exported XML (plain or CDATA)
+    {
+      std::ifstream in(xmlPath);
+      const std::string xmlContent((std::istreambuf_iterator<char>(in)),
+                                   std::istreambuf_iterator<char>());
+      EXPECT(xmlContent.find("<twofactorkey>") != std::string::npos);
+      EXPECT(xmlContent.find("ODAVH3CHB2ZBAVON") != std::string::npos);
+      EXPECT(xmlContent.find("</twofactorkey>") != std::string::npos);
+    }
+
+    PWScore dstCore;
+    dstCore.NewFile(StringX(L"MasterPass!123"));
+    stringT strXMLErrors, strSkippedList, strPWHErrorList, strRenameList;
+    int numValidated = 0, numImported = 0, numSkipped = 0;
+    int numPWHErrors = 0, numRenamed = 0, numNoPolicy = 0;
+    int numRenamedPolicies = 0, numShortcutsRemoved = 0;
+    CReport rpt;
+    Command *pcmd = nullptr;
+    const fs::path xsdPath(LUMIMAJA_XSD_PATH);
+    const int irc = dstCore.ImportXMLFile(
+        stringT(), xmlPath.wstring(), xsdPath.wstring(), false,
+        strXMLErrors, strSkippedList, strPWHErrorList, strRenameList,
+        numValidated, numImported, numSkipped, numPWHErrors, numRenamed,
+        numNoPolicy, numRenamedPolicies, numShortcutsRemoved,
+        rpt, pcmd);
+    if (irc != PWScore::SUCCESS) {
+      std::wcerr << L"XML import error: " << strXMLErrors << L"\n";
+    }
+    EXPECT(irc == PWScore::SUCCESS);
+    EXPECT(numValidated == 1);
+    EXPECT(numImported == 1);
+    EXPECT(pcmd != nullptr);
+    if (pcmd != nullptr) {
+      dstCore.Execute(pcmd);
+    }
+    EXPECT(dstCore.GetNumEntries() == 1);
+    auto it = dstCore.GetEntryIter();
+    if (it != dstCore.GetEntryEndIter()) {
+      EXPECT(it->second.GetTitle() == StringX(L"GitHub"));
+      EXPECT(it->second.IsTwoFactorKeySet());
+      EXPECT(it->second.GetTwoFactorKey() == secret);
+      EXPECT(IsSixDigits(it->second.GetTotpAuthCode()));
+    }
+  }
+}
+
 } // namespace
 
 int main()
@@ -484,6 +638,7 @@ int main()
   TestDatabasePersistenceRoundTrip();
   TestAutoTypeExpansion();
   TestOtpAuthUriBuildAndParse();
+  TestPlaintextAndXmlRoundTrip();
 
   if (g_failures == 0) {
     std::cout << "ALL TOTP TESTS PASSED.\n";

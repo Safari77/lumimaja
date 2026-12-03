@@ -32,7 +32,8 @@
 * the other 2 fields comprise the associated data via a structure.
 */
 
-const XMLFileValidation::st_file_elements XMLFileValidation::m_file_elements[XLE_ELEMENTS] = {
+const XMLFileValidation::st_file_elements XMLFileValidation::m_file_elements[] = {
+  {_T("lumimaja"), {XLE_PASSWORDSAFE, 0}},
   {_T("passwordsafe"), {XLE_PASSWORDSAFE, 0}},
   {_T("Preferences"), {XLE_PREFERENCES, 0}},
   {_T("entry"), {XLE_ENTRY, XLE_ENTRY}},                          // Note: entry must be in both!
@@ -83,6 +84,7 @@ const XMLFileValidation::st_file_elements XMLFileValidation::m_file_elements[XLE
   {_T("PasswordPolicy"), {0, XLE_ENTRY_PASSWORDPOLICY}},
   {_T("symbols"), {0, XLE_SYMBOLS}},
   {_T("kbshortcut"), {0, XLE_KBSHORTCUT}},
+  {_T("twofactorkey"), {0, XLE_TWOFACTORKEY}},
   {_T("status"), {0, XLE_STATUS}},
   {_T("max"), {0, XLE_MAX}},
   {_T("num"), {0, XLE_NUM}},
@@ -101,7 +103,8 @@ const XMLFileValidation::st_file_elements XMLFileValidation::m_file_elements[XLE
 
 XMLFileValidation::XMLFileValidation()
 {
-  for (int i = 0; i < XLE_ELEMENTS; i++) {
+  const size_t numElements = sizeof(m_file_elements) / sizeof(m_file_elements[0]);
+  for (size_t i = 0; i < numElements; i++) {
     m_element_map.insert(file_element_pair(stringT(m_file_elements[i].name),
                                            m_file_elements[i].file_element_data));
   }

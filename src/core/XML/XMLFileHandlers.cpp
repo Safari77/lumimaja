@@ -125,6 +125,7 @@ bool XMLFileHandlers::ProcessStartElement(const int icurrent_element)
       m_cur_entry->symbols = _T("");
       m_cur_entry->policyname = _T("");
       m_cur_entry->kbshortcut = _T("");
+      m_cur_entry->twofactorkey = _T("");
       m_cur_entry->ucprotected = 0;
       m_cur_entry->entrytype = NORMAL;
       m_cur_entry->bforce_normal_entry = false;
@@ -394,6 +395,9 @@ void XMLFileHandlers::ProcessEndElement(const int icurrent_element)
       break;
     case XLE_KBSHORTCUT:
       m_cur_entry->kbshortcut = m_sxElemContent;
+      break;
+    case XLE_TWOFACTORKEY:
+      m_cur_entry->twofactorkey = m_sxElemContent;
       break;
     case XLE_STATUS:
       i = _ttoi(m_sxElemContent.c_str());
@@ -725,6 +729,9 @@ void XMLFileHandlers::AddXMLEntries()
 
     if (!cur_entry->symbols.empty())
       ci_temp.SetSymbols(cur_entry->symbols);
+
+    if (!cur_entry->twofactorkey.empty())
+      ci_temp.SetTwoFactorKey(cur_entry->twofactorkey);
 
     if (cur_entry->policyname.empty()) {
       // Not using a named password policy

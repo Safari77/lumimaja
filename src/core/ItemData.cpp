@@ -701,6 +701,7 @@ StringX CItemData::GetPlaintext(const TCHAR &separator,
            sxProtected + separator +
            GetSymbols() + separator +
            GetKBShortcut() + separator +
+           GetTwoFactorKey() + separator +
            _T("\"") + notes + _T("\""));
   } else {
     // Not everything
@@ -768,6 +769,10 @@ StringX CItemData::GetPlaintext(const TCHAR &separator,
 
     if (bsFields.test(CItemData::KBSHORTCUT)) {
       ret += GetKBShortcut() + separator;
+    }
+
+    if (bsFields.test(CItemData::TWOFACTORKEY)) {
+      ret += GetTwoFactorKey() + separator;
     }
 
     if (bsFields.test(CItemData::NOTES))
@@ -1000,6 +1005,12 @@ string CItemData::GetXML(unsigned id, const FieldBits &bsExport,
   tmp = GetKBShortcut();
   if (bsExport.test(CItemData::KBSHORTCUT) && !tmp.empty()) {
     brc = PWSUtil::WriteXMLField(oss, "kbshortcut", tmp, utf8conv);
+    if (!brc) bXMLErrorsFound = true;
+  }
+
+  tmp = GetTwoFactorKey();
+  if (bsExport.test(CItemData::TWOFACTORKEY) && !tmp.empty()) {
+    brc = PWSUtil::WriteXMLField(oss, "twofactorkey", tmp, utf8conv);
     if (!brc) bXMLErrorsFound = true;
   }
 

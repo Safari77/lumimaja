@@ -45,7 +45,7 @@
 #include <set>
 
 // These column names must match the field names defined in core_st.cpp
-const TCHAR *EXPORTHEADER  = _T("Group/Title\tUsername\tPassword\tURL\tAutoType\tCreated Time\tPassword Modified Time\tLast Access Time\tPassword Expiry Date\tPassword Expiry Interval\tRecord Modified Time\tPassword Policy\tPassword Policy Name\tHistory\tRun Command\tDCA\tShift+DCA\te-mail\tProtected\tSymbols\tKeyboard Shortcut\tNotes");
+const TCHAR *EXPORTHEADER  = _T("Group/Title\tUsername\tPassword\tURL\tAutoType\tCreated Time\tPassword Modified Time\tLast Access Time\tPassword Expiry Date\tPassword Expiry Interval\tRecord Modified Time\tPassword Policy\tPassword Policy Name\tHistory\tRun Command\tDCA\tShift+DCA\te-mail\tProtected\tSymbols\tKeyboard Shortcut\tTwo Factor Key\tNotes");
 const TCHAR *KPEXPORTHEADER  = _T("Password Groups\tGroup Tree\tAccount\tLogin Name\tPassword\tWeb Site\tComments\tUUID\tIcon\tCreation Time\tLast Access\tLast Modification\tExpires\tAttachment Description\tAttachment");
 const TCHAR *KPIMPORTEDPREFIX = _T("ImportedKeePass");
 const TCHAR *GROUPTITLEUSERINCHEVRONS = _T("\xab%ls\xbb \xab%ls\xbb \xab%ls\xbb");
@@ -196,6 +196,9 @@ StringX PWScore::BuildHeader(const CItemData::FieldBits &bsFields, const bool bI
   }
   if (bittest(bsFields, CItemData::KBSHORTCUT, bIncluded)) {
     hdr += CItemData::FieldName(CItemData::KBSHORTCUT) + TAB;
+  }
+  if (bittest(bsFields, CItemData::TWOFACTORKEY, bIncluded)) {
+    hdr += CItemData::FieldName(CItemData::TWOFACTORKEY) + TAB;
   }
   if (bittest(bsFields, CItemData::NOTES, bIncluded)) {
     hdr += CItemData::FieldName(CItemData::NOTES);
@@ -403,11 +406,14 @@ struct XMLRecordWriter {
                                bforce_normal_entry, bXMLErrorsFound);
 
       if (bXMLErrorsFound) {
-        m_pRpt->WriteLine(_T("\t"), false);
-        m_pRpt->WriteLine(strXMLErrors.c_str());
+        if (m_pRpt != NULL) {
+          m_pRpt->WriteLine(_T("\t"), false);
+          m_pRpt->WriteLine(strXMLErrors.c_str());
+        }
         m_numXMLErrors++;
-      } else
+      } else if (m_pRpt != NULL) {
         m_pRpt->WriteLine();
+      }
 
       m_ofs.write(xml.c_str(),
                  static_cast<streamsize>(xml.length()));
@@ -676,7 +682,7 @@ int PWScore::WriteXMLFile(const StringX &filename,
 
   int numXMLErrors(0);
   XMLRecordWriter put_xml(subgroup_name, subgroup_object, subgroup_function,
-                          bsFields, delimiter, ofs, xmlfile, numExported, 
+                          bsFields, delimiter, ofs, xmlfile, numExported,
                           numXMLErrors, pRpt, this);
 
   if (il != NULL) {
@@ -852,7 +858,7 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
   enum Fields {GROUPTITLE, USER, PASSWORD, URL, AUTOTYPE,
                CTIME, PMTIME, ATIME, XTIME, XTIME_INT, RMTIME,
                POLICY, POLICYNAME, HISTORY, RUNCMD, DCA, SHIFTDCA, EMAIL,
-               PROTECTED, SYMBOLS, KBSHORTCUT, NOTES, 
+               PROTECTED, SYMBOLS, KBSHORTCUT, TWOFACTORKEY, NOTES,
                NUMFIELDS};
 
   int i_Offset[NUMFIELDS];
@@ -901,27 +907,27 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
   } fieldMap[] = {
 #define HDR_MAP_ENTRY(e) {e, CItemData::e},
 #define HDR_MAP_ENTRY2(e, ie) {e, CItemData::ie},
-    
+
         // These must be defined in the same order as Fields enum above, or it will assesrt below
-      
+
         HDR_MAP_ENTRY(GROUPTITLE) HDR_MAP_ENTRY(USER)               HDR_MAP_ENTRY(PASSWORD)  HDR_MAP_ENTRY(URL)
         HDR_MAP_ENTRY(AUTOTYPE)   HDR_MAP_ENTRY(CTIME)              HDR_MAP_ENTRY(PMTIME)    HDR_MAP_ENTRY(ATIME)
         HDR_MAP_ENTRY(XTIME)      HDR_MAP_ENTRY(XTIME_INT)          HDR_MAP_ENTRY(RMTIME)    HDR_MAP_ENTRY(POLICY)
         HDR_MAP_ENTRY(POLICYNAME) HDR_MAP_ENTRY2(HISTORY, PWHIST)   HDR_MAP_ENTRY(RUNCMD)    HDR_MAP_ENTRY(DCA)
         HDR_MAP_ENTRY(SHIFTDCA)   HDR_MAP_ENTRY(EMAIL)              HDR_MAP_ENTRY(PROTECTED) HDR_MAP_ENTRY(SYMBOLS)
-        HDR_MAP_ENTRY(KBSHORTCUT) HDR_MAP_ENTRY(NOTES)
+        HDR_MAP_ENTRY(KBSHORTCUT) HDR_MAP_ENTRY(TWOFACTORKEY)       HDR_MAP_ENTRY(NOTES)
 
 #undef HDR_MAP_ENTRY
 #undef HDR_MAP_ENTRY2
     };
-    
+
     // make sure all elements are there
     ASSERT( NumberOf(fieldMap) == NUMFIELDS );
 
   to = 0;
   do {
     // make sure EXPORTHEADER has correct field names, though we have some resiliency below
-    ASSERT( vs_Header[itoken] == CItemData::FieldName(fieldMap[itoken].itemField));  
+    ASSERT( vs_Header[itoken] == CItemData::FieldName(fieldMap[itoken].itemField));
     from = s_header.find_first_not_of(pSeps, to);
     if (from == string::npos)
       break;
@@ -938,7 +944,7 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
       // Column header might not match if it was exported from a version where EXPORTHEADER didn't
       // name the column titles correctly.  So compare directly with the corresponding field name.
       // Note that we are not searching here, unlike the above if block. The incorrect title has to
-      // be in the correct column for this to work.  This is only a compatibility fix, not an 
+      // be in the correct column for this to work.  This is only a compatibility fix, not an
       // alternative to searching, as in above if block.
       ASSERT( itoken == fieldMap[itoken].hdrField );
       i_Offset[ fieldMap[itoken].hdrField ] = itoken;
@@ -1235,7 +1241,7 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
     // Use new group if the entries have been imported under a new level.
     Format(sxImportedEntry, GROUPTITLEUSERINCHEVRONS,
                         sx_group.c_str(), sx_title.c_str(), sx_user.c_str());
-                           
+
     if (i_Offset[URL] >= 0 && tokens.size() > static_cast<size_t>(i_Offset[URL]))
       ci_temp.SetURL(tokens[i_Offset[URL]].c_str());
     if (i_Offset[AUTOTYPE] >= 0 && tokens.size() > static_cast<size_t>(i_Offset[AUTOTYPE]))
@@ -1314,6 +1320,8 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
       ci_temp.SetSymbols(tokens[i_Offset[SYMBOLS]].c_str());
     if (i_Offset[KBSHORTCUT] >= 0 && tokens.size() > static_cast<size_t>(i_Offset[KBSHORTCUT]))
       ci_temp.SetKBShortcut(tokens[i_Offset[KBSHORTCUT]].c_str());
+    if (i_Offset[TWOFACTORKEY] >= 0 && tokens.size() > static_cast<size_t>(i_Offset[TWOFACTORKEY]))
+      ci_temp.SetTwoFactorKey(tokens[i_Offset[TWOFACTORKEY]].c_str());
 
     // The notes field begins and ends with a double-quote, with
     // replacement of delimiter by CR-LF.
@@ -1357,7 +1365,7 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
     // Need to check that entry keyboard shortcut not already in use!
     int32 iKBShortcut;
     ci_temp.GetKBShortcut(iKBShortcut);
-    
+
     if (iKBShortcut != 0) {
       CUUID existingUUID = GetKBShortcut(iKBShortcut);
       if (existingUUID != CUUID::NullUUID()) {
@@ -1390,7 +1398,7 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
         numshortcutsremoved++;
       }
     }
-    
+
     // Add to commands to execute
     Command *pcmd = AddEntryCommand::Create(this, ci_temp);
     pcmd->SetNoGUINotify();
@@ -1410,7 +1418,7 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
 
     LoadAString(sxTemp, IDSC_MISSINGPOLICYNAMES);
     rpt.WriteLine(sxTemp.c_str());
-  }// 
+  }//
 
   if (numshortcutsremoved != 0) {
     rpt.WriteLine();
@@ -2288,7 +2296,7 @@ int PWScore::ImportKeePassV1CSVFile(const StringX &filename,
     pcmd->SetNoGUINotify();
     pmulticmds->Add(pcmd);
     numImported++;
-    
+
     // Use new group if the entries have been imported under a new level.
     StringX sx_imported;
     Format(sx_imported, GROUPTITLEUSERINCHEVRONS,
