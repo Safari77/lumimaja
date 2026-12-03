@@ -27,11 +27,17 @@
 #include <io.h>
 #endif
 
+#include <algorithm>
 #include <fcntl.h>
+#include <fstream>
 #include <sys/stat.h>
 #include <errno.h>
 #include <iomanip>
+#include <string>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <sys/sysctl.h>
+#endif
 
 using namespace std;
 using pws_os::CUUID;
@@ -39,7 +45,7 @@ using pws_os::CUUID;
 #define V3TAG "LuM3"
 
 PWSfileV3::PWSfileV3(const StringX &filename, RWmode mode, VERSION version)
-: PWSfile(filename, mode), m_HashPasses(1), m_HashMemKiB(1<<20), m_headerWritten(false),
+: PWSfile(filename, mode), m_HashPasses(DEFAULT_HASH_PASSES), m_HashMemKiB(DEFAULT_HASH_MEM_KIB), m_headerWritten(false),
   m_nonce{}, m_key{}
 {
   m_curversion = version;
@@ -56,6 +62,97 @@ PWSfileV3::~PWSfileV3()
   }
 }
 
+namespace {
+
+uint64_t PercentOfKiB(uint64_t kib, uint64_t pct) noexcept
+{
+  return (kib / 100ULL) * pct + ((kib % 100ULL) * pct) / 100ULL;
+}
+
+uint64_t GetTotalRamKiB() noexcept
+{
+#ifdef __APPLE__
+  uint64_t bytes = 0;
+  size_t sz = sizeof(bytes);
+  if (sysctlbyname("hw.memsize", &bytes, &sz, nullptr, 0) == 0 && bytes > 0) {
+    return bytes / 1024ULL;
+  }
+#elif defined(_SC_PHYS_PAGES) && defined(_SC_PAGESIZE)
+  const long pages = sysconf(_SC_PHYS_PAGES);
+  const long pageSize = sysconf(_SC_PAGESIZE);
+  if (pages > 0 && pageSize > 0) {
+    return (static_cast<uint64_t>(pages) * static_cast<uint64_t>(pageSize)) / 1024ULL;
+  }
+#endif
+  return 0;
+}
+
+bool GetAvailableRamKiB(uint64_t &availKiB)
+{
+#ifdef __linux__
+  std::ifstream meminfo("/proc/meminfo");
+  if (!meminfo.is_open()) {
+    return false;
+  }
+  std::string key;
+  uint64_t value = 0;
+  std::string unit;
+  while (meminfo >> key >> value) {
+    if (key == "MemAvailable:") {
+      availKiB = value;
+      return true;
+    }
+    std::getline(meminfo, unit);
+  }
+#else
+  UNREFERENCED_PARAMETER(availKiB);
+#endif
+  return false;
+}
+
+uint32 GetOnlineCpuCount() noexcept
+{
+  long nProcs = 1;
+#ifdef _SC_NPROCESSORS_ONLN
+  nProcs = sysconf(_SC_NPROCESSORS_ONLN);
+#elif defined(_SC_NPROCESSORS_CONF)
+  nProcs = sysconf(_SC_NPROCESSORS_CONF);
+#endif
+  if (nProcs < static_cast<long>(ARGON2_MIN_LANES)) {
+    return ARGON2_MIN_LANES;
+  }
+  if (nProcs > static_cast<long>(ARGON2_MAX_THREADS)) {
+    return ARGON2_MAX_THREADS;
+  }
+  return static_cast<uint32>(nProcs);
+}
+
+} // namespace
+
+uint32 PWSfileV3::GetMaxTotalRamArgon2MemKiB()
+{
+  const uint64_t totalKiB = GetTotalRamKiB();
+  if (totalKiB == 0) {
+    return MAX_HASH_MEM_KIB;
+  }
+  const uint64_t cap = std::min<uint64_t>(PercentOfKiB(totalKiB, 85), MAX_HASH_MEM_KIB);
+  return static_cast<uint32>(std::max<uint64_t>(cap, ARGON2_MIN_MEMORY));
+}
+
+uint32 PWSfileV3::GetMaxAllowedArgon2MemKiB()
+{
+  uint64_t cap = MAX_HASH_MEM_KIB;
+  const uint64_t totalKiB = GetTotalRamKiB();
+  if (totalKiB > 0) {
+    cap = std::min(cap, PercentOfKiB(totalKiB, 85));
+  }
+  uint64_t availKiB = 0;
+  if (GetAvailableRamKiB(availKiB)) {
+    cap = std::min(cap, PercentOfKiB(availKiB, 95));
+  }
+  return static_cast<uint32>(cap);
+}
+
 typedef struct {
   argon2_type type;
   uint32_t version;
@@ -65,6 +162,11 @@ typedef struct {
 bool PWSfileV3::Argon2HashPass(const StringX &passkey, const struct TAGHDR *taghdr, unsigned char *out, size_t outlen,
                                unsigned char *salt, size_t saltlen, uint32 t_cost, uint32 m_cost, uint32 nLanes)
 {
+  if (outlen < ARGON2_MIN_OUTLEN || outlen > ARGON2_MAX_OUTLEN ||
+      saltlen < ARGON2_MIN_SALT_LENGTH || saltlen > ARGON2_MAX_SALT_LENGTH) {
+    return false;
+  }
+
   size_t passLen = 0;
   unsigned char *pstr = NULL;
   struct TAGHDR copytag = *taghdr;
@@ -77,17 +179,12 @@ bool PWSfileV3::Argon2HashPass(const StringX &passkey, const struct TAGHDR *tagh
   }
   ZeroingByteArray pstrOwner(pstr, ZeroingByteArrayDeleter{passLen + 1});
 
+  if (passLen > ARGON2_MAX_PWD_LENGTH) {
+    fprintf(stderr, "Argon2 error: passphrase exceeds maximum length\n");
+    return false;
+  }
+
   switch (copytag.Argon2Type) {
-    case PWSfileV3::V3_ARGON2_D10:
-      muchfun.type = Argon2_d;
-      muchfun.version = ARGON2_VERSION_10;
-      muchfun.name = "d_v10";
-      break;
-    case PWSfileV3::V3_ARGON2_I10:
-      muchfun.type = Argon2_i;
-      muchfun.version = ARGON2_VERSION_10;
-      muchfun.name = "i_v10";
-      break;
     case PWSfileV3::V3_ARGON2_D13:
       muchfun.type = Argon2_d;
       muchfun.version = ARGON2_VERSION_13;
@@ -107,31 +204,26 @@ bool PWSfileV3::Argon2HashPass(const StringX &passkey, const struct TAGHDR *tagh
       fprintf(stderr, "Argon2 error: unsupported type %u\n", copytag.Argon2Type);
       return false;
   }
+
+  const uint32 nThreads = std::min(nLanes, GetOnlineCpuCount());
   /* password is cleared by Argon2 and unconditionally wiped by pstrOwner */
-  fprintf(stderr, "Argon2%s version=%u outlen=%zu saltlen=%zu t_cost=%u m_cost=%u nLanes=%u starting...",
-          muchfun.name, muchfun.version, outlen, saltlen, t_cost, m_cost, nLanes);
+  fprintf(stderr, "Argon2%s version=%u outlen=%zu saltlen=%zu t_cost=%u m_cost=%u nLanes=%u nThreads=%u starting...",
+          muchfun.name, muchfun.version, outlen, saltlen, t_cost, m_cost, nLanes, nThreads);
   argon2_context ctx;
   ctx.out = out;
-  ctx.outlen = uint32_t(outlen);
+  ctx.outlen = static_cast<uint32_t>(outlen);
   ctx.pwd = pstrOwner.get();
-  ctx.pwdlen = uint32_t(passLen);
+  ctx.pwdlen = static_cast<uint32_t>(passLen);
   ctx.salt = salt;
-  ctx.saltlen = uint32_t(saltlen);
-  if (muchfun.version == ARGON2_VERSION_10) {
-    ctx.secret = reinterpret_cast<unsigned char*>(&copytag);
-    ctx.secretlen = sizeof(copytag);
-    ctx.ad = NULL;
-    ctx.adlen = 0;
-  } else {
-    ctx.ad = reinterpret_cast<unsigned char*>(&copytag);
-    ctx.adlen = sizeof(copytag);
-    ctx.secret = NULL;
-    ctx.secretlen = 0;
-  }
+  ctx.saltlen = static_cast<uint32_t>(saltlen);
+  ctx.ad = reinterpret_cast<unsigned char*>(&copytag);
+  ctx.adlen = sizeof(copytag);
+  ctx.secret = NULL;
+  ctx.secretlen = 0;
   ctx.t_cost = t_cost;
   ctx.m_cost = m_cost;
   ctx.lanes = nLanes;
-  ctx.threads = nLanes;
+  ctx.threads = nThreads;
   ctx.version = muchfun.version;
   ctx.allocate_cbk = NULL;
   ctx.free_cbk = NULL;
@@ -311,6 +403,28 @@ int PWSfileV3::CheckPasskey(const StringX &filename,
   nM = getInt32(&hdr.nMemKiB[0]);
   nL = getInt32(&hdr.nLanes[0]);
 
+  if (nT < MIN_READ_HASH_PASSES || nT > MAX_HASH_PASSES) {
+    fprintf(stderr, "Argon2 error: header t_cost=%u out of range [%u, %u]\n",
+            nT, MIN_READ_HASH_PASSES, MAX_HASH_PASSES);
+    retval = PWScore::ARGON2_FAIL;
+    goto err;
+  }
+  if (nL < ARGON2_MIN_LANES || nL > MAX_HASH_LANES) {
+    fprintf(stderr, "Argon2 error: header lanes=%u out of range [%u, %u]\n",
+            nL, ARGON2_MIN_LANES, MAX_HASH_LANES);
+    retval = PWScore::ARGON2_FAIL;
+    goto err;
+  }
+  {
+    const uint32 maxAllowedMemKiB = GetMaxAllowedArgon2MemKiB();
+    if (nM < ARGON2_MIN_MEMORY || nM < 8 * nL || nM > maxAllowedMemKiB) {
+      fprintf(stderr, "Argon2 error: header m_cost=%u KiB exceeds allowed range [%u, %u] KiB\n",
+              nM, std::max<uint32>(ARGON2_MIN_MEMORY, 8 * nL), maxAllowedMemKiB);
+      retval = PWScore::ARGON2_FAIL;
+      goto err;
+    }
+  }
+
   if (aPtag == NULL)
     aPtag = Ptag;
 
@@ -367,19 +481,22 @@ int PWSfileV3::WriteHeader()
   ScopedMemZero wipePtag(Ptag, sizeof(Ptag));
 
   // See formatV3.txt for explanation of what's written here and why
-  uint32 NumHashPasses = std::max(m_HashPasses, MIN_HASH_PASSES);
+  uint32 NumHashPasses = std::clamp(m_HashPasses, MIN_HASH_PASSES, MAX_HASH_PASSES);
   uint32 NumHashMemKiB = std::max(m_HashMemKiB, MIN_HASH_MEM_KIB);
-#ifndef _SC_NPROCESSORS_CONF
-  long nProcs = 1;
-#else
-  long nProcs = sysconf(_SC_NPROCESSORS_CONF);
-#endif
-  if (nProcs < ARGON2_MIN_LANES) nProcs = ARGON2_MIN_LANES;
-  if (nProcs > ARGON2_MAX_LANES) nProcs = ARGON2_MAX_LANES;
-  uint32 nLanes = nProcs;
+  const uint32 maxAllowedMemKiB = GetMaxAllowedArgon2MemKiB();
+  const uint32 maxLanesByMem = std::max<uint32>(ARGON2_MIN_LANES, NumHashMemKiB / 8);
+  const uint32 maxWriteLanes = std::min(MAX_WRITE_HASH_LANES, maxLanesByMem);
+  const uint32 nLanes = std::clamp(GetOnlineCpuCount(), ARGON2_MIN_LANES, maxWriteLanes);
+
+  if (NumHashMemKiB > maxAllowedMemKiB) {
+    fprintf(stderr, "Argon2 error: requested m_cost=%u KiB exceeds allowed limit %u KiB\n",
+            NumHashMemKiB, maxAllowedMemKiB);
+    status = PWScore::ARGON2_FAIL;
+    goto end;
+  }
 
   memcpy(hdr.taghdr.tag, V3TAG, TAGHDR::V3TAGLEN);
-  hdr.taghdr.Argon2Type = V3_ARGON2_D13; // XXX make configurable
+  hdr.taghdr.Argon2Type = V3_ARGON2_ID13;
   hdr.taghdr.AEAD = V3_AEAD_CHACHA20POLY1305;
   hdr.taghdr.Hash = V3_HASH_BLAKE2B;
   randombytes_buf(hdr.salt, sizeof(hdr.salt));

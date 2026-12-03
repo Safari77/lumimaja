@@ -25,10 +25,15 @@
 #include "coredefs.h"
 
 // MIN_HASH_PASSES/MIN_HASH_MEM_KIB are used by the Argon2 KDF
-#define MIN_HASH_PASSES  ((uint32)1)
-#define MAX_HASH_PASSES  ((uint32)1000)
-#define MIN_HASH_MEM_KIB ((uint32)32<<10) // really ARGON2_MIN_MEMORY
-#define MAX_HASH_MEM_KIB ((uint32)32<<20)
+#define MIN_READ_HASH_PASSES ((uint32)1)
+#define MIN_HASH_PASSES      ((uint32)3)
+#define DEFAULT_HASH_PASSES  ((uint32)3)
+#define MAX_HASH_PASSES      ((uint32)1000)
+#define MIN_HASH_MEM_KIB     ((uint32)32<<10) // 32 MiB
+#define DEFAULT_HASH_MEM_KIB ((uint32)1<<18)  // 256 MiB
+#define MAX_HASH_MEM_KIB     ((uint32)32<<20) // 32 GiB
+#define MAX_HASH_LANES       ((uint32)256)
+#define MAX_WRITE_HASH_LANES ((uint32)16)
 
 #define DEFAULT_SUFFIX      _T("lumi3")
 

@@ -150,11 +150,6 @@ int main(int argc, char *argv[])
   StringX pk(wpk.c_str());
 
   int status;
-  status = core.CheckPasskey(ua.safe, pk);
-  if (status != PWScore::SUCCESS) {
-    cout << "CheckPasskey returned: " << status_text(status) << endl;
-    goto done;
-  }
   {
     CUTF8Conv conv;
     const char *user = getlogin() != NULL ? getlogin() : "unknown";

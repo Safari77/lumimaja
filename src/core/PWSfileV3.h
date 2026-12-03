@@ -115,6 +115,11 @@ public:
   uint32 GetHashMemKiB() const { return m_HashMemKiB; }
   void SetHashMemKiB(uint32 N) { m_HashMemKiB = N; }
 
+  // 85% of total physical RAM (capped at MAX_HASH_MEM_KIB), for UI/config bounds
+  static uint32 GetMaxTotalRamArgon2MemKiB();
+  // min(85% total RAM, 95% MemAvailable, MAX_HASH_MEM_KIB), for runtime KDF bounds
+  static uint32 GetMaxAllowedArgon2MemKiB();
+
   void SetFilters(const PWSFilters &MapFilters) {m_MapFilters = MapFilters;}
   const PWSFilters &GetFilters() const {return m_MapFilters;}
 

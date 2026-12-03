@@ -62,8 +62,8 @@ PWScore::PWScore() :
                      m_isAuxCore(false),
                      m_currfile(_T("")),
                      m_passkey(NULL), m_passkey_len(0),
-                     m_hashPasses(1),
-                     m_hashMemKiB(1<<18),
+                     m_hashPasses(DEFAULT_HASH_PASSES),
+                     m_hashMemKiB(DEFAULT_HASH_MEM_KIB),
                      m_lockFileHandle(INVALID_HANDLE_VALUE),
                      m_lockFileHandle2(INVALID_HANDLE_VALUE),
                      m_LockCount(0), m_LockCount2(0),
@@ -406,6 +406,8 @@ void PWScore::ReInit(bool bNewFile)
   }
 
   m_nRecordsWithUnknownFields = 0;
+  m_hashPasses = DEFAULT_HASH_PASSES;
+  m_hashMemKiB = DEFAULT_HASH_MEM_KIB;
   m_UHFL.clear();
   ClearChangedNodes();
 
@@ -731,20 +733,15 @@ int PWScore::ReadFile(const StringX &a_filename, const StringX &a_passkey,
                       const bool bValidate, const size_t iMAXCHARS,
                       CReport *pRpt)
 {
-  int status = PWScore::CheckPasskey(a_filename, a_passkey);
-  fprintf(stderr, "PWScore::ReadFile CheckPasskey %d\n", status);
-  if (status != PWScore::SUCCESS) return status;
+  if (a_passkey.empty())
+    return WRONG_PASSWORD;
 
   st_ValidateResults st_vr;
   std::vector<st_GroupTitleUser> vGTU_INVALID_UUID, vGTU_DUPLICATE_UUID;
 
-  // Clear any old expired password entries
-  m_ExpireCandidates.clear();
-
-  // Clear any old entry keyboard shortcuts
-  m_KBShortcutMap.clear();
-
-  PWSfile *in = PWSfile::MakePWSfile(a_filename, m_ReadFileVersion,
+  int status = PWSfile::FAILURE;
+  PWSfile::VERSION readVersion = PWSfile::V30;
+  PWSfile *in = PWSfile::MakePWSfile(a_filename, readVersion,
                                      PWSfile::Read, status, m_pAsker, m_pReporter);
 
   if (status != PWSfile::SUCCESS) {
@@ -759,10 +756,17 @@ int PWScore::ReadFile(const StringX &a_filename, const StringX &a_passkey,
     return status;
   }
 
+  m_ReadFileVersion = readVersion;
   if (m_ReadFileVersion == PWSfile::UNKNOWN_VERSION) {
     delete in;
     return UNKNOWN_VERSION;
   }
+
+  // Clear any old expired password entries
+  m_ExpireCandidates.clear();
+
+  // Clear any old entry keyboard shortcuts
+  m_KBShortcutMap.clear();
 
   m_hdr = in->GetHeader();
   m_OrigDisplayStatus = m_hdr.m_displaystatus; // for WasDisplayStatusChanged
