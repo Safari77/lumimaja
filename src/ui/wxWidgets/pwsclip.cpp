@@ -58,7 +58,12 @@ void PWSclipboard::DeleteInstance()
 
 PWSclipboard::PWSclipboard(): m_set(false)
 {
-  memset(m_digest, 0, sizeof(m_digest));
+  sodium_memzero(m_digest, sizeof(m_digest));
+}
+
+PWSclipboard::~PWSclipboard()
+{
+  sodium_memzero(m_digest, sizeof(m_digest));
 }
 
 void PWSclipboard::GenHash(const unsigned char* in, size_t inlen, unsigned char *out,
@@ -69,7 +74,7 @@ void PWSclipboard::GenHash(const unsigned char* in, size_t inlen, unsigned char 
   if (crypto_generichash_blake2b(out, outlen, in, inlen,
                                  bkey, sizeof(bkey)) != 0) {
     fprintf(stderr, "blake2b fail\n");
-    memset(out, 0, outlen);
+    sodium_memzero(out, outlen);
   }
 }
 
@@ -85,11 +90,23 @@ bool PWSclipboard::SetData(const StringX &data)
 
   bool res = false;
   if (wxTheClipboard->Open()) {
+#if defined(__X__) || defined(__WXGTK__)
+    // Attach x-kde-passwordManagerHint="secret" so Linux clipboard managers
+    // (Klipper, CopyQ, GPaste, cliphist, etc.) do not record secrets in history.
+    static constexpr char kSecretHint[] = "secret";
+    auto *composite = new wxDataObjectComposite();
+    composite->Add(new wxTextDataObject(data.c_str()), true);
+    auto *hintObj = new wxCustomDataObject(wxDataFormat(wxT("x-kde-passwordManagerHint")));
+    hintObj->SetData(sizeof(kSecretHint) - 1, kSecretHint);
+    composite->Add(hintObj, false);
+    res = wxTheClipboard->SetData(composite);
+#else
     res = wxTheClipboard->SetData(new wxTextDataObject(data.c_str()));
+#endif
     wxTheClipboard->Close();
   }
-  m_set = true;
   if (res) {
+    m_set = true;
     // identify data in clipboard as ours, so as not to clear the wrong data later
     // of course, we don't want an extra copy of a password floating around
     // in memory, so we'll use the hash
@@ -120,7 +137,7 @@ bool PWSclipboard::ClearData()
         if (crypto_verify_32(digest, m_digest) == 0) {
           // clear & reset
           wxTheClipboard->Clear();
-          memset(m_digest, 0, sizeof(m_digest));
+          sodium_memzero(m_digest, sizeof(m_digest));
           m_set = false;
           // Also trash data in buffer and clipboard somehow?
           pws_os::Trace0(L"Cleared our data from buffer.\n");
@@ -128,6 +145,7 @@ bool PWSclipboard::ClearData()
         else{
           pws_os::Trace0(L"Buffer doesn't contain our data. Nothing to clear.\n");
         }
+        sodium_memzero(digest, sizeof(digest));
       }
     }
     wxTheClipboard->Close();

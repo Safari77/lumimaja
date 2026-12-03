@@ -27,7 +27,7 @@ public:
 #endif
 private:
   PWSclipboard();
-  ~PWSclipboard() {};
+  ~PWSclipboard();
   PWSclipboard(const PWSclipboard &);
   PWSclipboard &operator=(const PWSclipboard &);
   void GenHash(const unsigned char* in, size_t inlen, unsigned char *out,
