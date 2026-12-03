@@ -112,6 +112,7 @@ enum {
   ID_EDITMENU_FIND_PREVIOUS,
   ID_PASSWORDSUBSET,
   ID_PASSWORDQRCODE,
+  ID_TOTP_QRCODE,
   ID_COPYEMAIL,
   ID_COPYTOTP,
   ID_RUNCOMMAND,
@@ -382,6 +383,7 @@ public:
   void OnVisitWebsite(wxCommandEvent&);
 
   void OnPasswordQRCode(wxCommandEvent& evt);
+  void OnTotpQRCode(wxCommandEvent& evt);
 
 ////@begin PasswordSafeFrame member function declarations
 

@@ -899,3 +899,38 @@ void PasswordSafeFrame::OnPasswordQRCode(wxCommandEvent& evt)
   }
 }
 
+void PasswordSafeFrame::OnTotpQRCode(wxCommandEvent& evt)
+{
+  if (!HasQRCode()) {
+    return;
+  }
+  CItemData rueItem;
+  CItemData* item = IsRUEEvent(evt)
+      ? (m_RUEList.GetPWEntry(GetEventRUEIndex(evt), rueItem) ? &rueItem : NULL)
+      : GetSelectedEntry();
+  if (item == NULL) {
+    return;
+  }
+  if (item->IsTwoFactorKeyEmpty() && (item->IsShortcut() || item->IsAlias())) {
+    CItemData* base = m_core.GetBaseEntry(item);
+    if (base != NULL) {
+      item = base;
+    }
+  }
+  StringX uri;
+  const PWSTotp::TOTP_Result rc = PWSTotp::BuildOtpAuthUri(*item, uri);
+  if (rc != PWSTotp::Success) {
+    wxMessageBox(wxString(PWSTotp::GetTotpErrorString(rc)),
+                 _("TOTP Error"), wxOK | wxICON_ERROR, this);
+    return;
+  }
+#ifndef NO_QR
+  PWSQRCodeDlg dlg(this, uri,
+                   wxString(_("TOTP of ")) +
+                   towxstring(item->GetGroup()) +
+                   _T('[') + towxstring(item->GetTitle()) + _T(']') +
+                   _T(':') + towxstring(item->GetUser()));
+  dlg.ShowModal();
+#endif
+}
+

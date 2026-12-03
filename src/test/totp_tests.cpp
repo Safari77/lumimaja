@@ -395,6 +395,79 @@ void TestAutoTypeExpansion()
   }
 }
 
+void TestOtpAuthUriBuildAndParse()
+{
+  std::cout << "[7/7] otpauth:// URI building and secret extraction...\n";
+
+  // Build URI with normalized secret, percent-encoded title/user
+  StringX uri;
+  EXPECT(PWSTotp::BuildOtpAuthUri(
+             StringX(L"  odav-h3ch b2zb-avon "),
+             StringX(L"GitHub Work"),
+             StringX(L"alice+1@example.com"),
+             uri) == PWSTotp::Success);
+  EXPECT(uri == StringX(L"otpauth://totp/GitHub%20Work:alice%2B1%40example.com"
+                        L"?secret=ODAVH3CHB2ZBAVON&issuer=GitHub%20Work"
+                        L"&algorithm=SHA1&digits=6&period=30"));
+
+  // Round-trip extract secret from built URI
+  EXPECT(PWSTotp::IsOtpAuthUri(uri));
+  StringX extracted;
+  EXPECT(PWSTotp::ExtractSecretFromOtpAuthUri(uri, extracted) == PWSTotp::Success);
+  EXPECT(extracted == StringX(L"ODAVH3CHB2ZBAVON"));
+
+  // Extracted secret generates identical TOTP code
+  uint32_t code = 0;
+  EXPECT(PWSTotp::GenerateTotpCodeAtTime(extracted, 1696146173, code) == PWSTotp::Success);
+  EXPECT(code == 77912u);
+
+  // Build from CItemData and fallback label when title/user empty
+  {
+    CItemData item;
+    item.SetTwoFactorKey(StringX(L"MZXW6==="));
+    StringX fallbackUri;
+    EXPECT(PWSTotp::BuildOtpAuthUri(item, fallbackUri) == PWSTotp::Success);
+    EXPECT(fallbackUri == StringX(L"otpauth://totp/Lumimaja?secret=MZXW6&algorithm=SHA1&digits=6&period=30"));
+  }
+
+  // Case-insensitive scheme/params, padding, fragment, and leading/trailing whitespace
+  {
+    StringX s;
+    EXPECT(PWSTotp::IsOtpAuthUri(StringX(L"  OTPAUTH://TOTP/Example:bob?SECRET=jbswy3dpehpk3pxp&ALGORITHM=sha1&digits=6&period=30#frag\n")));
+    EXPECT(PWSTotp::ExtractSecretFromOtpAuthUri(
+               StringX(L"  OTPAUTH://TOTP/Example:bob?SECRET=jbswy3dpehpk3pxp&ALGORITHM=sha1&digits=6&period=30#frag\n"),
+               s) == PWSTotp::Success);
+    EXPECT(s == StringX(L"JBSWY3DPEHPK3PXP"));
+  }
+
+  // Non-URI plain Base32 is not detected as otpauth://
+  EXPECT(!PWSTotp::IsOtpAuthUri(StringX(L"ODAVH3CHB2ZBAVON")));
+  EXPECT(!PWSTotp::IsOtpAuthUri(StringX(L"")));
+
+  // Reject unsupported or malformed otpauth:// URIs
+  {
+    StringX bad;
+    EXPECT(PWSTotp::ExtractSecretFromOtpAuthUri(
+               StringX(L"otpauth://hotp/Test:bob?secret=ODAVH3CHB2ZBAVON&counter=1"), bad) ==
+           PWSTotp::InvalidTotpConfiguration);
+    EXPECT(PWSTotp::ExtractSecretFromOtpAuthUri(
+               StringX(L"otpauth://totp/Test:bob?secret=ODAVH3CHB2ZBAVON&algorithm=SHA256"), bad) ==
+           PWSTotp::InvalidTotpConfiguration);
+    EXPECT(PWSTotp::ExtractSecretFromOtpAuthUri(
+               StringX(L"otpauth://totp/Test:bob?secret=ODAVH3CHB2ZBAVON&digits=8"), bad) ==
+           PWSTotp::InvalidTotpConfiguration);
+    EXPECT(PWSTotp::ExtractSecretFromOtpAuthUri(
+               StringX(L"otpauth://totp/Test:bob?secret=ODAVH3CHB2ZBAVON&period=60"), bad) ==
+           PWSTotp::InvalidTotpConfiguration);
+    EXPECT(PWSTotp::ExtractSecretFromOtpAuthUri(
+               StringX(L"otpauth://totp/Test:bob?issuer=Test"), bad) ==
+           PWSTotp::TotpKeyNotFound);
+    EXPECT(PWSTotp::ExtractSecretFromOtpAuthUri(
+               StringX(L"otpauth://totp/Test:bob?secret=INVALID0189"), bad) ==
+           PWSTotp::InvalidCharactersInKey);
+  }
+}
+
 } // namespace
 
 int main()
@@ -410,6 +483,7 @@ int main()
   TestItemDataLiveTotp();
   TestDatabasePersistenceRoundTrip();
   TestAutoTypeExpansion();
+  TestOtpAuthUriBuildAndParse();
 
   if (g_failures == 0) {
     std::cout << "ALL TOTP TESTS PASSED.\n";

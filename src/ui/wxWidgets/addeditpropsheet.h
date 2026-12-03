@@ -74,6 +74,7 @@ class UIInterFace;
 #define ID_VIEW_TOTP_BTN 10219
 #define ID_NOTES_MONO_BTN 10220
 #define ID_PASSPHRASE_BTN 10221
+#define ID_TOTP_QR_BTN 10222
 #define ID_TEXTCTRL7 10098
 #define ID_PANEL_ADDITIONAL 10085
 #define ID_TEXTCTRL6 10094
@@ -170,6 +171,7 @@ public:
 
   void OnViewHideTotpClick( wxCommandEvent& event );
   void OnCopyTotpClick( wxCommandEvent& event );
+  void OnTotpQrClick( wxCommandEvent& event );
   void OnTotpKeyChanged( wxCommandEvent& event );
   void OnTotpTimer( wxTimerEvent& event );
   void OnNotesMonoToggle( wxCommandEvent& event );
@@ -295,6 +297,7 @@ public:
   wxTextCtrl* m_TwoFactorKeyCtrl;
   wxButton* m_ViewTotpBtn;
   wxButton* m_CopyTotpBtn;
+  wxButton* m_TotpQrBtn;
   wxStaticText* m_TotpCodeLabel;
   wxTimer m_TotpTimer;
   wxToggleButton* m_NotesMonoBtn;

@@ -29,6 +29,7 @@
 #include "core/PWSprefs.h"
 #include "core/TotpCore.h"
 #include "PassphraseGenDlg.h"
+#include "pwsqrcodedlg.h"
 #include "pwsclip.h"
 #include "core/PWCharPool.h"
 #include "core/PWHistory.h"
@@ -70,6 +71,7 @@ BEGIN_EVENT_TABLE( AddEditPropSheet, wxPropertySheetDialog )
   EVT_BUTTON( ID_SEND_BTN, AddEditPropSheet::OnSendButtonClick )
   EVT_BUTTON( ID_VIEW_TOTP_BTN, AddEditPropSheet::OnViewHideTotpClick )
   EVT_BUTTON( ID_COPY_TOTP_BTN, AddEditPropSheet::OnCopyTotpClick )
+  EVT_BUTTON( ID_TOTP_QR_BTN, AddEditPropSheet::OnTotpQrClick )
   EVT_TEXT( ID_TEXTCTRL_TOTP, AddEditPropSheet::OnTotpKeyChanged )
   EVT_TIMER( ID_TOTP_TIMER, AddEditPropSheet::OnTotpTimer )
   EVT_TOGGLEBUTTON( ID_NOTES_MONO_BTN, AddEditPropSheet::OnNotesMonoToggle )
@@ -181,6 +183,7 @@ void AddEditPropSheet::Init()
   m_TwoFactorKeyCtrl = NULL;
   m_ViewTotpBtn = NULL;
   m_CopyTotpBtn = NULL;
+  m_TotpQrBtn = NULL;
   m_TotpCodeLabel = NULL;
   m_isTotpKeyHidden = false;
   m_isNotesMono = PWSprefs::GetInstance()->GetPref(PWSprefs::NotesMonospace);
@@ -364,6 +367,12 @@ void AddEditPropSheet::CreateControls()
   m_CopyTotpBtn = new wxButton( m_BasicPanel, ID_COPY_TOTP_BTN, _("Copy TOTP"), wxDefaultPosition, wxDefaultSize, 0 );
   m_CopyTotpBtn->Enable(false);
   itemBoxSizerTotpCode->Add(m_CopyTotpBtn, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
+  if (HasQRCode()) {
+    itemBoxSizerTotpCode->Add(6, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    m_TotpQrBtn = new wxButton( m_BasicPanel, ID_TOTP_QR_BTN, _("QR Code"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_TotpQrBtn->Enable(false);
+    itemBoxSizerTotpCode->Add(m_TotpQrBtn, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
+  }
 
   wxBoxSizer* itemBoxSizer35 = new wxBoxSizer(wxHORIZONTAL);
   itemBoxSizer3->Add(itemBoxSizer35, 1, wxGROW|wxALL, 5);
@@ -1138,10 +1147,19 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
     time_t t;
     const wxString group = m_groupCtrl->GetValue();
     const StringX password = tostringx(m_PasswordCtrl->GetValue());
-    const StringX twoFactorKey = GetEffectiveTotpKey();
+    StringX twoFactorKey = GetEffectiveTotpKey();
 
     if (!twoFactorKey.empty()) {
-      const PWSTotp::TOTP_Result totpRes = PWSTotp::ValidateTotpKey(twoFactorKey);
+      PWSTotp::TOTP_Result totpRes = PWSTotp::Success;
+      if (PWSTotp::IsOtpAuthUri(twoFactorKey)) {
+        StringX extracted;
+        totpRes = PWSTotp::ExtractSecretFromOtpAuthUri(twoFactorKey, extracted);
+        if (totpRes == PWSTotp::Success) {
+          twoFactorKey = extracted;
+        }
+      } else {
+        totpRes = PWSTotp::ValidateTotpKey(twoFactorKey);
+      }
       if (totpRes != PWSTotp::Success) {
         GetBookCtrl()->SetSelection(0);
         if (m_isTotpKeyHidden && m_TwoFactorKeyCtrl != NULL) {
@@ -1794,6 +1812,20 @@ void AddEditPropSheet::UpdateTotpDisplay()
   if (key.empty()) {
     m_TotpCodeLabel->SetLabel(wxEmptyString);
     m_CopyTotpBtn->Enable(false);
+    if (m_TotpQrBtn != NULL) {
+      m_TotpQrBtn->Enable(false);
+    }
+    return;
+  }
+
+  if (PWSTotp::IsOtpAuthUri(key)) {
+    StringX tmpSecret;
+    const PWSTotp::TOTP_Result uriRc = PWSTotp::ExtractSecretFromOtpAuthUri(key, tmpSecret);
+    m_TotpCodeLabel->SetLabel(wxString(PWSTotp::GetTotpErrorString(uriRc)));
+    m_CopyTotpBtn->Enable(false);
+    if (m_TotpQrBtn != NULL) {
+      m_TotpQrBtn->Enable(false);
+    }
     return;
   }
 
@@ -1821,9 +1853,15 @@ void AddEditPropSheet::UpdateTotpDisplay()
     }
     m_TotpCodeLabel->SetLabel(display);
     m_CopyTotpBtn->Enable(true);
+    if (m_TotpQrBtn != NULL) {
+      m_TotpQrBtn->Enable(true);
+    }
   } else {
     m_TotpCodeLabel->SetLabel(wxString(PWSTotp::GetTotpErrorString(rc)));
     m_CopyTotpBtn->Enable(false);
+    if (m_TotpQrBtn != NULL) {
+      m_TotpQrBtn->Enable(false);
+    }
   }
 }
 
@@ -1879,9 +1917,42 @@ void AddEditPropSheet::OnCopyTotpClick(wxCommandEvent& WXUNUSED(event))
   }
 }
 
+void AddEditPropSheet::OnTotpQrClick(wxCommandEvent& WXUNUSED(event))
+{
+  if (!HasQRCode()) {
+    return;
+  }
+  const StringX key = GetEffectiveTotpKey();
+  wxTextCtrl *titleCtrl = wxDynamicCast(FindWindow(ID_TEXTCTRL5), wxTextCtrl);
+  const StringX title = (titleCtrl != NULL) ? tostringx(titleCtrl->GetValue()) : m_item.GetTitle();
+  const StringX user = (m_UsernameCtrl != NULL) ? tostringx(m_UsernameCtrl->GetValue()) : m_item.GetUser();
+
+  StringX uri;
+  const PWSTotp::TOTP_Result rc = PWSTotp::BuildOtpAuthUri(key, title, user, uri);
+  if (rc != PWSTotp::Success) {
+    wxMessageBox(wxString(PWSTotp::GetTotpErrorString(rc)),
+                 _("TOTP Error"), wxOK | wxICON_ERROR, this);
+    return;
+  }
+#ifndef NO_QR
+  const wxString caption = title.empty()
+      ? wxString(_("TOTP QR Code"))
+      : wxString(_("TOTP QR Code - ")) + towxstring(title);
+  PWSQRCodeDlg dlg(this, uri, caption);
+  dlg.ShowModal();
+#endif
+}
+
 void AddEditPropSheet::OnTotpKeyChanged(wxCommandEvent& event)
 {
   if (!m_isTotpKeyHidden && m_TwoFactorKeyCtrl != NULL) {
+    const StringX rawVal = tostringx(m_TwoFactorKeyCtrl->GetValue());
+    if (PWSTotp::IsOtpAuthUri(rawVal)) {
+      StringX extracted;
+      if (PWSTotp::ExtractSecretFromOtpAuthUri(rawVal, extracted) == PWSTotp::Success) {
+        m_TwoFactorKeyCtrl->ChangeValue(extracted.c_str());
+      }
+    }
     if (m_ViewTotpBtn != NULL) {
       m_ViewTotpBtn->Enable(!m_TwoFactorKeyCtrl->GetValue().IsEmpty());
     }

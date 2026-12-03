@@ -55,6 +55,14 @@ namespace PWSTotp {
   TOTP_Result ValidateTotpConfiguration(const CItemData& data,
                                         time_t* pBasisTimeNow = nullptr,
                                         double* pRatioExpired = nullptr);
+
+  bool IsOtpAuthUri(const StringX& text) noexcept;
+  TOTP_Result ExtractSecretFromOtpAuthUri(const StringX& uri, StringX& secretOut);
+  TOTP_Result BuildOtpAuthUri(const StringX& base32Key,
+                              const StringX& title,
+                              const StringX& user,
+                              StringX& uriOut);
+  TOTP_Result BuildOtpAuthUri(const CItemData& data, StringX& uriOut);
 }
 
 #endif /* _TOTPCORE_H */

@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "ItemData.h"
+#include "UTF8Conv.h"
 #include "Util.h"
 
 namespace PWSTotp {
@@ -307,6 +308,139 @@ TOTP_Result DecodeBase32Key(const StringX &base32Key, std::vector<uint8_t> &deco
   return decodedOut.empty() ? KeyBase32DecodingFailure : Success;
 }
 
+bool IsAsciiWhitespace(wchar_t c) noexcept
+{
+  return c == L' ' || c == L'\t' || c == L'\r' || c == L'\n';
+}
+
+StringX TrimWhitespace(const StringX &s)
+{
+  size_t start = 0;
+  while (start < s.size() && IsAsciiWhitespace(s[start])) {
+    ++start;
+  }
+  size_t end = s.size();
+  while (end > start && IsAsciiWhitespace(s[end - 1])) {
+    --end;
+  }
+  return s.substr(start, end - start);
+}
+
+bool EqualsAsciiIgnoreCase(const StringX &a, const wchar_t *b) noexcept
+{
+  size_t i = 0;
+  for (; b[i] != L'\0'; ++i) {
+    if (i >= a.size()) {
+      return false;
+    }
+    wchar_t ca = a[i];
+    wchar_t cb = b[i];
+    if (ca >= L'A' && ca <= L'Z') ca = static_cast<wchar_t>(ca - L'A' + L'a');
+    if (cb >= L'A' && cb <= L'Z') cb = static_cast<wchar_t>(cb - L'A' + L'a');
+    if (ca != cb) {
+      return false;
+    }
+  }
+  return i == a.size();
+}
+
+bool StartsWithAsciiIgnoreCase(const StringX &s, const wchar_t *prefix) noexcept
+{
+  for (size_t i = 0; prefix[i] != L'\0'; ++i) {
+    if (i >= s.size()) {
+      return false;
+    }
+    wchar_t ca = s[i];
+    wchar_t cb = prefix[i];
+    if (ca >= L'A' && ca <= L'Z') ca = static_cast<wchar_t>(ca - L'A' + L'a');
+    if (cb >= L'A' && cb <= L'Z') cb = static_cast<wchar_t>(cb - L'A' + L'a');
+    if (ca != cb) {
+      return false;
+    }
+  }
+  return true;
+}
+
+int HexDigitValue(wchar_t c) noexcept
+{
+  if (c >= L'0' && c <= L'9') return static_cast<int>(c - L'0');
+  if (c >= L'A' && c <= L'F') return static_cast<int>(c - L'A') + 10;
+  if (c >= L'a' && c <= L'f') return static_cast<int>(c - L'a') + 10;
+  return -1;
+}
+
+bool IsUnreservedUriByte(uint8_t b) noexcept
+{
+  return (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') ||
+         (b >= '0' && b <= '9') || b == '-' || b == '_' || b == '.' || b == '~';
+}
+
+StringX PercentEncodeUtf8(const StringX &input)
+{
+  static constexpr wchar_t kHex[] = L"0123456789ABCDEF";
+  CUTF8Conv conv;
+  const unsigned char *utf8 = nullptr;
+  size_t utf8Len = 0;
+  if (!conv.ToUTF8(input, utf8, utf8Len) || utf8 == nullptr) {
+    return StringX();
+  }
+  StringX out;
+  out.reserve(utf8Len * 3);
+  for (size_t i = 0; i < utf8Len; ++i) {
+    const uint8_t b = utf8[i];
+    if (IsUnreservedUriByte(b)) {
+      out.push_back(static_cast<wchar_t>(b));
+    } else {
+      out.push_back(L'%');
+      out.push_back(kHex[(b >> 4) & 0x0Fu]);
+      out.push_back(kHex[b & 0x0Fu]);
+    }
+  }
+  return out;
+}
+
+bool PercentDecodeAscii(const StringX &encoded, StringX &decodedOut)
+{
+  decodedOut.clear();
+  decodedOut.reserve(encoded.size());
+  for (size_t i = 0; i < encoded.size(); ++i) {
+    const wchar_t c = encoded[i];
+    if (c == L'%') {
+      if (i + 2 >= encoded.size()) {
+        return false;
+      }
+      const int hi = HexDigitValue(encoded[i + 1]);
+      const int lo = HexDigitValue(encoded[i + 2]);
+      if (hi < 0 || lo < 0) {
+        return false;
+      }
+      decodedOut.push_back(static_cast<wchar_t>((hi << 4) | lo));
+      i += 2;
+    } else if (c == L'+') {
+      decodedOut.push_back(L' ');
+    } else {
+      decodedOut.push_back(c);
+    }
+  }
+  return true;
+}
+
+StringX NormalizeBase32Secret(const StringX &base32Key)
+{
+  StringX normalized;
+  normalized.reserve(base32Key.size());
+  for (wchar_t c : base32Key) {
+    if (IsIgnoredSeparator(c) || c == L'=') {
+      continue;
+    }
+    if (c >= L'a' && c <= L'z') {
+      c = static_cast<wchar_t>(c - L'a' + L'A');
+    }
+    normalized.push_back(c);
+  }
+  return normalized;
+}
+
 } // namespace
 
 std::wstring GetTotpErrorString(TOTP_Result r)
@@ -463,6 +597,140 @@ TOTP_Result ValidateTotpConfiguration(const CItemData& data,
                                                  pBasisTimeNow, pRatioExpired);
   sodium_memzero(&totp_auth_code, sizeof(totp_auth_code));
   return result;
+}
+
+bool IsOtpAuthUri(const StringX& text) noexcept
+{
+  size_t start = 0;
+  while (start < text.size() && IsAsciiWhitespace(text[start])) {
+    ++start;
+  }
+  if (start >= text.size()) {
+    return false;
+  }
+  constexpr wchar_t kScheme[] = L"otpauth://";
+  for (size_t i = 0; kScheme[i] != L'\0'; ++i) {
+    if (start + i >= text.size()) {
+      return false;
+    }
+    wchar_t c = text[start + i];
+    if (c >= L'A' && c <= L'Z') {
+      c = static_cast<wchar_t>(c - L'A' + L'a');
+    }
+    if (c != kScheme[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+TOTP_Result ExtractSecretFromOtpAuthUri(const StringX& uri, StringX& secretOut)
+{
+  secretOut.clear();
+  const StringX trimmed = TrimWhitespace(uri);
+  if (!StartsWithAsciiIgnoreCase(trimmed, L"otpauth://totp/")) {
+    return InvalidTotpConfiguration;
+  }
+
+  const size_t qPos = trimmed.find(L'?');
+  if (qPos == StringX::npos || qPos + 1 >= trimmed.size()) {
+    return TotpKeyNotFound;
+  }
+
+  size_t queryEnd = trimmed.find(L'#', qPos + 1);
+  if (queryEnd == StringX::npos) {
+    queryEnd = trimmed.size();
+  }
+
+  StringX secretCandidate;
+  size_t pos = qPos + 1;
+  while (pos < queryEnd) {
+    size_t amp = trimmed.find(L'&', pos);
+    if (amp == StringX::npos || amp > queryEnd) {
+      amp = queryEnd;
+    }
+    if (amp > pos) {
+      const StringX pair = trimmed.substr(pos, amp - pos);
+      const size_t eq = pair.find(L'=');
+      if (eq != StringX::npos) {
+        const StringX rawKey = pair.substr(0, eq);
+        const StringX rawVal = pair.substr(eq + 1);
+        StringX decodedKey;
+        StringX decodedVal;
+        if (!PercentDecodeAscii(rawKey, decodedKey) ||
+            !PercentDecodeAscii(rawVal, decodedVal)) {
+          return InvalidTotpConfiguration;
+        }
+        if (EqualsAsciiIgnoreCase(decodedKey, L"secret")) {
+          secretCandidate = decodedVal;
+        } else if (EqualsAsciiIgnoreCase(decodedKey, L"algorithm")) {
+          if (!EqualsAsciiIgnoreCase(decodedVal, L"SHA1")) {
+            return InvalidTotpConfiguration;
+          }
+        } else if (EqualsAsciiIgnoreCase(decodedKey, L"digits")) {
+          if (decodedVal != L"6") {
+            return InvalidTotpConfiguration;
+          }
+        } else if (EqualsAsciiIgnoreCase(decodedKey, L"period")) {
+          if (decodedVal != L"30") {
+            return InvalidTotpConfiguration;
+          }
+        }
+      }
+    }
+    pos = amp + 1;
+  }
+
+  if (secretCandidate.empty()) {
+    return TotpKeyNotFound;
+  }
+
+  const TOTP_Result rc = ValidateTotpKey(secretCandidate);
+  if (rc != Success) {
+    return rc;
+  }
+
+  secretOut = NormalizeBase32Secret(secretCandidate);
+  return Success;
+}
+
+TOTP_Result BuildOtpAuthUri(const StringX& base32Key,
+                            const StringX& title,
+                            const StringX& user,
+                            StringX& uriOut)
+{
+  uriOut.clear();
+  const TOTP_Result rc = ValidateTotpKey(base32Key);
+  if (rc != Success) {
+    return rc;
+  }
+
+  const StringX normalizedSecret = NormalizeBase32Secret(base32Key);
+  const StringX encTitle = PercentEncodeUtf8(title);
+  const StringX encUser = PercentEncodeUtf8(user);
+
+  StringX label;
+  if (!encTitle.empty() && !encUser.empty()) {
+    label = encTitle + L":" + encUser;
+  } else if (!encTitle.empty()) {
+    label = encTitle;
+  } else if (!encUser.empty()) {
+    label = encUser;
+  } else {
+    label = L"Lumimaja";
+  }
+
+  uriOut = L"otpauth://totp/" + label + L"?secret=" + normalizedSecret;
+  if (!encTitle.empty()) {
+    uriOut += L"&issuer=" + encTitle;
+  }
+  uriOut += L"&algorithm=SHA1&digits=6&period=30";
+  return Success;
+}
+
+TOTP_Result BuildOtpAuthUri(const CItemData& data, StringX& uriOut)
+{
+  return BuildOtpAuthUri(data.GetTwoFactorKey(), data.GetTitle(), data.GetUser(), uriOut);
 }
 
 } // namespace PWSTotp

@@ -180,6 +180,7 @@ BEGIN_EVENT_TABLE( PasswordSafeFrame, wxFrame )
   EVT_MENU( ID_DUPLICATEENTRY, PasswordSafeFrame::OnDuplicateEntry )
 
   EVT_MENU( ID_PASSWORDQRCODE, PasswordSafeFrame::OnPasswordQRCode )
+  EVT_MENU( ID_TOTP_QRCODE,    PasswordSafeFrame::OnTotpQRCode )
 
   EVT_MENU( ID_IMPORT_PLAINTEXT, PasswordSafeFrame::OnImportText )
 
@@ -1931,6 +1932,7 @@ void PasswordSafeFrame::OnContextMenu(const CItemData* item)
     itemEditMenu.Append(ID_PASSWORDSUBSET, _("Display subset of Password"));
     if (HasQRCode()) {
       itemEditMenu.Append(ID_PASSWORDQRCODE, _("Display Password as &QR code"));
+      itemEditMenu.Append(ID_TOTP_QRCODE,    _("Display TOTP as QR code"));
     }
     itemEditMenu.Append(ID_COPYNOTESFLD,   _("Copy &Notes to Clipboard"));
     itemEditMenu.Append(ID_COPYURL,        _("Copy UR&L to Clipboard"));
@@ -2083,6 +2085,7 @@ void PasswordSafeFrame::OnUpdateUI(wxUpdateUIEvent& evt)
       break;
     }
     case ID_COPYTOTP:
+    case ID_TOTP_QRCODE:
     {
       CItemData* item = GetSelectedEntry();
       if (item != NULL && item->IsTwoFactorKeyEmpty() && (item->IsShortcut() || item->IsAlias())) {
