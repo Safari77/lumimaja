@@ -105,6 +105,8 @@ class wxBookCtrlEvent;
 #define ID_BTN_NOTES_FONT_RESET 10192
 #define ID_BTN_NOTES_MONO_FONT 10193
 #define ID_BTN_NOTES_MONO_FONT_RESET 10194
+#define ID_CHECKBOX_CLRCLP_TIMEOUT 10195
+#define ID_SPINCTRL_CLRCLP_SECS 10196
 #define ID_PANEL6 10137
 #define ID_CHECKBOX30 10182
 #define ID_SPINCTRL13 10183
@@ -331,6 +333,7 @@ public:
   void OnResetNotesFont(wxCommandEvent& evt);
   void OnSelectNotesMonoFont(wxCommandEvent& evt);
   void OnResetNotesMonoFont(wxCommandEvent& evt);
+  void OnClearClipboardTimeoutClick(wxCommandEvent& evt);
   /// Should we show tooltips?
   static bool ShowToolTips();
 
@@ -361,6 +364,8 @@ public:
   wxButton* m_pwhistapplyBN;
   wxCheckBox* m_seclockonidleCB;
   wxSpinCtrl* m_secidletimeoutSB;
+  wxCheckBox* m_secclrclpafterCB;
+  wxSpinCtrl* m_secclrclpsecsSB;
   wxSlider* m_hashMemSlider;
   wxSpinCtrl* m_hashMemMiBSB;
   wxSlider* m_hashPassesSliderCtrl;

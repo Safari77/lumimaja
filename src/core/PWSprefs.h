@@ -124,6 +124,7 @@ public:
     IgnoreHelpLoadError, // Only under WX
     VKPlaySound, // Windows only
     NotesMonospace,
+    ClearClipboardAfterTimeout,
     NumBoolPrefs};
 
   enum IntPrefs {Column1Width, Column2Width, Column3Width, Column4Width,
@@ -135,6 +136,7 @@ public:
     DlgOrientation, TimedTaskChainDelay,
     AutotypeSelectAllKeyCode, AutotypeSelectAllModMask, //X only
     AddEditDlgWidth, AddEditDlgHeight,
+    ClearClipboardTimeoutSeconds,
     NumIntPrefs};
 
   enum StringPrefs {CurrentBackup, CurrentFile, LastView, DefaultUsername,

@@ -129,6 +129,7 @@ const PWSprefs::boolPref PWSprefs::m_bool_prefs[NumBoolPrefs] = {
   {_T("IgnoreHelpLoadError"), false, ptApplication},        //application
   {_T("VKPlaySound"), false, ptApplication},                //application
   {_T("NotesMonospace"), false, ptApplication},             //application
+  {_T("ClearClipboardAfterTimeout"), true, ptApplication},  //application
 };
 
 // Default value = -1 means set at runtime
@@ -168,6 +169,7 @@ const PWSprefs::intPref PWSprefs::m_int_prefs[NumIntPrefs] = {
   {_T("AutotypeSelectAllModMask"), 0, ptApplication, 0, 255},         // application
   {_T("AddEditDlgWidth"), 0, ptApplication, 0, 16384},                // application
   {_T("AddEditDlgHeight"), 0, ptApplication, 0, 16384},               // application
+  {_T("ClearClipboardTimeoutSeconds"), 20, ptApplication, 5, 300},    // application
 };
 
 const PWSprefs::stringPref PWSprefs::m_string_prefs[NumStringPrefs] = {

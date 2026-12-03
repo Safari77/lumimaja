@@ -29,7 +29,9 @@
 
 */
 
+#include <algorithm>
 #include "pwsclip.h"
+#include "core/PWSprefs.h"
 #ifdef __WXMSW__
 #include <wx/msw/msvcrt.h>
 #endif
@@ -56,13 +58,14 @@ void PWSclipboard::DeleteInstance()
   self = nullptr;
 }
 
-PWSclipboard::PWSclipboard(): m_set(false)
+PWSclipboard::PWSclipboard(): m_set(false), m_clearTimer(*this)
 {
   sodium_memzero(m_digest, sizeof(m_digest));
 }
 
 PWSclipboard::~PWSclipboard()
 {
+  m_clearTimer.Stop();
   sodium_memzero(m_digest, sizeof(m_digest));
 }
 
@@ -105,6 +108,7 @@ bool PWSclipboard::SetData(const StringX &data)
 #endif
     wxTheClipboard->Close();
   }
+  m_clearTimer.Stop();
   if (res) {
     m_set = true;
     // identify data in clipboard as ours, so as not to clear the wrong data later
@@ -112,8 +116,28 @@ bool PWSclipboard::SetData(const StringX &data)
     // in memory, so we'll use the hash
     GenHash(reinterpret_cast<const unsigned char *>(data.c_str()),
             data.length()*sizeof(wchar_t), m_digest, sizeof(m_digest));
+
+    PWSprefs *prefs = PWSprefs::GetInstance();
+    if (prefs != nullptr && prefs->GetPref(PWSprefs::ClearClipboardAfterTimeout)) {
+      const unsigned int secs = std::clamp<unsigned int>(
+          prefs->GetPref(PWSprefs::ClearClipboardTimeoutSeconds), 5U, 300U);
+      m_clearTimer.StartOnce(static_cast<int>(secs * 1000U));
+    }
   }
   return res;
+}
+
+void PWSclipboard::UpdateAutoClearConfig()
+{
+  PWSprefs *prefs = PWSprefs::GetInstance();
+  if (prefs != nullptr && !prefs->GetPref(PWSprefs::ClearClipboardAfterTimeout)) {
+    m_clearTimer.Stop();
+  }
+}
+
+void PWSclipboard::OnAutoClearTimer()
+{
+  ClearData();
 }
 
 /**
@@ -124,6 +148,7 @@ bool PWSclipboard::ClearData()
 {
   wxMutexLocker clip(m_clipboardMutex);
 
+  m_clearTimer.Stop();
   if (m_set && wxTheClipboard->Open()) {
     wxTextDataObject obj;
     if (wxTheClipboard->IsSupported(wxDF_UNICODETEXT) && wxTheClipboard->GetData(obj)) {

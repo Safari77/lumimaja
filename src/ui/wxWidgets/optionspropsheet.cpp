@@ -41,9 +41,7 @@
 #include "../../core/PWSfileV3.h"
 #include <algorithm>
 #include <cmath>
-#if defined(__X__) || defined(__WXGTK__)
 #include "pwsclip.h"
-#endif
 
 #ifdef __WXMSW__
 #include <wx/msw/msvcrt.h>
@@ -80,6 +78,7 @@ EVT_BUTTON( wxID_OK, COptions::OnOk )
   EVT_BUTTON( ID_BTN_NOTES_FONT_RESET, COptions::OnResetNotesFont )
   EVT_BUTTON( ID_BTN_NOTES_MONO_FONT, COptions::OnSelectNotesMonoFont )
   EVT_BUTTON( ID_BTN_NOTES_MONO_FONT_RESET, COptions::OnResetNotesMonoFont )
+  EVT_CHECKBOX( ID_CHECKBOX_CLRCLP_TIMEOUT, COptions::OnClearClipboardTimeoutClick )
   EVT_CHECKBOX( ID_CHECKBOX24, COptions::OnUseDefaultUserClick )
   EVT_BUTTON( ID_BUTTON8, COptions::OnBrowseLocationClick )
   EVT_CHECKBOX( ID_CHECKBOX26, COptions::OnPWHistSaveClick )
@@ -211,6 +210,8 @@ void COptions::Init()
   m_pwhistapplyBN = NULL;
   m_seclockonidleCB = NULL;
   m_secidletimeoutSB = NULL;
+  m_secclrclpafterCB = NULL;
+  m_secclrclpsecsSB = NULL;
   m_hashMemSlider = NULL;
   m_hashMemMiBSB = NULL;
   m_hashPassesSliderCtrl = NULL;
@@ -571,6 +572,16 @@ void COptions::CreateControls()
   itemCheckBox89->SetValue(false);
   itemBoxSizer87->Add(itemCheckBox89, 0, wxALIGN_LEFT|wxALL, 5);
 
+  wxBoxSizer* clrClpTimerSizer = new wxBoxSizer(wxHORIZONTAL);
+  itemBoxSizer87->Add(clrClpTimerSizer, 0, wxGROW|wxALL, 0);
+  m_secclrclpafterCB = new wxCheckBox( itemPanel86, ID_CHECKBOX_CLRCLP_TIMEOUT, _("Clear clipboard after"), wxDefaultPosition, wxDefaultSize, 0 );
+  m_secclrclpafterCB->SetValue(true);
+  clrClpTimerSizer->Add(m_secclrclpafterCB, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  m_secclrclpsecsSB = new wxSpinCtrl( itemPanel86, ID_SPINCTRL_CLRCLP_SECS, _T("20"), wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 5, 300, 20 );
+  clrClpTimerSizer->Add(m_secclrclpsecsSB, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  wxStaticText* clrClpSecsLbl = new wxStaticText( itemPanel86, wxID_STATIC, _("seconds"), wxDefaultPosition, wxDefaultSize, 0 );
+  clrClpTimerSizer->Add(clrClpSecsLbl, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+
   wxCheckBox* itemCheckBox90 = new wxCheckBox( itemPanel86, ID_CHECKBOX1, _("Confirm item copy to clipboard"), wxDefaultPosition, wxDefaultSize, 0 );
   itemCheckBox90->SetValue(false);
   itemBoxSizer87->Add(itemCheckBox90, 0, wxALIGN_LEFT|wxALL, 5);
@@ -904,6 +915,11 @@ void COptions::PrefsToPropSheet()
   // Security preferences
   m_secclrclponmin = prefs->GetPref(PWSprefs::ClearClipboardOnMinimize);
   m_secclrclponexit = prefs->GetPref(PWSprefs::ClearClipboardOnExit);
+  const bool clrClpTimeout = prefs->GetPref(PWSprefs::ClearClipboardAfterTimeout);
+  m_secclrclpafterCB->SetValue(clrClpTimeout);
+  m_secclrclpsecsSB->SetValue(static_cast<int>(
+      std::clamp<unsigned int>(prefs->GetPref(PWSprefs::ClearClipboardTimeoutSeconds), 5U, 300U)));
+  m_secclrclpsecsSB->Enable(clrClpTimeout);
   m_seclockonmin = prefs->GetPref(PWSprefs::DatabaseClear);
   m_secconfrmcpy = prefs->GetPref(PWSprefs::DontAskQuestion);
   m_seclockonwinlock = prefs->GetPref(PWSprefs::LockOnWindowLock);
@@ -1033,6 +1049,11 @@ void COptions::PropSheetToPrefs()
   // Security preferences
   prefs->SetPref(PWSprefs::ClearClipboardOnMinimize, m_secclrclponmin);
   prefs->SetPref(PWSprefs::ClearClipboardOnExit, m_secclrclponexit);
+  const bool clrClpTimeout = m_secclrclpafterCB->GetValue();
+  prefs->SetPref(PWSprefs::ClearClipboardAfterTimeout, clrClpTimeout);
+  prefs->SetPref(PWSprefs::ClearClipboardTimeoutSeconds,
+                 static_cast<unsigned int>(std::clamp(m_secclrclpsecsSB->GetValue(), 5, 300)));
+  PWSclipboard::GetInstance()->UpdateAutoClearConfig();
   prefs->SetPref(PWSprefs::DatabaseClear, m_seclockonmin);
   prefs->SetPref(PWSprefs::DontAskQuestion, m_secconfrmcpy);
   prefs->SetPref(PWSprefs::LockOnWindowLock, m_seclockonwinlock);
@@ -1528,5 +1549,12 @@ void COptions::OnResetNotesMonoFont(wxCommandEvent& /* evt */)
 {
   m_notesMonoFontDesc.clear();
   UpdateNotesFontLabels();
+}
+
+void COptions::OnClearClipboardTimeoutClick(wxCommandEvent& evt)
+{
+  if (m_secclrclpsecsSB != NULL) {
+    m_secclrclpsecsSB->Enable(evt.IsChecked());
+  }
 }
 
