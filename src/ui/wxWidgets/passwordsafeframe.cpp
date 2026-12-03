@@ -255,7 +255,7 @@ static void DisplayFileWriteError(int rc, const StringX &fname);
  */
 
 PasswordSafeFrame::PasswordSafeFrame(PWScore &core)
-: m_core(core), m_currentView(GRID), m_search(0), m_sysTray(new SystemTray(this)), m_exitFromMenu(false),
+: m_core(core), m_currentView(GRID), m_search(0), m_searchFilterActive(false), m_sysTray(new SystemTray(this)), m_exitFromMenu(false),
   m_RUEList(core), m_guiInfo(new GUIInfo), m_bTSUpdated(false), m_savedDBPrefs(wxEmptyString)
 {
     Init();
@@ -265,7 +265,7 @@ PasswordSafeFrame::PasswordSafeFrame(wxWindow* parent, PWScore &core,
                                      wxWindowID id, const wxString& caption,
                                      const wxPoint& pos, const wxSize& size,
                                      long style)
-  : m_core(core), m_currentView(GRID), m_search(0), m_sysTray(new SystemTray(this)), m_exitFromMenu(false),
+  : m_core(core), m_currentView(GRID), m_search(0), m_searchFilterActive(false), m_sysTray(new SystemTray(this)), m_exitFromMenu(false),
     m_RUEList(core), m_guiInfo(new GUIInfo), m_bTSUpdated(false), m_savedDBPrefs(wxEmptyString)
 {
     Init();
@@ -816,13 +816,21 @@ void PasswordSafeFrame::ShowGrid(bool show)
     for (iter = m_core.GetEntryIter(), i = 0;
          iter != m_core.GetEntryEndIter();
          iter++) {
+      if (m_searchFilterActive &&
+          m_searchFilterUUIDs.find(iter->first) == m_searchFilterUUIDs.end()) {
+        continue;
+      }
       m_grid->AddItem(iter->second, i++);
     }
 
-    m_guiInfo->RestoreGridViewInfo(m_grid);
+    if (!m_searchFilterActive) {
+      m_guiInfo->RestoreGridViewInfo(m_grid);
+    }
   }
   else {
-    m_guiInfo->SaveGridViewInfo(m_grid);
+    if (!m_searchFilterActive) {
+      m_guiInfo->SaveGridViewInfo(m_grid);
+    }
   }
 
   m_grid->Show(show);
@@ -840,22 +848,36 @@ void PasswordSafeFrame::ShowTree(bool show)
     for (iter = m_core.GetEntryIter();
          iter != m_core.GetEntryEndIter();
          iter++) {
+      if (m_searchFilterActive &&
+          m_searchFilterUUIDs.find(iter->first) == m_searchFilterUUIDs.end()) {
+        continue;
+      }
       m_tree->AddItem(iter->second);
     }
 
-    // Empty groups need to be added separately
-    typedef std::vector<StringX> StringVectorX;
-    const StringVectorX& emptyGroups = m_core.GetEmptyGroups();
-    for (StringVectorX::const_iterator itr = emptyGroups.begin(); itr != emptyGroups.end(); ++itr)
-      m_tree->AddEmptyGroup(*itr);
+    if (!m_searchFilterActive) {
+      // Empty groups need to be added separately
+      typedef std::vector<StringX> StringVectorX;
+      const StringVectorX& emptyGroups = m_core.GetEmptyGroups();
+      for (StringVectorX::const_iterator itr = emptyGroups.begin(); itr != emptyGroups.end(); ++itr)
+        m_tree->AddEmptyGroup(*itr);
+    }
 
-    if (!m_tree->IsEmpty()) // avoid assertion!
+    if (!m_tree->IsEmpty()) { // avoid assertion!
       m_tree->SortChildrenRecursively(m_tree->GetRootItem());
+      if (m_searchFilterActive) {
+        m_tree->ExpandAll();
+      }
+    }
 
-    m_guiInfo->RestoreTreeViewInfo(m_tree);
+    if (!m_searchFilterActive) {
+      m_guiInfo->RestoreTreeViewInfo(m_tree);
+    }
   }
   else {
-    m_guiInfo->SaveTreeViewInfo(m_tree);
+    if (!m_searchFilterActive) {
+      m_guiInfo->SaveTreeViewInfo(m_tree);
+    }
   }
 
   m_tree->Show(show);
@@ -1147,6 +1169,11 @@ int PasswordSafeFrame::SaveIfChanged()
 
 void PasswordSafeFrame::ClearData()
 {
+  m_searchFilterActive = false;
+  m_searchFilterUUIDs.clear();
+  if (m_search != NULL) {
+    m_search->Reset();
+  }
   m_grid->Clear();
   m_tree->Clear();
   //the grid would have deleted the data in one of its callbacks
@@ -1679,6 +1706,51 @@ void PasswordSafeFrame::SelectItem(const CUUID& uuid)
 
 }
 
+void PasswordSafeFrame::SetSearchFilter(const std::set<pws_os::CUUID>& matchingUUIDs)
+{
+  if (!m_searchFilterActive) {
+    m_guiInfo->Save(this);
+  }
+  m_searchFilterActive = true;
+  m_searchFilterUUIDs = matchingUUIDs;
+
+  Freeze();
+  if (IsTreeView()) {
+    ShowTree(true);
+  } else {
+    ShowGrid(true);
+  }
+  Thaw();
+}
+
+void PasswordSafeFrame::ClearSearchFilter()
+{
+  if (!m_searchFilterActive) {
+    return;
+  }
+  m_searchFilterActive = false;
+  m_searchFilterUUIDs.clear();
+
+  Freeze();
+  if (IsTreeView()) {
+    ShowTree(true);
+  } else {
+    ShowGrid(true);
+  }
+  Thaw();
+}
+
+void PasswordSafeFrame::FocusActiveView()
+{
+  if (IsTreeView() && m_tree != NULL) {
+    m_tree->SetFocus();
+  } else if (m_grid != NULL) {
+    m_grid->SetFocus();
+  } else {
+    SetFocus();
+  }
+}
+
 void PasswordSafeFrame::SaveSettings(void) const
 {
   m_grid->SaveSettings();
@@ -2108,27 +2180,27 @@ void PasswordSafeFrame::RebuildGUI(const int iView /*= iBothViews*/)
   // assumption: the view get updated on switching between each other,
   // so we don't need to update both at the same time
   if (IsTreeView() && (iView & iTreeOnly)) {
-    m_guiInfo->Save(this);
+    if (!m_searchFilterActive) m_guiInfo->Save(this);
     ShowTree();
-    m_guiInfo->Restore(this);
+    if (!m_searchFilterActive) m_guiInfo->Restore(this);
   }
   else if (iView & iListOnly) {
-    m_guiInfo->Save(this);
+    if (!m_searchFilterActive) m_guiInfo->Save(this);
     ShowGrid();
-    m_guiInfo->Restore(this);
+    if (!m_searchFilterActive) m_guiInfo->Restore(this);
   }
 }
 
 void PasswordSafeFrame::RefreshViews()
 {
-  m_guiInfo->Save(this);
+  if (!m_searchFilterActive) m_guiInfo->Save(this);
 
   if (IsTreeView())
     ShowTree();
   else
     ShowGrid();
 
-  m_guiInfo->Restore(this);
+  if (!m_searchFilterActive) m_guiInfo->Restore(this);
 }
 
 void PasswordSafeFrame::UpdateGUI(UpdateGUICommand::GUI_Action ga,
@@ -2166,12 +2238,20 @@ void PasswordSafeFrame::UpdateGUI(UpdateGUICommand::GUI_Action ga,
   switch (ga) {
     case UpdateGUICommand::GUI_ADD_ENTRY:
       ASSERT(pci != NULL);
-      m_tree->AddItem(*pci);
-      m_grid->AddItem(*pci);
+      if (m_searchFilterActive && m_search != NULL) {
+        m_search->ReapplyFilter();
+      } else {
+        m_tree->AddItem(*pci);
+        m_grid->AddItem(*pci);
+      }
       break;
     case UpdateGUICommand::GUI_DELETE_ENTRY:
-      m_grid->Remove(entry_uuid);
-      m_tree->Remove(entry_uuid);
+      if (m_searchFilterActive && m_search != NULL) {
+        m_search->ReapplyFilter();
+      } else {
+        m_grid->Remove(entry_uuid);
+        m_tree->Remove(entry_uuid);
+      }
       break;
     case UpdateGUICommand::GUI_REFRESH_TREE:
       // Caused by Database preference changed about showing username and/or
@@ -2195,11 +2275,19 @@ void PasswordSafeFrame::UpdateGUI(UpdateGUICommand::GUI_Action ga,
 #endif
     case UpdateGUICommand::GUI_REFRESH_ENTRYFIELD:
       ASSERT(pci != NULL);
-      RefreshEntryFieldInGUI(*pci, ft);
+      if (m_searchFilterActive && m_search != NULL) {
+        m_search->ReapplyFilter();
+      } else {
+        RefreshEntryFieldInGUI(*pci, ft);
+      }
       break;
     case UpdateGUICommand::GUI_REFRESH_ENTRYPASSWORD:
       ASSERT(pci != NULL);
-      RefreshEntryPasswordInGUI(*pci);
+      if (m_searchFilterActive && m_search != NULL) {
+        m_search->ReapplyFilter();
+      } else {
+        RefreshEntryPasswordInGUI(*pci);
+      }
       break;
     case UpdateGUICommand::GUI_DB_PREFERENCES_CHANGED:
     {

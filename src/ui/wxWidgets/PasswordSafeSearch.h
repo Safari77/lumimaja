@@ -87,6 +87,7 @@ public:
       return *m_currentIndex;
     }
     size_t Size() const { return m_indices.size(); }
+    const UUIDVector& GetUUIDs() const { return m_indices; }
 
     void InitIndex(void) {
         m_currentIndex = m_indices.begin();
@@ -137,10 +138,13 @@ public:
   void UpdateView();
   void OnSearchBarTextChar(wxKeyEvent& evt);
   void OnSearchTextChanged(wxCommandEvent& evt);
+  void OnToggleCaseSensitivity(wxCommandEvent& evt);
 
   void Activate(void);
   void RefreshButtons(void);
   void Invalidate(void) { m_searchPointer.Clear(); }
+  void ReapplyFilter(void);
+  void Reset(void);
   void ReCreateSearchBar(void);
 
 private:
@@ -156,12 +160,11 @@ private:
   void CreateSearchBar(void);
   void HideSearchToolbar();
   void ClearToolbarStatusArea();
+  void ApplyLiveFilter();
+  void EnsureFindMenuItems();
 
   void SetModified(bool modified) { m_modified = modified; }
   bool IsModified() { return m_modified; }
-
-  template <class Iter, class Accessor>
-  void OnDoSearchT( Iter begin, Iter end, Accessor afn);
 
   wxToolBar*           m_toolbar;
   PasswordSafeFrame*   m_parentFrame;

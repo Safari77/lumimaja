@@ -28,6 +28,7 @@
 #include "core/UIinterface.h"
 #include "RUEList.h"
 #include "./wxutils.h"
+#include <set>
 #include <tuple>
 
 /*!
@@ -446,6 +447,11 @@ public:
   void SetTrayClosed();
   void ShowTrayIcon();
 
+  void SetSearchFilter(const std::set<pws_os::CUUID>& matchingUUIDs);
+  void ClearSearchFilter();
+  bool IsSearchFilterActive() const { return m_searchFilterActive; }
+  void FocusActiveView();
+
   ////@begin PasswordSafeFrame member variables
   PWSGrid* m_grid;
   PWSTreeCtrl* m_tree;
@@ -533,6 +539,8 @@ public:
   PWScore &m_core;
   enum {TREE, GRID} m_currentView;
   PasswordSafeSearch* m_search;
+  bool m_searchFilterActive;
+  std::set<pws_os::CUUID> m_searchFilterUUIDs;
   SystemTray* m_sysTray;
   bool m_exitFromMenu;
   CRUEList m_RUEList;

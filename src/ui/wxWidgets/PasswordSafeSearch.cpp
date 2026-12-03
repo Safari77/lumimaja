@@ -43,6 +43,8 @@
 #include <wx/srchctrl.h>
 
 #include <functional>
+#include <set>
+#include <vector>
 
 #ifdef __WXMSW__
 #include <wx/msw/msvcrt.h>
@@ -69,7 +71,8 @@ enum {
 
 PasswordSafeSearch::PasswordSafeSearch(PasswordSafeFrame* parent) : m_toolbar(0),
                                                                     m_parentFrame(parent),
-                                                                    m_criteria(new SelectionCriteria)
+                                                                    m_criteria(new SelectionCriteria),
+                                                                    m_modified(false)
 {
 }
 
@@ -82,10 +85,116 @@ PasswordSafeSearch::~PasswordSafeSearch(void)
 }
 
 
-void PasswordSafeSearch::OnSearchTextChanged(wxCommandEvent& evt)
+void PasswordSafeSearch::OnSearchTextChanged(wxCommandEvent& /*evt*/)
 {
-  wxSearchCtrl *srchCtrl = wxDynamicCast(evt.GetEventObject(), wxSearchCtrl);
   SetModified(true);
+  ApplyLiveFilter();
+}
+
+void PasswordSafeSearch::OnToggleCaseSensitivity(wxCommandEvent& /*evt*/)
+{
+  SetModified(true);
+  ApplyLiveFilter();
+}
+
+void PasswordSafeSearch::ReapplyFilter(void)
+{
+  if (!m_toolbar || !m_toolbar->IsShown()) {
+    return;
+  }
+  SetModified(true);
+  ApplyLiveFilter();
+}
+
+void PasswordSafeSearch::Reset(void)
+{
+  m_searchPointer.Clear();
+  SetModified(false);
+  if (m_toolbar != nullptr) {
+    wxSearchCtrl* txtCtrl = wxDynamicCast(m_toolbar->FindControl(ID_FIND_EDITBOX), wxSearchCtrl);
+    if (txtCtrl != nullptr) {
+      txtCtrl->ChangeValue(wxEmptyString);
+    }
+    ClearToolbarStatusArea();
+    if (m_toolbar->IsShown()) {
+      HideSearchToolbar();
+    }
+  }
+}
+
+void PasswordSafeSearch::EnsureFindMenuItems()
+{
+  // Replace the "Find" menu item under Edit menu by "Find Next" and "Find Previous"
+  wxMenu* editMenu = 0;
+  wxMenuItem* findItem = m_parentFrame->GetMenuBar()->FindItem(wxID_FIND, &editMenu);
+  if (findItem && editMenu) {
+    if (!m_parentFrame->GetMenuBar()->FindItem(ID_EDITMENU_FIND_NEXT)) {
+      editMenu->Insert(FIND_MENU_POSITION, ID_EDITMENU_FIND_NEXT, _("&Find next...\tF3"), wxT(""), wxITEM_NORMAL);
+    }
+    if (!m_parentFrame->GetMenuBar()->FindItem(ID_EDITMENU_FIND_PREVIOUS)) {
+      editMenu->Insert(FIND_MENU_POSITION+1, ID_EDITMENU_FIND_PREVIOUS, _("&Find previous...\tSHIFT+F3"), wxT(""), wxITEM_NORMAL);
+    }
+  }
+}
+
+void PasswordSafeSearch::ApplyLiveFilter()
+{
+  if (!m_toolbar) {
+    return;
+  }
+  wxSearchCtrl* txtCtrl = wxDynamicCast(m_toolbar->FindControl(ID_FIND_EDITBOX), wxSearchCtrl);
+  if (!txtCtrl) {
+    return;
+  }
+
+  const wxString searchText = txtCtrl->GetValue();
+  wxString trimmedSearch = searchText;
+  trimmedSearch.Trim(true).Trim(false);
+  if (trimmedSearch.IsEmpty()) {
+    m_searchPointer.Clear();
+    SetModified(false);
+    m_parentFrame->ClearSearchFilter();
+    ClearToolbarStatusArea();
+    return;
+  }
+
+  m_searchPointer.Clear();
+  const bool caseSensitive = m_toolbar->GetToolState(ID_FIND_IGNORE_CASE);
+  if (!m_toolbar->GetToolState(ID_FIND_ADVANCED_OPTIONS)) {
+    FindMatches(tostringx(searchText), caseSensitive, m_searchPointer,
+                m_parentFrame->GetEntryIter(), m_parentFrame->GetEntryEndIter(),
+                get_second<ItemList>());
+  } else {
+    FindMatches(tostringx(searchText), caseSensitive, m_searchPointer,
+                m_criteria->GetSelectedFields(), m_criteria->HasSubgroupRestriction(),
+                m_criteria->SubgroupSearchText(), m_criteria->SubgroupObject(),
+                m_criteria->SubgroupFunction(), m_criteria->CaseSensitive(),
+                m_parentFrame->GetEntryIter(), m_parentFrame->GetEntryEndIter(),
+                get_second<ItemList>());
+  }
+
+  const UUIDVector& matchedVec = m_searchPointer.GetUUIDs();
+  std::set<pws_os::CUUID> matchedSet(matchedVec.begin(), matchedVec.end());
+  m_parentFrame->SetSearchFilter(matchedSet);
+
+  // Order search pointer in visual tree order when Tree view is active
+  if (m_parentFrame->IsTreeView() && !matchedSet.empty()) {
+    OrderedItemList olist;
+    olist.reserve(matchedSet.size());
+    m_parentFrame->FlattenTree(olist);
+    m_searchPointer.Clear();
+    for (const auto& item : olist) {
+      uuid_array_t uuid;
+      item.GetUUID(uuid);
+      m_searchPointer.Add(pws_os::CUUID(uuid));
+    }
+  }
+
+  m_criteria->Clean();
+  SetModified(false);
+  m_searchPointer.InitIndex();
+  UpdateView();
+  EnsureFindMenuItems();
 }
 
 
@@ -93,65 +202,38 @@ void PasswordSafeSearch::OnSearchTextChanged(wxCommandEvent& evt)
  * wxEVT_COMMAND_TEXT_ENTER event handler for ID_FIND_EDITBOX
  */
 
-void PasswordSafeSearch::OnDoSearch(wxCommandEvent& /*evt*/)
+void PasswordSafeSearch::OnDoSearch(wxCommandEvent& evt)
 {
-  if (m_parentFrame->IsTreeView()) {
-    OrderedItemList olist;
-    olist.reserve(m_parentFrame->GetNumEntries());
-    m_parentFrame->FlattenTree(olist);
-
-    OnDoSearchT(olist.begin(), olist.end(), dereference<OrderedItemList>());
+  if (!m_toolbar) {
+    return;
   }
-  else
-    OnDoSearchT(m_parentFrame->GetEntryIter(), m_parentFrame->GetEntryEndIter(), get_second<ItemList>());
-}
-
-template <class Iter, class Accessor>
-void PasswordSafeSearch::OnDoSearchT(Iter begin, Iter end, Accessor afn)
-{
-  wxASSERT(m_toolbar);
-
   wxSearchCtrl* txtCtrl = wxDynamicCast(m_toolbar->FindControl(ID_FIND_EDITBOX), wxSearchCtrl);
-  wxASSERT(txtCtrl);
+  if (!txtCtrl) {
+    return;
+  }
 
   const wxString searchText = txtCtrl->GetValue();
-
-  if (searchText.IsEmpty())
+  if (searchText.IsEmpty()) {
+    ApplyLiveFilter();
     return;
-
-  if (m_criteria->IsDirty() || IsModified() || m_searchPointer.IsEmpty())  {
-      m_searchPointer.Clear();
-
-      if (!m_toolbar->GetToolState(ID_FIND_ADVANCED_OPTIONS))
-        FindMatches(tostringx(searchText), m_toolbar->GetToolState(ID_FIND_IGNORE_CASE), m_searchPointer, begin, end, afn);
-      else
-        FindMatches(tostringx(searchText), m_toolbar->GetToolState(ID_FIND_IGNORE_CASE), m_searchPointer,
-                      m_criteria->GetSelectedFields(), m_criteria->HasSubgroupRestriction(), m_criteria->SubgroupSearchText(),
-                      m_criteria->SubgroupObject(), m_criteria->SubgroupFunction(),
-                      m_criteria->CaseSensitive(), begin, end, afn);
-
-      m_criteria->Clean();
-      SetModified(false);
-      m_searchPointer.InitIndex();
-  }
-  else {
-      ++m_searchPointer;
   }
 
+  if (m_criteria->IsDirty() || IsModified() || m_searchPointer.IsEmpty()) {
+    ApplyLiveFilter();
+    if (evt.GetEventType() == wxEVT_COMMAND_TEXT_ENTER && m_searchPointer.Size() == 1) {
+      m_parentFrame->FocusActiveView();
+    }
+    return;
+  }
+
+  if (evt.GetEventType() == wxEVT_COMMAND_TEXT_ENTER && m_searchPointer.Size() == 1) {
+    m_parentFrame->FocusActiveView();
+    return;
+  }
+
+  ++m_searchPointer;
   UpdateView();
-
-  // Replace the "Find" menu item under Edit menu by "Find Next" and "Find Previous"
-  wxMenu* editMenu = 0;
-  wxMenuItem* findItem = m_parentFrame->GetMenuBar()->FindItem(wxID_FIND, &editMenu);
-  if (findItem && editMenu)  {
-      //Is there a way to do this without hard-coding the insert position?
-    if (!m_parentFrame->GetMenuBar()->FindItem(ID_EDITMENU_FIND_NEXT) ) {
-      editMenu->Insert(FIND_MENU_POSITION, ID_EDITMENU_FIND_NEXT, _("&Find next...\tF3"), wxT(""), wxITEM_NORMAL);
-    }
-    if (!m_parentFrame->GetMenuBar()->FindItem(ID_EDITMENU_FIND_PREVIOUS) ) {
-      editMenu->Insert(FIND_MENU_POSITION+1, ID_EDITMENU_FIND_PREVIOUS, _("&Find previous...\tSHIFT+F3"), wxT(""), wxITEM_NORMAL);
-    }
-  }
+  EnsureFindMenuItems();
 }
 
 void PasswordSafeSearch::UpdateView()
@@ -195,16 +277,20 @@ void PasswordSafeSearch::OnSearchClear(wxCommandEvent& /* evt */)
 {
   wxSearchCtrl* txtCtrl = wxDynamicCast(m_toolbar->FindControl(ID_FIND_EDITBOX), wxSearchCtrl);
   wxCHECK_RET(txtCtrl, wxT("Could not get search ctrl from toolbar"));
-  txtCtrl->Clear();
+  txtCtrl->ChangeValue(wxEmptyString);
   m_searchPointer.Clear();
+  SetModified(false);
+  m_parentFrame->ClearSearchFilter();
   ClearToolbarStatusArea();
+  txtCtrl->SetFocus();
 }
 
 void PasswordSafeSearch::HideSearchToolbar()
 {
+  m_parentFrame->ClearSearchFilter();
   m_toolbar->Show(false);
   m_parentFrame->GetSizer()->Layout();
-  m_parentFrame->SetFocus();
+  m_parentFrame->FocusActiveView();
 
   wxMenu* editMenu = 0; // will be set by FindItem() below
   wxMenuItem* findNextItem = m_parentFrame->GetMenuBar()->FindItem(ID_EDITMENU_FIND_NEXT, &editMenu);
@@ -281,6 +367,8 @@ void PasswordSafeSearch::OnAdvancedSearchOptions(wxCommandEvent& evt)
       // whether or not the group/field selection were modified because user just
       // toggled the "Advanced Options" on.  It was OFF before just now.
       m_searchPointer.Clear();
+      SetModified(true);
+      ApplyLiveFilter();
     }
     else {
       // No change, but need to toggle off "Advanced Options" button manually
@@ -290,6 +378,8 @@ void PasswordSafeSearch::OnAdvancedSearchOptions(wxCommandEvent& evt)
   else {
     // Advanced Options were toggled off.  Start a new search next time
     m_searchPointer.Clear();
+    SetModified(true);
+    ApplyLiveFilter();
   }
 }
 
@@ -415,8 +505,10 @@ void PasswordSafeSearch::CreateSearchBar()
   }
   srchCtrl->Connect(wxEVT_COMMAND_TEXT_UPDATED, wxCommandEventHandler(PasswordSafeSearch::OnSearchTextChanged), NULL, this);
   srchCtrl->Connect(wxEVT_COMMAND_SEARCHCTRL_SEARCH_BTN, wxCommandEventHandler(PasswordSafeSearch::OnDoSearch), NULL, this);
+  srchCtrl->Connect(wxEVT_COMMAND_SEARCHCTRL_CANCEL_BTN, wxCommandEventHandler(PasswordSafeSearch::OnSearchClear), NULL, this);
   srchCtrl->Connect(wxEVT_COMMAND_TEXT_ENTER, wxTextEventHandler(PasswordSafeSearch::OnDoSearch), NULL, this);
   m_toolbar->Connect(ID_FIND_CLOSE, wxEVT_COMMAND_TOOL_CLICKED, wxCommandEventHandler(PasswordSafeSearch::OnSearchClose), NULL, this);
+  m_toolbar->Connect(ID_FIND_IGNORE_CASE, wxEVT_COMMAND_TOOL_CLICKED, wxCommandEventHandler(PasswordSafeSearch::OnToggleCaseSensitivity), NULL, this);
   m_toolbar->Connect(ID_FIND_ADVANCED_OPTIONS, wxEVT_COMMAND_TOOL_CLICKED, wxCommandEventHandler(PasswordSafeSearch::OnAdvancedSearchOptions), NULL, this);
   m_toolbar->Connect(ID_FIND_NEXT, wxEVT_COMMAND_TOOL_CLICKED, wxCommandEventHandler(PasswordSafeSearch::OnDoSearch), NULL, this);
   m_toolbar->Connect(ID_FIND_CLEAR, wxEVT_COMMAND_TOOL_CLICKED, wxCommandEventHandler(PasswordSafeSearch::OnSearchClear), NULL, this);
@@ -424,10 +516,31 @@ void PasswordSafeSearch::CreateSearchBar()
 
 void PasswordSafeSearch::OnSearchBarTextChar(wxKeyEvent& evt)
 {
-  if (evt.GetKeyCode() == WXK_ESCAPE) {
+  const int keyCode = evt.GetKeyCode();
+  if (keyCode == WXK_ESCAPE) {
+    if (m_toolbar != nullptr) {
+      wxSearchCtrl* txtCtrl = wxDynamicCast(m_toolbar->FindControl(ID_FIND_EDITBOX), wxSearchCtrl);
+      if (txtCtrl != nullptr) {
+        txtCtrl->ChangeValue(wxEmptyString);
+      }
+    }
+    m_searchPointer.Clear();
+    SetModified(false);
+    ClearToolbarStatusArea();
     HideSearchToolbar();
-  }
-  else {
+  } else if (keyCode == WXK_DOWN) {
+    if (!m_searchPointer.IsEmpty()) {
+      m_parentFrame->FocusActiveView();
+    } else {
+      evt.Skip();
+    }
+  } else if (keyCode == WXK_F3) {
+    if (evt.ShiftDown()) {
+      FindPrevious();
+    } else {
+      FindNext();
+    }
+  } else {
     evt.Skip();
   }
 }
@@ -458,7 +571,15 @@ void PasswordSafeSearch::Activate(void)
 
   wxCHECK_RET(m_toolbar, wxT("Could not create or retrieve search bar"));
 
-  m_toolbar->FindControl(ID_FIND_EDITBOX)->SetFocus();
+  wxSearchCtrl* txtCtrl = wxDynamicCast(m_toolbar->FindControl(ID_FIND_EDITBOX), wxSearchCtrl);
+  if (txtCtrl != nullptr) {
+    txtCtrl->SetFocus();
+    txtCtrl->SelectAll();
+    if (!txtCtrl->GetValue().IsEmpty()) {
+      ApplyLiveFilter();
+      return;
+    }
+  }
   ClearToolbarStatusArea();
 }
 
@@ -496,6 +617,29 @@ void PasswordSafeSearch::FindMatches(const StringX& searchText, bool fCaseSensit
 
   searchPtr.Clear();
 
+  // Split query on whitespace so multi-term queries match across fields (AND across terms)
+  std::vector<StringX> tokens;
+  size_t pos = 0;
+  while (pos < searchText.size()) {
+    while (pos < searchText.size() &&
+           (searchText[pos] == L' ' || searchText[pos] == L'\t' ||
+            searchText[pos] == L'\r' || searchText[pos] == L'\n')) {
+      ++pos;
+    }
+    const size_t start = pos;
+    while (pos < searchText.size() &&
+           searchText[pos] != L' ' && searchText[pos] != L'\t' &&
+           searchText[pos] != L'\r' && searchText[pos] != L'\n') {
+      ++pos;
+    }
+    if (pos > start) {
+      tokens.push_back(searchText.substr(start, pos - start));
+    }
+  }
+  if (tokens.empty()) {
+    return;
+  }
+
   typedef StringX (CItemData::*ItemDataFuncT)() const;
 
   struct {
@@ -520,34 +664,42 @@ void PasswordSafeSearch::FindMatches(const StringX& searchText, bool fCaseSensit
     if (fUseSubgroups && !afn(itr).Matches(stringT(subgroupText.c_str()), subgroupObject, fn))
         continue;
 
-    bool found = false;
-    for (size_t idx = 0; idx < NumberOf(ItemDataFields) && !found; ++idx) {
-      if (bsFields.test(ItemDataFields[idx].type)) {
-          const StringX str = (afn(itr).*ItemDataFields[idx].func)();
-          found = fCaseSensitive? str.find(searchText) != StringX::npos: FindNoCase(searchText, str);
+    bool allTokensMatched = true;
+    for (const auto& token : tokens) {
+      bool found = false;
+      for (size_t idx = 0; idx < NumberOf(ItemDataFields) && !found; ++idx) {
+        if (bsFields.test(ItemDataFields[idx].type)) {
+            const StringX str = (afn(itr).*ItemDataFields[idx].func)();
+            found = fCaseSensitive? str.find(token) != StringX::npos: FindNoCase(token, str);
+        }
+      }
+
+      if (!found && bsFields.test(CItemData::NOTES)) {
+          StringX str = afn(itr).GetNotes();
+          found = fCaseSensitive? str.find(token) != StringX::npos: FindNoCase(token, str);
+      }
+
+      if (!found && bsFields.test(CItemData::PWHIST)) {
+          size_t pwh_max, err_num;
+          PWHistList pwhistlist;
+          CreatePWHistoryList(afn(itr).GetPWHistory(), pwh_max, err_num,
+                              pwhistlist, PWSUtil::TMC_XML);
+          for (PWHistList::iterator iter = pwhistlist.begin(); iter != pwhistlist.end(); iter++) {
+            PWHistEntry pwshe = *iter;
+            found = fCaseSensitive? pwshe.password.find(token) != StringX::npos: FindNoCase(token, pwshe.password );
+            if (found)
+              break;  // break out of for loop
+          }
+          pwhistlist.clear();
+      }
+
+      if (!found) {
+        allTokensMatched = false;
+        break;
       }
     }
 
-    if (!found && bsFields.test(CItemData::NOTES)) {
-        StringX str = afn(itr).GetNotes();
-        found = fCaseSensitive? str.find(searchText) != StringX::npos: FindNoCase(searchText, str);
-    }
-
-    if (!found && bsFields.test(CItemData::PWHIST)) {
-        size_t pwh_max, err_num;
-        PWHistList pwhistlist;
-        CreatePWHistoryList(afn(itr).GetPWHistory(), pwh_max, err_num,
-                            pwhistlist, PWSUtil::TMC_XML);
-        for (PWHistList::iterator iter = pwhistlist.begin(); iter != pwhistlist.end(); iter++) {
-          PWHistEntry pwshe = *iter;
-          found = fCaseSensitive? pwshe.password.find(searchText) != StringX::npos: FindNoCase(searchText, pwshe.password );
-          if (found)
-            break;  // break out of for loop
-        }
-        pwhistlist.clear();
-    }
-
-    if (found) {
+    if (allTokensMatched) {
         uuid_array_t uuid;
         afn(itr).GetUUID(uuid);
         searchPtr.Add(pws_os::CUUID(uuid));

@@ -572,8 +572,10 @@ void PWSTreeCtrl::SelectItem(const CUUID & uuid)
   uuid_array_t uuid_array;
   uuid.GetARep(uuid_array);
   wxTreeItemId id = Find(uuid_array);
-  if (id.IsOk())
+  if (id.IsOk()) {
+      EnsureVisible(id);
       wxTreeCtrl::SelectItem(id);
+  }
 }
 
 void PWSTreeCtrl::OnGetToolTip( wxTreeEvent& evt )
