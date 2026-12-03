@@ -39,6 +39,7 @@
 #include "pwsqrcodedlg.h"
 
 #include "../../core/PWSAuxParse.h"
+#include "../../core/TotpCore.h"
 #include "../../core/Util.h"
 #include "../../os/KeySend.h"
 #include "../../os/run.h"
@@ -278,6 +279,37 @@ void PasswordSafeFrame::DoCopyPassword(CItemData &item)
 {
   PWSclipboard::GetInstance()->SetData(item.GetPassword());
   UpdateAccessTime(item);
+}
+
+void PasswordSafeFrame::OnCopyTotpClick(wxCommandEvent& evt)
+{
+  CItemData rueItem;
+  CItemData* item = IsRUEEvent(evt)
+      ? (m_RUEList.GetPWEntry(GetEventRUEIndex(evt), rueItem) ? &rueItem : NULL)
+      : GetSelectedEntry();
+  if (item != NULL) {
+    if (item->IsTwoFactorKeyEmpty() && (item->IsShortcut() || item->IsAlias())) {
+      CItemData *base = m_core.GetBaseEntry(item);
+      if (base != NULL) {
+        DoCopyTotp(*base);
+        return;
+      }
+    }
+    DoCopyTotp(*item);
+  }
+}
+
+void PasswordSafeFrame::DoCopyTotp(CItemData &item)
+{
+  StringX code;
+  const PWSTotp::TOTP_Result rc = PWSTotp::GetNextTotpAuthCodeString(item, code);
+  if (rc == PWSTotp::Success) {
+    PWSclipboard::GetInstance()->SetData(code);
+    UpdateAccessTime(item);
+  } else {
+    wxMessageBox(wxString(PWSTotp::GetTotpErrorString(rc)),
+                 _("TOTP Error"), wxOK | wxICON_ERROR, this);
+  }
 }
 
 /*!

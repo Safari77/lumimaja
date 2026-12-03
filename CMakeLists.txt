@@ -131,6 +131,7 @@ endif(NOT NO_QR)
 list(APPEND LUMIMAJA_HDRS
     src/core/Util.h
     src/core/ItemData.h
+    src/core/TotpCore.h
     src/core/PWSrand.h
     src/core/PwsPlatform.h
     src/core/PWSfileV3.h
@@ -276,6 +277,7 @@ list(APPEND LUMIMAJA_CORE_SRCS
     src/core/CoreImpExp.cpp
     src/core/PWSFilters.cpp
     src/core/ItemData.cpp
+    src/core/TotpCore.cpp
     src/core/PWSAuxParse.cpp
     src/core/XMLprefs.cpp
     src/core/CheckVersion.cpp
@@ -405,4 +407,10 @@ set_property(TARGET argon2_tests PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE T
 target_compile_features(argon2_tests PUBLIC cxx_std_17)
 target_link_libraries(argon2_tests ${wxWidgets_LIBRARIES} uuid Xtst X11 Threads::Threads ${CMAKE_REQUIRED_LIBRARIES} ${XercesC_LIBRARY})
 add_test(NAME argon2_tests COMMAND argon2_tests)
+
+add_executable(totp_tests $<TARGET_OBJECTS:lumimaja_core> src/test/totp_tests.cpp)
+set_property(TARGET totp_tests PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE True)
+target_compile_features(totp_tests PUBLIC cxx_std_17)
+target_link_libraries(totp_tests ${wxWidgets_LIBRARIES} uuid Xtst X11 Threads::Threads ${CMAKE_REQUIRED_LIBRARIES} ${XercesC_LIBRARY})
+add_test(NAME totp_tests COMMAND totp_tests)
 

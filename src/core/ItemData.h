@@ -87,6 +87,8 @@ public:
     SHIFTDCA = 0x17,   // shift-doubleclick action (enum)
     POLICYNAME = 0x18, // named non-default password policy for item
     KBSHORTCUT = 0x19, // Keyboard shortcuts
+    RESERVED_ATTREF = 0x1a, // Reserved (attachment reference in V4)
+    TWOFACTORKEY = 0x1b,    // Base32-encoded TOTP-SHA1 secret key
     LAST,        // Start of unknown fields!
     END = 0xff,
     // Internal fields only - used in filters
@@ -200,6 +202,9 @@ public:
   StringX GetPolicyName() const {return GetField(POLICYNAME);}
   int32 GetKBShortcut(int32 &iKBShortcut) const;
   StringX GetKBShortcut() const;
+  StringX GetTwoFactorKey() const {return GetField(TWOFACTORKEY);}
+  StringX GetTotpAuthCode(time_t* pBasisTimeNow = nullptr,
+                          double* pRatioExpired = nullptr) const;
 
   StringX GetFieldValue(FieldType ft) const;
 
@@ -258,6 +263,7 @@ public:
   void SetPolicyName(const StringX &sx_PolicyName);
   void SetKBShortcut(const StringX &sx_KBShortcut);
   void SetKBShortcut(int32 iKBShortcut);
+  void SetTwoFactorKey(const StringX &sx_TwoFactorKey);
 
   void SetFieldValue(FieldType ft, const StringX &value);
 
@@ -309,6 +315,7 @@ public:
   bool IsSymbolsSet() const                { return IsFieldSet(SYMBOLS);   }
   bool IsPolicyNameSet() const             { return IsFieldSet(POLICYNAME);}
   bool IsKBShortcutSet() const             { return IsFieldSet(KBSHORTCUT);}
+  bool IsTwoFactorKeySet() const           { return IsFieldSet(TWOFACTORKEY);}
     
   bool IsGroupEmpty() const                { return !IsGroupSet();         }
   bool IsUserEmpty() const                 { return !IsUserSet();          }
@@ -317,6 +324,7 @@ public:
   bool IsRunCommandEmpty() const           { return !IsRunCommandSet();    }
   bool IsEmailEmpty() const                { return !IsEmailSet();         }
   bool IsPolicyEmpty() const               { return !IsPasswordPolicySet();}
+  bool IsTwoFactorKeyEmpty() const         { return !IsTwoFactorKeySet();  }
 
   void SerializePlainText(std::vector<char> &v,
                           const CItemData *pcibase = NULL) const;
@@ -402,7 +410,7 @@ inline bool CItemData::IsTextField(unsigned char t)
     t == CTIME      || t == PMTIME || t == ATIME    || t == XTIME     || t == RMTIME ||
     t == XTIME_INT  ||
     t == RESERVED   || t == DCA    || t == SHIFTDCA || t == PROTECTED ||
-    t == KBSHORTCUT ||
+    t == KBSHORTCUT || t == RESERVED_ATTREF ||
     t >= LAST);
 }
 #endif /* __ITEMDATA_H */

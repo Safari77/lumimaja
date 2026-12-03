@@ -37,7 +37,8 @@ namespace PWSAuxParse {
                             const StringX &sxuser,  const StringX &sxpwd,
                             const StringX &sxnotes, const StringX &sx_url,
                             const StringX &sx_email,
-                            std::vector<size_t> &vactionverboffsets);
+                            std::vector<size_t> &vactionverboffsets,
+                            const StringX &sx_totp = _T(""));
   StringX GetAutoTypeString(const CItemData &ci,
                             const PWScore &core,
                             std::vector<size_t> &vactionverboffsets);

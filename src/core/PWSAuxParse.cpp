@@ -233,7 +233,8 @@ StringX PWSAuxParse::GetAutoTypeString(const StringX &sx_in_autotype,
                                        const StringX &sx_notes,
                                        const StringX &sx_url,
                                        const StringX &sx_email,
-                                       std::vector<size_t> &vactionverboffsets)
+                                       std::vector<size_t> &vactionverboffsets,
+                                       const StringX &sx_totp)
 {
   StringX sxtmp(_T(""));
   StringX sxNotes(sx_notes);
@@ -350,6 +351,9 @@ StringX PWSAuxParse::GetAutoTypeString(const StringX &sx_in_autotype,
         case TCHAR('m'):
           sxtmp += sx_email;
           break;
+        case TCHAR('2'):
+          sxtmp += sx_totp;
+          break;
 
         case TCHAR('o'):
         {
@@ -449,11 +453,15 @@ StringX PWSAuxParse::GetAutoTypeString(const CItemData &ci,
   StringX sxurl = ci.GetURL();
   StringX sxemail = ci.GetEmail();
   StringX sxautotype = ci.GetAutoType();
+  const CItemData *pTotpSource = &ci;
 
   if (ci.IsAlias()) {
     const CItemData *pbci = core.GetBaseEntry(&ci);
     if (pbci != NULL) {
       sxpwd = pbci->GetPassword();
+      if (ci.IsTwoFactorKeyEmpty()) {
+        pTotpSource = pbci;
+      }
     } else { // Problem - alias entry without a base!
       ASSERT(0);
     }
@@ -467,10 +475,16 @@ StringX PWSAuxParse::GetAutoTypeString(const CItemData &ci,
       sxurl = pbci->GetURL();
       sxemail = pbci->GetEmail();
       sxautotype = pbci->GetAutoType();
+      pTotpSource = pbci;
     } else { // Problem - shortcut entry without a base!
       ASSERT(0);
     }
   } // ci.IsShortcut()
+
+  StringX sxtotp;
+  if (pTotpSource != NULL && pTotpSource->IsTwoFactorKeySet()) {
+    sxtotp = pTotpSource->GetTotpAuthCode();
+  }
 
   // If empty, try the database default
   if (sxautotype.empty()) {
@@ -491,7 +505,7 @@ StringX PWSAuxParse::GetAutoTypeString(const CItemData &ci,
   return PWSAuxParse::GetAutoTypeString(sxautotype, sxgroup,
                                         sxtitle, sxuser, sxpwd,
                                         sxnotes, sxurl, sxemail,
-                                        vactionverboffsets);
+                                        vactionverboffsets, sxtotp);
 }
 
 void PWSAuxParse::SendAutoTypeString(const StringX &sx_autotype,

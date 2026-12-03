@@ -112,6 +112,7 @@ enum {
   ID_PASSWORDSUBSET,
   ID_PASSWORDQRCODE,
   ID_COPYEMAIL,
+  ID_COPYTOTP,
   ID_RUNCOMMAND,
   ID_COPYRUNCOMMAND,
   ID_BROWSEURLPLUS,
@@ -230,6 +231,9 @@ public:
 
   /// wxEVT_COMMAND_MENU_SELECTED event handler for ID_COPYPASSWORD
   void OnCopypasswordClick( wxCommandEvent& evt);
+
+  /// wxEVT_COMMAND_MENU_SELECTED event handler for ID_COPYTOTP
+  void OnCopyTotpClick( wxCommandEvent& evt);
 
   /// wxEVT_COMMAND_MENU_SELECTED event handler for ID_COPYUSERNAME
   void OnCopyusernameClick( wxCommandEvent& evt);
@@ -500,6 +504,7 @@ public:
 
   // Do* member functions for right-click and menu-accessible actions
   void DoCopyPassword(CItemData &item);
+  void DoCopyTotp(CItemData &item);
   void DoCopyNotes(CItemData &item);
   void DoCopyUsername(CItemData &item);
   void DoCopyURL(CItemData &item);

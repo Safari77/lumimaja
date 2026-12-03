@@ -27,6 +27,8 @@
 
 #include <vector>
 #include "core/PWSprefs.h"
+#include "core/TotpCore.h"
+#include "pwsclip.h"
 #include "core/PWCharPool.h"
 #include "core/PWHistory.h"
 #include "core/UIinterface.h"
@@ -64,6 +66,10 @@ BEGIN_EVENT_TABLE( AddEditPropSheet, wxPropertySheetDialog )
   EVT_BUTTON( ID_BUTTON3, AddEditPropSheet::OnGenerateButtonClick )
   EVT_BUTTON( ID_GO_BTN, AddEditPropSheet::OnGoButtonClick )
   EVT_BUTTON( ID_SEND_BTN, AddEditPropSheet::OnSendButtonClick )
+  EVT_BUTTON( ID_VIEW_TOTP_BTN, AddEditPropSheet::OnViewHideTotpClick )
+  EVT_BUTTON( ID_COPY_TOTP_BTN, AddEditPropSheet::OnCopyTotpClick )
+  EVT_TEXT( ID_TEXTCTRL_TOTP, AddEditPropSheet::OnTotpKeyChanged )
+  EVT_TIMER( ID_TOTP_TIMER, AddEditPropSheet::OnTotpTimer )
   EVT_CHECKBOX( ID_CHECKBOX1, AddEditPropSheet::OnKeepHistoryClick )
   EVT_RADIOBUTTON( ID_RADIOBUTTON, AddEditPropSheet::OnRadiobuttonSelected )
   EVT_DATE_CHANGED( ID_DATECTRL, AddEditPropSheet::OnExpDateChanged )
@@ -143,6 +149,7 @@ bool AddEditPropSheet::Create( wxWindow* parent, wxWindowID id, const wxString& 
 
 AddEditPropSheet::~AddEditPropSheet()
 {
+  m_TotpTimer.Stop();
 ////@begin AddEditPropSheet destruction
 ////@end AddEditPropSheet destruction
 }
@@ -164,6 +171,12 @@ void AddEditPropSheet::Init()
   m_PasswordCtrl = NULL;
   m_ShowHideCtrl = NULL;
   m_Password2Ctrl = NULL;
+  m_TwoFactorKeyCtrl = NULL;
+  m_ViewTotpBtn = NULL;
+  m_CopyTotpBtn = NULL;
+  m_TotpCodeLabel = NULL;
+  m_isTotpKeyHidden = false;
+  m_TotpTimer.SetOwner(this, ID_TOTP_TIMER);
   m_noteTX = NULL;
   m_DCAcomboBox = NULL;
   m_SDCAcomboBox = NULL;
@@ -309,6 +322,34 @@ void AddEditPropSheet::CreateControls()
 
   wxButton* itemButton34 = new wxButton( m_BasicPanel, ID_SEND_BTN, _("Send"), wxDefaultPosition, wxDefaultSize, 0 );
   itemBoxSizer32->Add(itemButton34, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
+
+  wxStaticText* itemStaticTextTotpKey = new wxStaticText( m_BasicPanel, wxID_STATIC, _("TOTP Key (Base32):"), wxDefaultPosition, wxDefaultSize, 0 );
+  m_BasicFGSizer->Add(itemStaticTextTotpKey, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+
+  m_TwoFactorKeyCtrl = new wxTextCtrl( m_BasicPanel, ID_TEXTCTRL_TOTP, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+  m_BasicFGSizer->Add(m_TwoFactorKeyCtrl, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+
+  wxBoxSizer* itemBoxSizerTotpKey = new wxBoxSizer(wxHORIZONTAL);
+  m_BasicFGSizer->Add(itemBoxSizerTotpKey, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+  itemBoxSizerTotpKey->Add(10, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+
+  m_ViewTotpBtn = new wxButton( m_BasicPanel, ID_VIEW_TOTP_BTN, _("View"), wxDefaultPosition, wxDefaultSize, 0 );
+  m_ViewTotpBtn->Enable(false);
+  itemBoxSizerTotpKey->Add(m_ViewTotpBtn, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
+
+  wxStaticText* itemStaticTextTotpCode = new wxStaticText( m_BasicPanel, wxID_STATIC, _("TOTP Code:"), wxDefaultPosition, wxDefaultSize, 0 );
+  m_BasicFGSizer->Add(itemStaticTextTotpCode, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+
+  m_TotpCodeLabel = new wxStaticText( m_BasicPanel, wxID_STATIC, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+  m_BasicFGSizer->Add(m_TotpCodeLabel, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+
+  wxBoxSizer* itemBoxSizerTotpCode = new wxBoxSizer(wxHORIZONTAL);
+  m_BasicFGSizer->Add(itemBoxSizerTotpCode, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+  itemBoxSizerTotpCode->Add(10, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+
+  m_CopyTotpBtn = new wxButton( m_BasicPanel, ID_COPY_TOTP_BTN, _("Copy TOTP"), wxDefaultPosition, wxDefaultSize, 0 );
+  m_CopyTotpBtn->Enable(false);
+  itemBoxSizerTotpCode->Add(m_CopyTotpBtn, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
   wxBoxSizer* itemBoxSizer35 = new wxBoxSizer(wxHORIZONTAL);
   itemBoxSizer3->Add(itemBoxSizer35, 1, wxGROW|wxALL, 5);
@@ -763,6 +804,30 @@ void AddEditPropSheet::ItemFieldsToPropSheet()
   }
 
   m_PasswordCtrl->ChangeValue(m_password.c_str());
+  m_twoFactorKey = m_item.GetTwoFactorKey();
+  if (m_TwoFactorKeyCtrl != NULL) {
+    if (m_type != ADD && !m_twoFactorKey.empty()) {
+      m_isTotpKeyHidden = true;
+      m_TwoFactorKeyCtrl->ChangeValue(_("[Hidden]"));
+      m_TwoFactorKeyCtrl->SetEditable(false);
+      m_TwoFactorKeyCtrl->Enable(false);
+      if (m_ViewTotpBtn != NULL) {
+        m_ViewTotpBtn->SetLabel(_("View"));
+        m_ViewTotpBtn->Enable(true);
+      }
+    } else {
+      m_isTotpKeyHidden = false;
+      m_TwoFactorKeyCtrl->ChangeValue(m_twoFactorKey.c_str());
+      m_TwoFactorKeyCtrl->SetEditable(m_type != VIEW);
+      m_TwoFactorKeyCtrl->Enable(true);
+      if (m_ViewTotpBtn != NULL) {
+        m_ViewTotpBtn->SetLabel(_("Hide"));
+        m_ViewTotpBtn->Enable(!m_twoFactorKey.empty());
+      }
+    }
+  }
+  UpdateTotpDisplay();
+  m_TotpTimer.Start(500);
   // Enable Go button iff m_url isn't empty
   wxWindow *goBtn = FindWindow(ID_GO_BTN);
   goBtn->Enable(!m_url.empty());
@@ -1033,6 +1098,30 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
     time_t t;
     const wxString group = m_groupCtrl->GetValue();
     const StringX password = tostringx(m_PasswordCtrl->GetValue());
+    const StringX twoFactorKey = GetEffectiveTotpKey();
+
+    if (!twoFactorKey.empty()) {
+      const PWSTotp::TOTP_Result totpRes = PWSTotp::ValidateTotpKey(twoFactorKey);
+      if (totpRes != PWSTotp::Success) {
+        GetBookCtrl()->SetSelection(0);
+        if (m_isTotpKeyHidden && m_TwoFactorKeyCtrl != NULL) {
+          m_isTotpKeyHidden = false;
+          m_TwoFactorKeyCtrl->ChangeValue(m_twoFactorKey.c_str());
+          m_TwoFactorKeyCtrl->Enable(true);
+          m_TwoFactorKeyCtrl->SetEditable(m_type != VIEW);
+          if (m_ViewTotpBtn != NULL) {
+            m_ViewTotpBtn->SetLabel(_("Hide"));
+            m_ViewTotpBtn->Enable(!m_twoFactorKey.empty());
+          }
+        }
+        if (m_TwoFactorKeyCtrl != NULL) {
+          m_TwoFactorKeyCtrl->SetFocus();
+        }
+        wxMessageBox(wxString(PWSTotp::GetTotpErrorString(totpRes)),
+                     _("Invalid TOTP Key"), wxOK | wxICON_ERROR, this);
+        return;
+      }
+    }
 
     if (m_title.IsEmpty() || password.empty()) {
       GetBookCtrl()->SetSelection(0);
@@ -1053,6 +1142,27 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
         wxMessageDialog msg(this, _("Passwords do not match"), _("Error"),
                             wxOK|wxICON_ERROR);
         msg.ShowModal();
+        return;
+      }
+    }
+
+    if (m_type == EDIT && !m_item.IsTwoFactorKeyEmpty() &&
+        twoFactorKey != m_item.GetTwoFactorKey()) {
+      const wxString warnMsg = twoFactorKey.empty()
+          ? _("You are about to remove the existing TOTP secret key.\n\n"
+              "Removing or changing a TOTP secret key can cause permanent loss "
+              "of access to this account if you do not have a backup or recovery codes.\n\n"
+              "Are you sure you want to save this change?")
+          : _("You are about to change the existing TOTP secret key.\n\n"
+              "Changing a TOTP secret key can cause permanent loss of access "
+              "to this account if the new key is incorrect or you do not have a backup.\n\n"
+              "Are you sure you want to save this change?");
+      if (wxMessageBox(warnMsg, _("Confirm TOTP Key Change"),
+                       wxYES_NO | wxNO_DEFAULT | wxICON_WARNING, this) != wxYES) {
+        GetBookCtrl()->SetSelection(0);
+        if (!m_isTotpKeyHidden && m_TwoFactorKeyCtrl != NULL) {
+          m_TwoFactorKeyCtrl->SetFocus();
+        }
         return;
       }
     }
@@ -1140,6 +1250,7 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
                      m_tttXTime   != lastXtime                       ||
                      m_XTimeInt   != lastXTimeInt                    ||
                      m_symbols    != m_item.GetSymbols().c_str()     ||
+                     twoFactorKey != m_item.GetTwoFactorKey()        ||
                      oldPWP       != pwp);
 
       bIsPSWDModified = (password != m_item.GetPassword());
@@ -1154,6 +1265,7 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
         m_item.SetNotes(tostringx(m_notes));
         m_item.SetURL(tostringx(m_url));
         m_item.SetEmail(tostringx(m_email));
+        m_item.SetTwoFactorKey(twoFactorKey);
         m_item.SetAutoType(tostringx(m_autotype));
         m_item.SetRunCommand(tostringx(m_runcmd));
         m_item.SetPWHistory(tostringx(m_PWHistory));
@@ -1204,6 +1316,7 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
       m_item.SetNotes(tostringx(m_notes));
       m_item.SetURL(tostringx(m_url));
       m_item.SetEmail(tostringx(m_email));
+      m_item.SetTwoFactorKey(twoFactorKey);
       m_item.SetPassword(password);
       m_item.SetAutoType(tostringx(m_autotype));
       m_item.SetRunCommand(tostringx(m_runcmd));
@@ -1619,5 +1732,126 @@ void AddEditPropSheet::OnResetSymbolsClick( wxCommandEvent& WXUNUSED(event) )
     st_symbols = CPasswordCharPool::GetDefaultSymbols();
   m_symbols = st_symbols.c_str();
   m_ownsymbols->SetValue(m_symbols);
+}
+
+StringX AddEditPropSheet::GetEffectiveTotpKey() const
+{
+  if (m_isTotpKeyHidden) {
+    return m_twoFactorKey;
+  }
+  if (m_TwoFactorKeyCtrl != NULL) {
+    return tostringx(m_TwoFactorKeyCtrl->GetValue());
+  }
+  return StringX();
+}
+
+void AddEditPropSheet::UpdateTotpDisplay()
+{
+  if (m_TwoFactorKeyCtrl == NULL || m_TotpCodeLabel == NULL || m_CopyTotpBtn == NULL) {
+    return;
+  }
+  const StringX key = GetEffectiveTotpKey();
+  if (key.empty()) {
+    m_TotpCodeLabel->SetLabel(wxEmptyString);
+    m_CopyTotpBtn->Enable(false);
+    return;
+  }
+
+  time_t timeNow = 0;
+  double ratioExpired = 0.0;
+  PWSTotp::GetCurrentTotpIntervalInformation(
+      PWSTotp::TOTP_DEFAULT_TIME_STEP_SECONDS, 0, timeNow, ratioExpired);
+  uint32_t codeNum = PWSTotp::TOTP_INVALID_AUTH_CODE;
+  const PWSTotp::TOTP_Result rc = PWSTotp::GenerateTotpCodeAtTime(key, timeNow, codeNum);
+  if (rc == PWSTotp::Success) {
+    const StringX codeStr = PWSTotp::TotpCodeToString(codeNum);
+    int secsLeft = static_cast<int>(PWSTotp::TOTP_DEFAULT_TIME_STEP_SECONDS) -
+                   static_cast<int>(ratioExpired * PWSTotp::TOTP_DEFAULT_TIME_STEP_SECONDS);
+    if (secsLeft < 1) secsLeft = 1;
+    if (secsLeft > PWSTotp::TOTP_DEFAULT_TIME_STEP_SECONDS)
+      secsLeft = PWSTotp::TOTP_DEFAULT_TIME_STEP_SECONDS;
+    wxString display;
+    if (codeStr.size() == 6) {
+      display = wxString::Format(wxT("%ls %ls (%ds)"),
+                                 codeStr.substr(0, 3).c_str(),
+                                 codeStr.substr(3, 3).c_str(),
+                                 secsLeft);
+    } else {
+      display = wxString::Format(wxT("%ls (%ds)"), codeStr.c_str(), secsLeft);
+    }
+    m_TotpCodeLabel->SetLabel(display);
+    m_CopyTotpBtn->Enable(true);
+  } else {
+    m_TotpCodeLabel->SetLabel(wxString(PWSTotp::GetTotpErrorString(rc)));
+    m_CopyTotpBtn->Enable(false);
+  }
+}
+
+void AddEditPropSheet::OnViewHideTotpClick(wxCommandEvent& WXUNUSED(event))
+{
+  if (m_TwoFactorKeyCtrl == NULL || m_ViewTotpBtn == NULL) {
+    return;
+  }
+  if (m_isTotpKeyHidden) {
+    m_isTotpKeyHidden = false;
+    m_TwoFactorKeyCtrl->ChangeValue(m_twoFactorKey.c_str());
+    m_TwoFactorKeyCtrl->Enable(true);
+    m_TwoFactorKeyCtrl->SetEditable(m_type != VIEW);
+    m_ViewTotpBtn->SetLabel(_("Hide"));
+    m_ViewTotpBtn->Enable(!m_twoFactorKey.empty());
+    if (m_type != VIEW) {
+      m_TwoFactorKeyCtrl->SetFocus();
+    }
+  } else {
+    const StringX current = tostringx(m_TwoFactorKeyCtrl->GetValue());
+    if (current.empty()) {
+      m_ViewTotpBtn->Enable(false);
+      return;
+    }
+    m_twoFactorKey = current;
+    m_isTotpKeyHidden = true;
+    m_TwoFactorKeyCtrl->ChangeValue(_("[Hidden]"));
+    m_TwoFactorKeyCtrl->SetEditable(false);
+    m_TwoFactorKeyCtrl->Enable(false);
+    m_ViewTotpBtn->SetLabel(_("View"));
+    m_ViewTotpBtn->Enable(true);
+  }
+  UpdateTotpDisplay();
+}
+
+void AddEditPropSheet::OnCopyTotpClick(wxCommandEvent& WXUNUSED(event))
+{
+  const StringX key = GetEffectiveTotpKey();
+  if (key.empty()) {
+    return;
+  }
+  time_t timeNow = 0;
+  double ratioExpired = 0.0;
+  PWSTotp::GetCurrentTotpIntervalInformation(
+      PWSTotp::TOTP_DEFAULT_TIME_STEP_SECONDS, 0, timeNow, ratioExpired);
+  uint32_t codeNum = PWSTotp::TOTP_INVALID_AUTH_CODE;
+  const PWSTotp::TOTP_Result rc = PWSTotp::GenerateTotpCodeAtTime(key, timeNow, codeNum);
+  if (rc == PWSTotp::Success) {
+    PWSclipboard::GetInstance()->SetData(PWSTotp::TotpCodeToString(codeNum));
+  } else {
+    wxMessageBox(wxString(PWSTotp::GetTotpErrorString(rc)),
+                 _("TOTP Error"), wxOK | wxICON_ERROR, this);
+  }
+}
+
+void AddEditPropSheet::OnTotpKeyChanged(wxCommandEvent& event)
+{
+  if (!m_isTotpKeyHidden && m_TwoFactorKeyCtrl != NULL) {
+    if (m_ViewTotpBtn != NULL) {
+      m_ViewTotpBtn->Enable(!m_TwoFactorKeyCtrl->GetValue().IsEmpty());
+    }
+    UpdateTotpDisplay();
+  }
+  event.Skip();
+}
+
+void AddEditPropSheet::OnTotpTimer(wxTimerEvent& WXUNUSED(event))
+{
+  UpdateTotpDisplay();
 }
 

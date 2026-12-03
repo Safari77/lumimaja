@@ -26,6 +26,7 @@
 #include "wx/datectrl.h"
 #include "wx/dateevt.h"
 #include "wx/statline.h"
+#include "wx/timer.h"
 ////@end includes
 #include "core/ItemData.h"
 #include "core/PWScore.h"
@@ -66,6 +67,10 @@ class UIInterFace;
 #define ID_GO_BTN 10093
 #define ID_TEXTCTRL20 10100
 #define ID_SEND_BTN 10214
+#define ID_TEXTCTRL_TOTP 10216
+#define ID_COPY_TOTP_BTN 10217
+#define ID_TOTP_TIMER 10218
+#define ID_VIEW_TOTP_BTN 10219
 #define ID_TEXTCTRL7 10098
 #define ID_PANEL_ADDITIONAL 10085
 #define ID_TEXTCTRL6 10094
@@ -156,6 +161,11 @@ public:
 
   /// wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_SEND_BTN
   void OnSendButtonClick( wxCommandEvent& event );
+
+  void OnViewHideTotpClick( wxCommandEvent& event );
+  void OnCopyTotpClick( wxCommandEvent& event );
+  void OnTotpKeyChanged( wxCommandEvent& event );
+  void OnTotpTimer( wxTimerEvent& event );
 
   /// wxEVT_SET_FOCUS event handler for ID_TEXTCTRL7
   void OnNoteSetFocus( wxFocusEvent& event );
@@ -273,6 +283,11 @@ public:
   wxTextCtrl* m_PasswordCtrl;
   wxButton* m_ShowHideCtrl;
   wxTextCtrl* m_Password2Ctrl;
+  wxTextCtrl* m_TwoFactorKeyCtrl;
+  wxButton* m_ViewTotpBtn;
+  wxButton* m_CopyTotpBtn;
+  wxStaticText* m_TotpCodeLabel;
+  wxTimer m_TotpTimer;
   wxTextCtrl* m_noteTX;
   wxComboBox* m_DCAcomboBox;
   wxComboBox* m_SDCAcomboBox;
@@ -322,6 +337,8 @@ private:
   wxString m_PWHistory; // string as stored in CItemData
   StringX m_password;
   bool m_isPWHidden;
+  StringX m_twoFactorKey;
+  bool m_isTotpKeyHidden;
   PWScore &m_core;
   UIInterFace *m_ui;
   wxString m_selectedGroup;  //Group title in tree view user right-clicked on to add an item
@@ -339,6 +356,8 @@ private:
   void EnableNonHexCBs(bool enable);
   void ShowPassword();
   void HidePassword();
+  StringX GetEffectiveTotpKey() const;
+  void UpdateTotpDisplay();
   int GetRequiredPWLength() const;
 };
 

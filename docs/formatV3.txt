@@ -319,6 +319,7 @@ Own symbols for password    0x16        Text          Y              [18]
 Shift Double-Click Action   0x17        2 bytes       Y              [15]
 Password Policy Name        0x18        Text          Y              [19]
 Entry keyboard shortcut     0x19        4 bytes       Y              [20]
+Two Factor Key (Base32)     0x1b        Text          Y
 End of Entry                0xff        [empty]       Y              [22]
 
 [1] Per-record UUID to assist in sync, merge, etc. Representation is

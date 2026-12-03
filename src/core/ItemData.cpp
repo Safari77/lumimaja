@@ -9,6 +9,7 @@
 //-----------------------------------------------------------------------------
 
 #include "ItemData.h"
+#include "TotpCore.h"
 #include "PWSrand.h"
 #include "UTF8Conv.h"
 #include "PWSprefs.h"
@@ -171,7 +172,7 @@ int CItemData::Write(PWSfile *out) const
   const FieldType TextFields[] = {GROUP, TITLE, USER, PASSWORD,
                                   NOTES, URL, AUTOTYPE, POLICY,
                                   PWHIST, RUNCMD, EMAIL,
-                                  SYMBOLS, POLICYNAME,
+                                  SYMBOLS, POLICYNAME, TWOFACTORKEY,
                                   END};
   const FieldType TimeFields[] = {ATIME, CTIME, XTIME, PMTIME, RMTIME,
                                   END};
@@ -1375,6 +1376,19 @@ void CItemData::SetPolicyName(const StringX &sx_PolicyName)
   SetField(POLICYNAME, sx_PolicyName);
 }
 
+void CItemData::SetTwoFactorKey(const StringX &sx_TwoFactorKey)
+{
+  SetField(TWOFACTORKEY, sx_TwoFactorKey);
+}
+
+StringX CItemData::GetTotpAuthCode(time_t* pBasisTimeNow, double* pRatioExpired) const
+{
+  StringX retval;
+  if (PWSTotp::GetNextTotpAuthCodeString(*this, retval, pBasisTimeNow, pRatioExpired) != PWSTotp::Success)
+    retval.clear();
+  return retval;
+}
+
 void CItemData::SetDCA(int16 &iDCA, const bool bShift)
 {
    unsigned char buf[sizeof(int16)];
@@ -1475,6 +1489,7 @@ void CItemData::SetFieldValue(FieldType ft, const StringX &value)
     case RUNCMD:     /* 12 */
     case SYMBOLS:    /* 16 */
     case POLICYNAME: /* 18 */
+    case TWOFACTORKEY: /* 1b */
       SetField(ft, value);
       break;
     case CTIME:      /* 07 */
@@ -1576,6 +1591,7 @@ bool CItemData::Matches(const stringT &stValue, int iObject,
     case EMAIL:
     case SYMBOLS:
     case POLICYNAME:
+    case TWOFACTORKEY:
     case AUTOTYPE:
       sx_Object = GetField(ft);
       break;
@@ -1887,6 +1903,7 @@ bool CItemData::SetField(int type, const unsigned char *data, size_t len)
     case EMAIL:
     case SYMBOLS:
     case POLICYNAME:
+    case TWOFACTORKEY:
       if (!pull_string(str, data, len)) return false;
       SetField(ft, str);
       break;
@@ -2047,6 +2064,7 @@ void CItemData::SerializePlainText(vector<char> &v,
   push_string(v, SYMBOLS, GetSymbols());
   push_string(v, POLICYNAME, GetPolicyName());
   GetKBShortcut(i32); push_int32(v, KBSHORTCUT, i32);
+  push_string(v, TWOFACTORKEY, GetTwoFactorKey());
 
   UnknownFieldsConstIter vi_IterURFE;
   for (vi_IterURFE = m_URFL.begin();
@@ -2100,6 +2118,7 @@ stringT CItemData::FieldName(FieldType ft)
   case SYMBOLS:      LoadAString(retval, IDSC_FLDNMSYMBOLS); break;
   case POLICYNAME:   LoadAString(retval, IDSC_FLDNMPWPOLICYNAME); break;
   case KBSHORTCUT:   LoadAString(retval, IDSC_FLDNMKBSHORTCUT); break;
+  case TWOFACTORKEY: retval = _T("Two Factor Key"); break;
   default:
     ASSERT(0);
   };
@@ -2134,6 +2153,7 @@ stringT CItemData::EngFieldName(FieldType ft)
   case SYMBOLS:    return _T("Symbols");
   case POLICYNAME: return _T("Password Policy Name");
   case KBSHORTCUT: return _T("Keyboard Shortcut");
+  case TWOFACTORKEY: return _T("Two Factor Key");
   default:
     ASSERT(0);
     return _T("");

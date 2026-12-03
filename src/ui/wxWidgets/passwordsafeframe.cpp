@@ -124,6 +124,8 @@ BEGIN_EVENT_TABLE( PasswordSafeFrame, wxFrame )
 
   EVT_MENU( ID_COPYPASSWORD, PasswordSafeFrame::OnCopypasswordClick )
 
+  EVT_MENU( ID_COPYTOTP, PasswordSafeFrame::OnCopyTotpClick )
+
   EVT_MENU( ID_COPYUSERNAME, PasswordSafeFrame::OnCopyusernameClick )
 
   EVT_MENU( ID_COPYNOTESFLD, PasswordSafeFrame::OnCopynotesfldClick )
@@ -236,6 +238,7 @@ BEGIN_EVENT_TABLE( PasswordSafeFrame, wxFrame )
   EVT_UPDATE_UI(ID_CREATESHORTCUT,  PasswordSafeFrame::OnUpdateUI )
   EVT_UPDATE_UI(ID_DUPLICATEENTRY,  PasswordSafeFrame::OnUpdateUI )
   EVT_UPDATE_UI(ID_COPYPASSWORD,    PasswordSafeFrame::OnUpdateUI )
+  EVT_UPDATE_UI(ID_COPYTOTP,        PasswordSafeFrame::OnUpdateUI )
   EVT_UPDATE_UI(ID_AUTOTYPE,        PasswordSafeFrame::OnUpdateUI )
   EVT_UPDATE_UI(ID_EDIT,            PasswordSafeFrame::OnUpdateUI )
   EVT_UPDATE_UI(ID_PASSWORDSUBSET,  PasswordSafeFrame::OnUpdateUI )
@@ -455,6 +458,7 @@ void PasswordSafeFrame::CreateMenubar()
   itemMenu28->Append(ID_CLEARCLIPBOARD, _("C&lear Clipboard\tCtrl+Del"), _T(""), wxITEM_NORMAL);
   itemMenu28->AppendSeparator();
   itemMenu28->Append(ID_COPYPASSWORD, _("&Copy Password to Clipboard\tCtrl+C"), _T(""), wxITEM_NORMAL);
+  itemMenu28->Append(ID_COPYTOTP, _("Copy TOTP &Auth Code to Clipboard\tCtrl+Shift+T"), _T(""), wxITEM_NORMAL);
   itemMenu28->Append(ID_COPYUSERNAME, _("Copy &Username to Clipboard\tCtrl+U"), _T(""), wxITEM_NORMAL);
   itemMenu28->Append(ID_COPYNOTESFLD, _("Copy &Notes to Clipboard\tCtrl+G"), _T(""), wxITEM_NORMAL);
   itemMenu28->Append(ID_COPYURL, _("Copy URL to Clipboard\tCtrl+Alt+L"), _T(""), wxITEM_NORMAL);
@@ -1851,6 +1855,7 @@ void PasswordSafeFrame::OnContextMenu(const CItemData* item)
     wxMenu itemEditMenu;
     itemEditMenu.Append(ID_COPYUSERNAME,   _("Copy &Username to Clipboard"));
     itemEditMenu.Append(ID_COPYPASSWORD,   _("&Copy Password to Clipboard"));
+    itemEditMenu.Append(ID_COPYTOTP,       _("Copy TOTP &Auth Code to Clipboard"));
     itemEditMenu.Append(ID_PASSWORDSUBSET, _("Display subset of Password"));
     if (HasQRCode()) {
       itemEditMenu.Append(ID_PASSWORDQRCODE, _("Display Password as &QR code"));
@@ -2003,6 +2008,15 @@ void PasswordSafeFrame::OnUpdateUI(wxUpdateUIEvent& evt)
     {
       CItemData* item = GetSelectedEntry();
       evt.Enable(item && (item->IsNormal() || item->IsShortcutBase()));
+      break;
+    }
+    case ID_COPYTOTP:
+    {
+      CItemData* item = GetSelectedEntry();
+      if (item != NULL && item->IsTwoFactorKeyEmpty() && (item->IsShortcut() || item->IsAlias())) {
+        item = GetBaseOfSelectedEntry();
+      }
+      evt.Enable(item != NULL && !item->IsTwoFactorKeyEmpty());
       break;
     }
     case ID_DUPLICATEENTRY:
