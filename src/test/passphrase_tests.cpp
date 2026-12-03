@@ -1,5 +1,5 @@
 /*
- * EFF wordlist passphrase generator tests.
+ * Multi-wordlist (English EFF, German, Latin Diceware) passphrase generator tests.
  */
 
 #include <sodium.h>
@@ -44,51 +44,82 @@ std::vector<std::string> SplitAscii(const StringX &s, wchar_t sep)
   return parts;
 }
 
+std::unordered_set<std::string> LoadDict(PWSPassphrase::Wordlist list)
+{
+  std::unordered_set<std::string> dict;
+  const size_t n = PWSPassphrase::WordlistSize(list);
+  dict.reserve(n);
+  for (size_t i = 0; i < n; ++i) {
+    dict.insert(PWSPassphrase::WordAt(i, list));
+  }
+  return dict;
+}
+
 void TestWordlistIntegrity()
 {
-  std::cout << "[1/4] EFF wordlist integrity (1296 unique lowercase ASCII words)...\n";
-  const size_t n = PWSPassphrase::WordlistSize();
-  EXPECT(n == 1296);
-  EXPECT(PWSPassphrase::WordAt(n) == nullptr);
+  std::cout << "[1/4] Wordlist integrity (English EFF 1296, German 1296, Latin 7776)...\n";
 
-  std::unordered_set<std::string> seen;
-  seen.reserve(n);
-  for (size_t i = 0; i < n; ++i) {
-    const char *w = PWSPassphrase::WordAt(i);
-    EXPECT(w != nullptr && w[0] != '\0');
-    if (w != nullptr) {
-      for (const char *p = w; *p != '\0'; ++p) {
-        EXPECT((*p >= 'a' && *p <= 'z') || *p == '-');
+  struct ListSpec {
+    PWSPassphrase::Wordlist list;
+    size_t expectedCount;
+    bool allowHyphen;
+  };
+
+  const ListSpec specs[] = {
+    {PWSPassphrase::Wordlist::EnglishEff, 1296, true},
+    {PWSPassphrase::Wordlist::German,     1296, false},
+    {PWSPassphrase::Wordlist::Latin,      7776, false},
+  };
+
+  for (const auto &spec : specs) {
+    const size_t n = PWSPassphrase::WordlistSize(spec.list);
+    EXPECT(n == spec.expectedCount);
+    EXPECT(PWSPassphrase::WordAt(n, spec.list) == nullptr);
+    EXPECT(PWSPassphrase::WordlistDisplayName(spec.list) != nullptr);
+
+    std::unordered_set<std::string> seen;
+    seen.reserve(n);
+    for (size_t i = 0; i < n; ++i) {
+      const char *w = PWSPassphrase::WordAt(i, spec.list);
+      EXPECT(w != nullptr && w[0] != '\0');
+      if (w != nullptr) {
+        for (const char *p = w; *p != '\0'; ++p) {
+          const bool ok = (*p >= 'a' && *p <= 'z') || (spec.allowHyphen && *p == '-');
+          EXPECT(ok);
+        }
+        seen.insert(w);
       }
-      seen.insert(w);
     }
+    EXPECT(seen.size() == spec.expectedCount);
   }
-  EXPECT(seen.size() == 1296);
 }
 
 void TestGenerationOptions()
 {
-  std::cout << "[2/4] Generation word counts, separators, capitalization, and digit...\n";
-  std::unordered_set<std::string> dict;
-  for (size_t i = 0; i < PWSPassphrase::WordlistSize(); ++i) {
-    dict.insert(PWSPassphrase::WordAt(i));
-  }
+  std::cout << "[2/4] Generation across all 3 wordlists, separators, capitalization, and digit...\n";
 
-  for (size_t wc : {size_t(1), size_t(4), size_t(6), size_t(8), size_t(12)}) {
-    PWSPassphrase::Options opts;
-    opts.wordCount = wc;
-    opts.separator = L'_';
-    const StringX pp = PWSPassphrase::Generate(opts);
-    const auto words = SplitAscii(pp, L'_');
-    EXPECT(words.size() == wc);
-    for (const auto &w : words) {
-      EXPECT(dict.count(w) == 1);
+  for (PWSPassphrase::Wordlist list : {PWSPassphrase::Wordlist::EnglishEff,
+                                       PWSPassphrase::Wordlist::German,
+                                       PWSPassphrase::Wordlist::Latin}) {
+    const auto dict = LoadDict(list);
+    for (size_t wc : {size_t(1), size_t(4), size_t(6), size_t(8), size_t(12)}) {
+      PWSPassphrase::Options opts;
+      opts.wordlist = list;
+      opts.wordCount = wc;
+      opts.separator = L'_';
+      const StringX pp = PWSPassphrase::Generate(opts);
+      const auto words = SplitAscii(pp, L'_');
+      EXPECT(words.size() == wc);
+      for (const auto &w : words) {
+        EXPECT(dict.count(w) == 1);
+      }
     }
   }
 
-  // Hyphen separator (default; note EFF v2 includes "yo-yo" so hyphen count >= wordCount - 1)
+  // Hyphen separator (default; EFF v2 includes "yo-yo" so hyphen count >= wordCount - 1)
   {
     PWSPassphrase::Options opts;
+    opts.wordlist = PWSPassphrase::Wordlist::EnglishEff;
     opts.wordCount = 6;
     opts.separator = L'-';
     const StringX pp = PWSPassphrase::Generate(opts);
@@ -99,9 +130,11 @@ void TestGenerationOptions()
     EXPECT(hyphens >= 5);
   }
 
-  // Space separator + capitalization
+  // Space separator + capitalization (German)
   {
+    const auto dict = LoadDict(PWSPassphrase::Wordlist::German);
     PWSPassphrase::Options opts;
+    opts.wordlist = PWSPassphrase::Wordlist::German;
     opts.wordCount = 5;
     opts.separator = L' ';
     opts.capitalize = true;
@@ -116,9 +149,11 @@ void TestGenerationOptions()
     }
   }
 
-  // Append random digit
+  // Append random digit (Latin)
   {
+    const auto dict = LoadDict(PWSPassphrase::Wordlist::Latin);
     PWSPassphrase::Options opts;
+    opts.wordlist = PWSPassphrase::Wordlist::Latin;
     opts.wordCount = 4;
     opts.separator = L'.';
     opts.appendDigit = true;
@@ -137,6 +172,7 @@ void TestGenerationOptions()
   // No separator
   {
     PWSPassphrase::Options opts;
+    opts.wordlist = PWSPassphrase::Wordlist::Latin;
     opts.wordCount = 4;
     opts.separator = L'\0';
     const StringX pp = PWSPassphrase::Generate(opts);
@@ -159,25 +195,38 @@ void TestClampingAndEntropy()
   const auto words = SplitAscii(PWSPassphrase::Generate(hugeOpts), L'_');
   EXPECT(words.size() == PWSPassphrase::MAX_WORDS);
 
-  PWSPassphrase::Options defOpts;
-  const double bits6 = PWSPassphrase::EstimateEntropyBits(defOpts);
-  EXPECT(std::fabs(bits6 - 6.0 * std::log2(1296.0)) < 1e-6);
+  PWSPassphrase::Options effOpts;
+  effOpts.wordlist = PWSPassphrase::Wordlist::EnglishEff;
+  EXPECT(std::fabs(PWSPassphrase::EstimateEntropyBits(effOpts) - 6.0 * std::log2(1296.0)) < 1e-6);
 
-  defOpts.appendDigit = true;
-  const double bits6Digit = PWSPassphrase::EstimateEntropyBits(defOpts);
-  EXPECT(std::fabs(bits6Digit - (6.0 * std::log2(1296.0) + std::log2(10.0))) < 1e-6);
+  PWSPassphrase::Options deOpts;
+  deOpts.wordlist = PWSPassphrase::Wordlist::German;
+  EXPECT(std::fabs(PWSPassphrase::EstimateEntropyBits(deOpts) - 6.0 * std::log2(1296.0)) < 1e-6);
+
+  PWSPassphrase::Options latOpts;
+  latOpts.wordlist = PWSPassphrase::Wordlist::Latin;
+  EXPECT(std::fabs(PWSPassphrase::EstimateEntropyBits(latOpts) - 6.0 * std::log2(7776.0)) < 1e-6);
+
+  latOpts.appendDigit = true;
+  EXPECT(std::fabs(PWSPassphrase::EstimateEntropyBits(latOpts) -
+                   (6.0 * std::log2(7776.0) + std::log2(10.0))) < 1e-6);
 }
 
 void TestRandomnessSanity()
 {
   std::cout << "[4/4] Randomness uniqueness sanity check...\n";
-  PWSPassphrase::Options opts;
-  opts.wordCount = 6;
-  std::set<StringX> samples;
-  for (int i = 0; i < 32; ++i) {
-    samples.insert(PWSPassphrase::Generate(opts));
+  for (PWSPassphrase::Wordlist list : {PWSPassphrase::Wordlist::EnglishEff,
+                                       PWSPassphrase::Wordlist::German,
+                                       PWSPassphrase::Wordlist::Latin}) {
+    PWSPassphrase::Options opts;
+    opts.wordlist = list;
+    opts.wordCount = 6;
+    std::set<StringX> samples;
+    for (int i = 0; i < 32; ++i) {
+      samples.insert(PWSPassphrase::Generate(opts));
+    }
+    EXPECT(samples.size() == 32);
   }
-  EXPECT(samples.size() == 32);
 }
 
 } // namespace

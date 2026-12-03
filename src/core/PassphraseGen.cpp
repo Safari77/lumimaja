@@ -23,26 +23,61 @@ namespace PWSPassphrase {
 namespace {
 
 #include "eff_wordlist.inc"
+#include "de_wordlist.inc"
+#include "latin_wordlist.inc"
+
+struct WordlistView {
+  const char *const *words;
+  size_t count;
+};
+
+WordlistView GetWordlistView(Wordlist list) noexcept
+{
+  switch (list) {
+    case Wordlist::German:
+      return {kDeWordlist.data(), kDeWordlist.size()};
+    case Wordlist::Latin:
+      return {kLatinWordlist.data(), kLatinWordlist.size()};
+    case Wordlist::EnglishEff:
+    default:
+      return {kEffWordlist.data(), kEffWordlist.size()};
+  }
+}
 
 } // namespace
 
-size_t WordlistSize() noexcept
+size_t WordlistSize(Wordlist list) noexcept
 {
-  return kEffWordlist.size();
+  return GetWordlistView(list).count;
 }
 
-const char *WordAt(size_t index) noexcept
+const char *WordAt(size_t index, Wordlist list) noexcept
 {
-  if (index >= kEffWordlist.size()) {
+  const WordlistView view = GetWordlistView(list);
+  if (index >= view.count) {
     return nullptr;
   }
-  return kEffWordlist[index];
+  return view.words[index];
+}
+
+const wchar_t *WordlistDisplayName(Wordlist list) noexcept
+{
+  switch (list) {
+    case Wordlist::German:
+      return L"German";
+    case Wordlist::Latin:
+      return L"Latin Diceware";
+    case Wordlist::EnglishEff:
+    default:
+      return L"English EFF";
+  }
 }
 
 double EstimateEntropyBits(const Options &opts) noexcept
 {
   const size_t n = std::clamp(opts.wordCount, MIN_WORDS, MAX_WORDS);
-  double bits = static_cast<double>(n) * std::log2(static_cast<double>(kEffWordlist.size()));
+  const size_t listSize = WordlistSize(opts.wordlist);
+  double bits = static_cast<double>(n) * std::log2(static_cast<double>(listSize));
   if (opts.appendDigit) {
     bits += std::log2(10.0);
   }
@@ -52,7 +87,8 @@ double EstimateEntropyBits(const Options &opts) noexcept
 StringX Generate(const Options &opts)
 {
   const size_t n = std::clamp(opts.wordCount, MIN_WORDS, MAX_WORDS);
-  const uint32_t listSize = static_cast<uint32_t>(kEffWordlist.size());
+  const WordlistView view = GetWordlistView(opts.wordlist);
+  const uint32_t listSize = static_cast<uint32_t>(view.count);
 
   StringX result;
   result.reserve(n * 10 + (opts.appendDigit ? 1 : 0));
@@ -62,7 +98,7 @@ StringX Generate(const Options &opts)
       result.push_back(opts.separator);
     }
     const uint32_t idx = randombytes_uniform(listSize);
-    const char *word = kEffWordlist[idx];
+    const char *word = view.words[idx];
     const size_t len = std::strlen(word);
     for (size_t j = 0; j < len; ++j) {
       wchar_t ch = static_cast<wchar_t>(static_cast<unsigned char>(word[j]));

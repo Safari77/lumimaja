@@ -392,17 +392,44 @@ list(APPEND LUMIMAJA_SRCS
 # XXX
 
 set(EFF_WORDLIST_INC "${CMAKE_CURRENT_BINARY_DIR}/generated/eff_wordlist.inc")
+set(DE_WORDLIST_INC "${CMAKE_CURRENT_BINARY_DIR}/generated/de_wordlist.inc")
+set(LATIN_WORDLIST_INC "${CMAKE_CURRENT_BINARY_DIR}/generated/latin_wordlist.inc")
+
 add_custom_command(
   OUTPUT "${EFF_WORDLIST_INC}"
   COMMAND ${CMAKE_COMMAND}
           -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/src/core/eff.v2.txt
           -DOUTPUT=${EFF_WORDLIST_INC}
+          -DARRAY_NAME=kEffWordlist
           -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenEffWordlist.cmake
   DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/core/eff.v2.txt"
           "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenEffWordlist.cmake"
-  COMMENT "Generating EFF wordlist table from src/core/eff.v2.txt"
+  COMMENT "Generating English EFF wordlist table from src/core/eff.v2.txt"
 )
-set_property(SOURCE src/core/PassphraseGen.cpp APPEND PROPERTY OBJECT_DEPENDS "${EFF_WORDLIST_INC}")
+add_custom_command(
+  OUTPUT "${DE_WORDLIST_INC}"
+  COMMAND ${CMAKE_COMMAND}
+          -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/src/core/de-1296-v1.txt
+          -DOUTPUT=${DE_WORDLIST_INC}
+          -DARRAY_NAME=kDeWordlist
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenEffWordlist.cmake
+  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/core/de-1296-v1.txt"
+          "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenEffWordlist.cmake"
+  COMMENT "Generating German wordlist table from src/core/de-1296-v1.txt"
+)
+add_custom_command(
+  OUTPUT "${LATIN_WORDLIST_INC}"
+  COMMAND ${CMAKE_COMMAND}
+          -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/src/core/diceware_latin.txt
+          -DOUTPUT=${LATIN_WORDLIST_INC}
+          -DARRAY_NAME=kLatinWordlist
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenEffWordlist.cmake
+  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/core/diceware_latin.txt"
+          "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenEffWordlist.cmake"
+  COMMENT "Generating Latin Diceware wordlist table from src/core/diceware_latin.txt"
+)
+set_property(SOURCE src/core/PassphraseGen.cpp APPEND PROPERTY OBJECT_DEPENDS
+  "${EFF_WORDLIST_INC}" "${DE_WORDLIST_INC}" "${LATIN_WORDLIST_INC}")
 
 add_library(lumimaja_core OBJECT ${LUMIMAJA_CORE_SRCS})
 target_include_directories(lumimaja_core PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")

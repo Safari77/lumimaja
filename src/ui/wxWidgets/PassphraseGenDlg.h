@@ -37,6 +37,7 @@ private:
 
   wxTextCtrl *m_previewCtrl{nullptr};
   wxStaticText *m_entropyLabel{nullptr};
+  wxChoice *m_wordlistChoice{nullptr};
   wxSpinCtrl *m_wordCountSpin{nullptr};
   wxChoice *m_separatorChoice{nullptr};
   wxCheckBox *m_capitalizeCB{nullptr};
