@@ -12,6 +12,7 @@
 // Abstract the gory details of reading and writing an encrypted database
 //-----------------------------------------------------------------------------
 
+#include <functional>
 #include <sodium/crypto_aead_chacha20poly1305.h>
 #include <sodium/randombytes.h>
 #include <sodium/utils.h>
@@ -119,6 +120,10 @@ public:
   static uint32 GetMaxTotalRamArgon2MemKiB();
   // min(85% total RAM, 95% MemAvailable, MAX_HASH_MEM_KIB), for runtime KDF bounds
   static uint32 GetMaxAllowedArgon2MemKiB();
+
+  // Optional hook allowing GUI frontends to run argon2_ctx() off the UI thread.
+  using Argon2Runner = std::function<int(const std::function<int()> &)>;
+  static void SetArgon2Runner(Argon2Runner runner);
 
   void SetFilters(const PWSFilters &MapFilters) {m_MapFilters = MapFilters;}
   const PWSFilters &GetFilters() const {return m_MapFilters;}

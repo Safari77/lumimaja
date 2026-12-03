@@ -25,8 +25,13 @@
 ////@begin includes
 ////@end includes
 
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <iostream> // currently for debugging
+#include <mutex>
 #include <sodium.h>
+#include <thread>
 
 #ifdef HAVE_PR_SET_DUMPABLE
 #include <sys/prctl.h>
@@ -46,7 +51,9 @@ using namespace std;
 #include "core/SysInfo.h"
 #include "core/PWSprefs.h"
 #include "core/PWSrand.h"
+#include "core/PWSfileV3.h"
 #include "pwsclip.h"
+#include <wx/gauge.h>
 #include <wx/timer.h>
 #include <wx/html/helpctrl.h>
 #include "../../os/dir.h"
@@ -138,6 +145,157 @@ static const wxCmdLineEntryDesc cmdLineDesc[] = {
 
 static wxReporter aReporter;
 static wxAsker    anAsker;
+
+namespace {
+
+class Argon2ProgressDialog : public wxDialog
+{
+public:
+  Argon2ProgressDialog(wxWindow *parent, const std::atomic<bool> &done)
+    : wxDialog(parent, wxID_ANY, _("Lumimaja"), wxDefaultPosition, wxDefaultSize,
+               wxCAPTION | wxSTAY_ON_TOP),
+      m_done(done),
+      m_gauge(nullptr),
+      m_timer(this)
+  {
+    wxBoxSizer *sizer = new wxBoxSizer(wxVERTICAL);
+    wxStaticText *label = new wxStaticText(
+        this, wxID_ANY, _("Deriving encryption key (Argon2)..."));
+    sizer->Add(label, 0, wxALL | wxALIGN_CENTER_HORIZONTAL, 12);
+
+    m_gauge = new wxGauge(this, wxID_ANY, 100, wxDefaultPosition, wxSize(260, -1),
+                          wxGA_HORIZONTAL | wxGA_SMOOTH);
+    m_gauge->Pulse();
+    sizer->Add(m_gauge, 0, wxLEFT | wxRIGHT | wxBOTTOM | wxEXPAND, 12);
+
+    SetSizerAndFit(sizer);
+    CentreOnParent();
+
+    Bind(wxEVT_TIMER, &Argon2ProgressDialog::OnTimer, this);
+    Bind(wxEVT_CLOSE_WINDOW, &Argon2ProgressDialog::OnClose, this);
+    Bind(wxEVT_INIT_DIALOG, &Argon2ProgressDialog::OnInitDialog, this);
+    m_timer.Start(50);
+  }
+
+  ~Argon2ProgressDialog() override
+  {
+    m_timer.Stop();
+  }
+
+private:
+  void OnInitDialog(wxInitDialogEvent &evt)
+  {
+    evt.Skip();
+    if (m_done.load(std::memory_order_acquire) && IsModal()) {
+      m_timer.Stop();
+      EndModal(wxID_OK);
+    }
+  }
+
+  void OnTimer(wxTimerEvent & /* evt */)
+  {
+    if (m_done.load(std::memory_order_acquire)) {
+      m_timer.Stop();
+      if (IsModal()) {
+        EndModal(wxID_OK);
+      }
+      return;
+    }
+    if (m_gauge != nullptr) {
+      m_gauge->Pulse();
+    }
+  }
+
+  void OnClose(wxCloseEvent &evt)
+  {
+    // Argon2 cannot be safely cancelled mid-derivation; keep modal until done.
+    if (m_done.load(std::memory_order_acquire)) {
+      evt.Skip();
+    } else {
+      evt.Veto();
+    }
+  }
+
+  const std::atomic<bool> &m_done;
+  wxGauge *m_gauge;
+  wxTimer m_timer;
+};
+
+int RunArgon2OffUiThread(wxTimer *idleTimer, const std::function<int()> &work)
+{
+  if (!wxIsMainThread() || wxTheApp == nullptr) {
+    return work();
+  }
+
+  struct IdleTimerPauseGuard {
+    wxTimer *timer;
+    int interval;
+    bool wasRunning;
+    explicit IdleTimerPauseGuard(wxTimer *t)
+      : timer(t), interval(0), wasRunning(false)
+    {
+      if (timer != nullptr && timer->IsRunning()) {
+        interval = timer->GetInterval();
+        wasRunning = true;
+        timer->Stop();
+      }
+    }
+    ~IdleTimerPauseGuard()
+    {
+      if (wasRunning && timer != nullptr && interval > 0) {
+        timer->Start(interval, wxTIMER_CONTINUOUS);
+      }
+    }
+  } pauseIdle(idleTimer);
+
+  std::mutex mtx;
+  std::condition_variable cv;
+  std::atomic<bool> done{false};
+  int result = ARGON2_INCORRECT_PARAMETER;
+
+  std::thread worker([&]() {
+    result = work();
+    {
+      std::lock_guard<std::mutex> lk(mtx);
+      done.store(true, std::memory_order_release);
+    }
+    cv.notify_one();
+  });
+
+  struct ThreadJoinGuard {
+    std::thread &t;
+    ~ThreadJoinGuard()
+    {
+      if (t.joinable()) {
+        t.join();
+      }
+    }
+  } joinGuard{worker};
+
+  {
+    std::unique_lock<std::mutex> lk(mtx);
+    if (cv.wait_for(lk, std::chrono::milliseconds(150),
+                    [&]() { return done.load(std::memory_order_acquire); })) {
+      return result;
+    }
+  }
+
+  wxWindow *parent = wxWindow::FindFocus();
+  if (parent != nullptr) {
+    parent = wxGetTopLevelParent(parent);
+  }
+  if (parent == nullptr) {
+    parent = wxTheApp->GetTopWindow();
+  }
+
+  Argon2ProgressDialog dlg(parent, done);
+  if (!done.load(std::memory_order_acquire)) {
+    dlg.ShowModal();
+  }
+  return result;
+}
+
+} // namespace
 
 /*!
  * Application instance implementation
@@ -283,6 +441,9 @@ bool PwsafeApp::OnInit()
   PWSprefs::SetReporter(&aReporter);
   PWScore::SetReporter(&aReporter);
   PWScore::SetAsker(&anAsker);
+  PWSfileV3::SetArgon2Runner([this](const std::function<int()> &work) -> int {
+    return RunArgon2OffUiThread(m_idleTimer, work);
+  });
 
 #if wxUSE_XPM
   wxImage::AddHandler(new wxXPMHandler);
@@ -589,6 +750,7 @@ bool PwsafeApp::ActivateLanguage(wxLanguage language, bool tryOnly)
 
 int PwsafeApp::OnExit()
 {
+  PWSfileV3::SetArgon2Runner(nullptr);
   m_idleTimer->Stop();
   recentDatabases().Save();
   PWSprefs *prefs = PWSprefs::GetInstance();

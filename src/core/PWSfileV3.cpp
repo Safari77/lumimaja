@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <fcntl.h>
 #include <fstream>
+#include <mutex>
 #include <sys/stat.h>
 #include <errno.h>
 #include <iomanip>
@@ -127,7 +128,31 @@ uint32 GetOnlineCpuCount() noexcept
   return static_cast<uint32>(nProcs);
 }
 
+std::mutex &GetArgon2RunnerMutex()
+{
+  static std::mutex mtx;
+  return mtx;
+}
+
+PWSfileV3::Argon2Runner &GetArgon2RunnerStorage()
+{
+  static PWSfileV3::Argon2Runner runner;
+  return runner;
+}
+
+PWSfileV3::Argon2Runner GetArgon2Runner()
+{
+  std::lock_guard<std::mutex> lock(GetArgon2RunnerMutex());
+  return GetArgon2RunnerStorage();
+}
+
 } // namespace
+
+void PWSfileV3::SetArgon2Runner(Argon2Runner runner)
+{
+  std::lock_guard<std::mutex> lock(GetArgon2RunnerMutex());
+  GetArgon2RunnerStorage() = std::move(runner);
+}
 
 uint32 PWSfileV3::GetMaxTotalRamArgon2MemKiB()
 {
@@ -228,7 +253,11 @@ bool PWSfileV3::Argon2HashPass(const StringX &passkey, const struct TAGHDR *tagh
   ctx.allocate_cbk = NULL;
   ctx.free_cbk = NULL;
   ctx.flags = ARGON2_FLAG_CLEAR_PASSWORD;
-  aret = argon2_ctx(&ctx, muchfun.type);
+  const Argon2Runner runner = GetArgon2Runner();
+  auto runArgon2 = [&ctx, type = muchfun.type]() -> int {
+    return argon2_ctx(&ctx, type);
+  };
+  aret = runner ? runner(runArgon2) : runArgon2();
   pstrOwner.reset();
 
   if (aret != ARGON2_OK) {

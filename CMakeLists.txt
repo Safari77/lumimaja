@@ -30,18 +30,21 @@ include(${wxWidgets_USE_FILE})
 
 include(FindXercesC)
 find_package(XercesC REQUIRED)
+find_package(Threads REQUIRED)
 include_directories( ${XercesC_INCLUDE_DIR} )
 
-set(CMAKE_COMMON_FLAGS "-fPIC -DA2_VISCTL=1 -DUSE_XML_LIBRARY=XERCES -DWCHAR_INCOMPATIBLE_XMLCH ${CMAKE_WXWINDOWS_CXX_FLAGS}")
-set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} ${CMAKE_COMMON_FLAGS} -D_DEBUG -DDEBUG -std=c++17 -gdwarf-5 -Og -fsanitize=address")
-set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} ${CMAKE_COMMON_FLAGS} -march=native -std=c++17 -D_FORTIFY_SOURCE=3 -fstack-protector-strong -fcf-protection=full --param=ssp-buffer-size=4 -gdwarf-5")
+set(CMAKE_COMMON_FLAGS "-fPIC -DA2_VISCTL=1 -DUSE_XML_LIBRARY=XERCES -DWCHAR_INCOMPATIBLE_XMLCH")
+set(CMAKE_COMMON_DEBUG_FLAGS "${CMAKE_COMMON_FLAGS} -D_DEBUG -DDEBUG -gdwarf-5 -Og -fsanitize=address")
+set(CMAKE_COMMON_RELEASE_FLAGS "${CMAKE_COMMON_FLAGS} -march=native -D_FORTIFY_SOURCE=3 -fstack-protector-strong -fcf-protection=full --param=ssp-buffer-size=4 -gdwarf-5")
 if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang")
-  set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -fsanitize=safe-stack")
+  set(CMAKE_COMMON_RELEASE_FLAGS "${CMAKE_COMMON_RELEASE_FLAGS} -fsanitize=safe-stack")
 elseif ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
-  set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -fstack-clash-protection")
+  set(CMAKE_COMMON_RELEASE_FLAGS "${CMAKE_COMMON_RELEASE_FLAGS} -fstack-clash-protection")
 endif()
-set(CMAKE_C_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
-set(CMAKE_C_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE}")
+set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} ${CMAKE_COMMON_DEBUG_FLAGS} ${CMAKE_WXWINDOWS_CXX_FLAGS} -std=c++17")
+set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} ${CMAKE_COMMON_RELEASE_FLAGS} ${CMAKE_WXWINDOWS_CXX_FLAGS} -std=c++17")
+set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} ${CMAKE_COMMON_DEBUG_FLAGS}")
+set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} ${CMAKE_COMMON_RELEASE_FLAGS}")
 
 if(NOT HAVE_YKPERS_H)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DNO_YUBI")
@@ -107,12 +110,9 @@ if(CMAKE_BUILD_TYPE STREQUAL Release)
     message(STATUS "Enabling linker flags relro, now, pie")
     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -z relro -z now -pie")
   endif()
-
-  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${CMAKE_CXX_FLAGS_RELEASE}")
 endif()
 
 if(CMAKE_BUILD_TYPE STREQUAL Debug)
-  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${CMAKE_CXX_FLAGS_DEBUG}")
   message(STATUS "ptrace and core dumps allowed from built binary")
 endif()
 
@@ -253,7 +253,6 @@ list(APPEND LUMIMAJA_HDRS
     src/core/argon2/argon2.h
     src/core/argon2/core.h
     src/core/argon2/encoding.h
-    src/core/argon2/opt.h
     src/core/argon2/thread.h
     src/core/argon2/blake2/blake2.h
 )
@@ -385,12 +384,12 @@ list(APPEND LUMIMAJA_SRCS
 
 add_executable(lumimaja ${LUMIMAJA_SRCS})
 set_property(TARGET lumimaja PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE True)
-target_compile_features(lumimaja PUBLIC cxx_std_11)
+target_compile_features(lumimaja PUBLIC cxx_std_17)
 #  poor gcc!
 #    /usr/bin/gcc-ar cr libfoo.a CMakeFiles/foo.dir/foo.cpp.o
 #    Error running link command: Segmentation fault
 if (NOT NO_QR)
   target_link_libraries(lumimaja qrencode ${CMAKE_REQUIRED_LIBRARIES})
 endif (NOT NO_QR)
-target_link_libraries(lumimaja ${wxWidgets_LIBRARIES} uuid Xtst X11 ${CMAKE_REQUIRED_LIBRARIES} ${XercesC_LIBRARY})
+target_link_libraries(lumimaja ${wxWidgets_LIBRARIES} uuid Xtst X11 Threads::Threads ${CMAKE_REQUIRED_LIBRARIES} ${XercesC_LIBRARY})
 
