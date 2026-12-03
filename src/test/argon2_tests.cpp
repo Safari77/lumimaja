@@ -784,6 +784,72 @@ void test_pwscore_reinit_resets_kdf_params()
   EXPECT(core.GetHashMemKiB() == DEFAULT_HASH_MEM_KIB);
 }
 
+// 9. Database salt is non-zero and strictly unique on every write/re-save
+void test_salt_unique_and_nonzero_on_each_write()
+{
+  std::cout << "[RUN] test_salt_unique_and_nonzero_on_each_write\n";
+  TempDir tmp;
+  const fs::path dbPath = tmp.path() / "salt_rotation.lumi3";
+  const StringX pass(L"SaltRotationPass!55");
+
+  PWScore core;
+  core.NewFile(pass);
+  core.SetHashPasses(MIN_HASH_PASSES);
+  core.SetHashMemKiB(MIN_HASH_MEM_KIB);
+
+  CItemData item;
+  item.CreateUUID();
+  item.SetTitle(L"SaltCheck");
+  item.SetPassword(L"SaltSecret");
+  core.Execute(AddEntryCommand::Create(&core, item));
+
+  using SaltBytes = std::array<uint8_t, SaltLengthV3>;
+  using HptagBytes = std::array<uint8_t, PWSfileV3::HPTAGLEN>;
+  std::vector<SaltBytes> seenSalts;
+  std::vector<HptagBytes> seenHptags;
+
+  auto recordAndCheck = [&](const fs::path &p) {
+    const std::vector<uint8_t> raw = ReadAllBytes(p);
+    EXPECT(raw.size() > sizeof(PWSfileV3::PTHDR));
+    PWSfileV3::PTHDR hdr{};
+    std::memcpy(&hdr, raw.data(), sizeof(hdr));
+
+    SaltBytes salt{};
+    std::memcpy(salt.data(), hdr.salt, salt.size());
+    const bool nonZero = std::any_of(salt.begin(), salt.end(),
+                                     [](uint8_t b) { return b != 0; });
+    EXPECT(nonZero);
+
+    for (const auto &prev : seenSalts) {
+      EXPECT(salt != prev);
+    }
+    seenSalts.push_back(salt);
+
+    HptagBytes hptag{};
+    std::memcpy(hptag.data(), hdr.HPtag, hptag.size());
+    for (const auto &prev : seenHptags) {
+      EXPECT(hptag != prev);
+    }
+    seenHptags.push_back(hptag);
+  };
+
+  // Three consecutive writes from the same PWScore instance
+  for (int i = 0; i < 3; ++i) {
+    EXPECT(core.WriteFile(PathToStringX(dbPath)) == PWScore::SUCCESS);
+    recordAndCheck(dbPath);
+  }
+
+  // Two more writes after re-opening the database from disk
+  for (int i = 0; i < 2; ++i) {
+    PWScore reopened;
+    EXPECT(reopened.ReadFile(PathToStringX(dbPath), pass) == PWScore::SUCCESS);
+    EXPECT(reopened.WriteFile(PathToStringX(dbPath)) == PWScore::SUCCESS);
+    recordAndCheck(dbPath);
+  }
+
+  EXPECT(seenSalts.size() == 5);
+}
+
 } // namespace
 
 int main()
@@ -802,6 +868,7 @@ int main()
     test_tampered_file_and_checkpasskey_side_effects();
     test_v13_compat_high_lanes_upgrade_and_single_run();
     test_pwscore_reinit_resets_kdf_params();
+    test_salt_unique_and_nonzero_on_each_write();
   } catch (const std::exception &ex) {
     std::cerr << "UNHANDLED EXCEPTION: " << ex.what() << "\n";
     return 1;
