@@ -239,6 +239,8 @@ list(APPEND LUMIMAJA_HDRS
     src/ui/wxWidgets/PWSgridtable.h
     src/ui/wxWidgets/PWStree.h
     src/ui/wxWidgets/PasswordPolicy.h
+    src/ui/wxWidgets/PassphraseGenDlg.h
+    src/core/PassphraseGen.h
     src/ui/wxWidgets/PwsSync.h
     src/ui/wxWidgets/PwsToolbarButtons.h
     src/ui/wxWidgets/RUEList.h
@@ -278,6 +280,7 @@ list(APPEND LUMIMAJA_CORE_SRCS
     src/core/PWSFilters.cpp
     src/core/ItemData.cpp
     src/core/TotpCore.cpp
+    src/core/PassphraseGen.cpp
     src/core/PWSAuxParse.cpp
     src/core/XMLprefs.cpp
     src/core/CheckVersion.cpp
@@ -354,6 +357,7 @@ list(APPEND LUMIMAJA_SRCS
     src/ui/wxWidgets/safecombinationchange.cpp
     src/ui/wxWidgets/ExternalKeyboardButton.cpp
     src/ui/wxWidgets/PasswordPolicy.cpp
+    src/ui/wxWidgets/PassphraseGenDlg.cpp
     src/ui/wxWidgets/DbSelectionPanel.cpp
     src/ui/wxWidgets/pwsafeapp.cpp
     src/ui/wxWidgets/safecombinationsetup.cpp
@@ -387,7 +391,21 @@ list(APPEND LUMIMAJA_SRCS
 #set_property(SOURCE src/core/StringX.cpp APPEND PROPERTY OBJECT_DEPENDS core_st.h core_st.cpp)
 # XXX
 
+set(EFF_WORDLIST_INC "${CMAKE_CURRENT_BINARY_DIR}/generated/eff_wordlist.inc")
+add_custom_command(
+  OUTPUT "${EFF_WORDLIST_INC}"
+  COMMAND ${CMAKE_COMMAND}
+          -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/src/core/eff.v2.txt
+          -DOUTPUT=${EFF_WORDLIST_INC}
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenEffWordlist.cmake
+  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/core/eff.v2.txt"
+          "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenEffWordlist.cmake"
+  COMMENT "Generating EFF wordlist table from src/core/eff.v2.txt"
+)
+set_property(SOURCE src/core/PassphraseGen.cpp APPEND PROPERTY OBJECT_DEPENDS "${EFF_WORDLIST_INC}")
+
 add_library(lumimaja_core OBJECT ${LUMIMAJA_CORE_SRCS})
+target_include_directories(lumimaja_core PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 set_property(TARGET lumimaja_core PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE True)
 target_compile_features(lumimaja_core PUBLIC cxx_std_17)
 
@@ -413,4 +431,10 @@ set_property(TARGET totp_tests PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE Tru
 target_compile_features(totp_tests PUBLIC cxx_std_17)
 target_link_libraries(totp_tests ${wxWidgets_LIBRARIES} uuid Xtst X11 Threads::Threads ${CMAKE_REQUIRED_LIBRARIES} ${XercesC_LIBRARY})
 add_test(NAME totp_tests COMMAND totp_tests)
+
+add_executable(passphrase_tests $<TARGET_OBJECTS:lumimaja_core> src/test/passphrase_tests.cpp)
+set_property(TARGET passphrase_tests PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE True)
+target_compile_features(passphrase_tests PUBLIC cxx_std_17)
+target_link_libraries(passphrase_tests ${wxWidgets_LIBRARIES} uuid Xtst X11 Threads::Threads ${CMAKE_REQUIRED_LIBRARIES} ${XercesC_LIBRARY})
+add_test(NAME passphrase_tests COMMAND passphrase_tests)
 

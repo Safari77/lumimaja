@@ -28,6 +28,7 @@
 #include <vector>
 #include "core/PWSprefs.h"
 #include "core/TotpCore.h"
+#include "PassphraseGenDlg.h"
 #include "pwsclip.h"
 #include "core/PWCharPool.h"
 #include "core/PWHistory.h"
@@ -64,6 +65,7 @@ BEGIN_EVENT_TABLE( AddEditPropSheet, wxPropertySheetDialog )
 ////@begin AddEditPropSheet event table entries
   EVT_BUTTON( ID_BUTTON2, AddEditPropSheet::OnShowHideClick )
   EVT_BUTTON( ID_BUTTON3, AddEditPropSheet::OnGenerateButtonClick )
+  EVT_BUTTON( ID_PASSPHRASE_BTN, AddEditPropSheet::OnPassphraseButtonClick )
   EVT_BUTTON( ID_GO_BTN, AddEditPropSheet::OnGoButtonClick )
   EVT_BUTTON( ID_SEND_BTN, AddEditPropSheet::OnSendButtonClick )
   EVT_BUTTON( ID_VIEW_TOTP_BTN, AddEditPropSheet::OnViewHideTotpClick )
@@ -175,6 +177,7 @@ void AddEditPropSheet::Init()
   m_PasswordCtrl = NULL;
   m_ShowHideCtrl = NULL;
   m_Password2Ctrl = NULL;
+  m_PassphraseBtn = NULL;
   m_TwoFactorKeyCtrl = NULL;
   m_ViewTotpBtn = NULL;
   m_CopyTotpBtn = NULL;
@@ -302,7 +305,11 @@ void AddEditPropSheet::CreateControls()
   m_Password2Ctrl = new wxTextCtrl( m_BasicPanel, ID_TEXTCTRL3, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxTE_PASSWORD );
   m_BasicFGSizer->Add(m_Password2Ctrl, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_BasicFGSizer->Add(10, 13, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  wxBoxSizer* itemBoxSizerPassphrase = new wxBoxSizer(wxHORIZONTAL);
+  m_BasicFGSizer->Add(itemBoxSizerPassphrase, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+  itemBoxSizerPassphrase->Add(10, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  m_PassphraseBtn = new wxButton( m_BasicPanel, ID_PASSPHRASE_BTN, _("&Passphrase..."), wxDefaultPosition, wxDefaultSize, 0 );
+  itemBoxSizerPassphrase->Add(m_PassphraseBtn, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
   wxStaticText* itemStaticText25 = new wxStaticText( m_BasicPanel, wxID_STATIC, _("URL:"), wxDefaultPosition, wxDefaultSize, 0 );
   m_BasicFGSizer->Add(itemStaticText25, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
@@ -818,6 +825,9 @@ void AddEditPropSheet::ItemFieldsToPropSheet()
   }
 
   m_PasswordCtrl->ChangeValue(m_password.c_str());
+  if (m_PassphraseBtn != NULL) {
+    m_PassphraseBtn->Enable(m_type != VIEW);
+  }
   m_twoFactorKey = m_item.GetTwoFactorKey();
   if (m_TwoFactorKeyCtrl != NULL) {
     if (m_type != ADD && !m_twoFactorKey.empty()) {
@@ -1021,6 +1031,22 @@ void AddEditPropSheet::OnGenerateButtonClick( wxCommandEvent& /* evt */ )
     m_PasswordCtrl->ChangeValue(m_password.c_str());
     if (m_isPWHidden) {
       m_Password2Ctrl->ChangeValue(m_password.c_str());
+    }
+  }
+}
+
+void AddEditPropSheet::OnPassphraseButtonClick( wxCommandEvent& /* evt */ )
+{
+  PassphraseGenDlg dlg(this);
+  if (dlg.ShowModal() == wxID_OK) {
+    const StringX passphrase = dlg.GetPassphrase();
+    if (!passphrase.empty()) {
+      PWSclipboard::GetInstance()->SetData(passphrase);
+      m_password = passphrase;
+      m_PasswordCtrl->ChangeValue(m_password.c_str());
+      if (m_isPWHidden) {
+        m_Password2Ctrl->ChangeValue(m_password.c_str());
+      }
     }
   }
 }

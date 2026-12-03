@@ -73,6 +73,7 @@ class UIInterFace;
 #define ID_TOTP_TIMER 10218
 #define ID_VIEW_TOTP_BTN 10219
 #define ID_NOTES_MONO_BTN 10220
+#define ID_PASSPHRASE_BTN 10221
 #define ID_TEXTCTRL7 10098
 #define ID_PANEL_ADDITIONAL 10085
 #define ID_TEXTCTRL6 10094
@@ -157,6 +158,9 @@ public:
 
   /// wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_BUTTON3
   void OnGenerateButtonClick( wxCommandEvent& event );
+
+  /// wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_PASSPHRASE_BTN
+  void OnPassphraseButtonClick( wxCommandEvent& event );
 
   /// wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_GO_BTN
   void OnGoButtonClick( wxCommandEvent& event );
@@ -287,6 +291,7 @@ public:
   wxTextCtrl* m_PasswordCtrl;
   wxButton* m_ShowHideCtrl;
   wxTextCtrl* m_Password2Ctrl;
+  wxButton* m_PassphraseBtn;
   wxTextCtrl* m_TwoFactorKeyCtrl;
   wxButton* m_ViewTotpBtn;
   wxButton* m_CopyTotpBtn;
