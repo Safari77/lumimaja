@@ -27,6 +27,7 @@
 
 #include "safecombinationsetup.h"
 #include "core/PWCharPool.h" // for CheckPassword()
+#include "core/Util.h"       // for ValidateNewPasskey()
 #include "./wxutils.h"          // for ApplyPasswordFont()
 #include "./ExternalKeyboardButton.h"
 
@@ -259,6 +260,12 @@ void CSafeCombinationSetup::OnOkClick( wxCommandEvent& /* evt */ )
       err.ShowModal();
       return;
     }
+    if (!ValidateNewPasskey(tostringx(m_password))) {
+      wxMessageDialog err(this, _("Passphrase contains disallowed or unassigned Unicode characters."),
+                          _("Error"), wxOK | wxICON_EXCLAMATION);
+      err.ShowModal();
+      return;
+    }
     // Vox populi vox dei - folks want the ability to use a weak
     // passphrase, best we can do is warn them...
     // If someone want to build a version that insists on proper
@@ -324,6 +331,12 @@ void CSafeCombinationSetup::OnYubibtnClick( wxCommandEvent& /* event */ )
   if (Validate() && TransferDataFromWindow()) {
     if (m_password != m_verify) {
       wxMessageDialog err(this, _("The two entries do not match."),
+                          _("Error"), wxOK | wxICON_EXCLAMATION);
+      err.ShowModal();
+      return;
+    }
+    if (!ValidateNewPasskey(tostringx(m_password))) {
+      wxMessageDialog err(this, _("Passphrase contains disallowed or unassigned Unicode characters."),
                           _("Error"), wxOK | wxICON_EXCLAMATION);
       err.ShowModal();
       return;

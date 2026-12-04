@@ -30,6 +30,16 @@
 #include <sstream>
 #include <iomanip>
 #include <errno.h>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <limits>
+#include <vector>
+
+#ifndef UTF8PROC_STATIC
+#define UTF8PROC_STATIC
+#endif
+#include "utf8proc.h"
 
 using namespace std;
 
@@ -82,25 +92,19 @@ void ConvertString(const StringX &text,
   txt[len] = '\0';
 }
 
-bool ConvertStringNFC(const StringX &text,
-                      unsigned char *&txt,
-                      size_t &txtlen)
+namespace {
+
+template <typename T>
+using SecureVector = std::vector<T, S_Alloc::SecureAlloc<T>>;
+
+// Decodes StringX (UTF-32 or UTF-16) into validated Unicode scalar values.
+// Returns false on invalid surrogates, out-of-range code points, or if
+// callback returns false.
+template <typename Fn>
+bool ForEachCodePoint(const StringX &text, Fn &&callback)
 {
-  txt = nullptr;
-  txtlen = 0;
-
-  struct ScopedStringZero {
-    std::string &s;
-    ~ScopedStringZero() {
-      if (!s.empty()) {
-        sodium_memzero(&s[0], s.size());
-      }
-    }
-  };
-
-  std::string u8tmp;
-  u8tmp.reserve(text.length() * 4);
-  ScopedStringZero wipe_u8tmp{u8tmp};
+  static_assert(sizeof(wchar_t) == 2 || sizeof(wchar_t) == 4,
+                "Unsupported wchar_t size");
 
   if constexpr (sizeof(wchar_t) == 4) {
     for (wchar_t wc : text) {
@@ -108,7 +112,9 @@ bool ConvertStringNFC(const StringX &text,
       if (cp > 0x10FFFFu || (cp >= 0xD800u && cp <= 0xDFFFu)) {
         return false;
       }
-      miniutf::utf8_encode(static_cast<char32_t>(cp), u8tmp);
+      if (!callback(static_cast<utf8proc_int32_t>(cp))) {
+        return false;
+      }
     }
   } else {
     for (size_t i = 0; i < text.length(); ++i) {
@@ -121,30 +127,126 @@ bool ConvertStringNFC(const StringX &text,
         if (w2 < 0xDC00u || w2 > 0xDFFFu) {
           return false;
         }
-        const char32_t cp = static_cast<char32_t>(
-            0x10000u + (((w1 - 0xD800u) << 10) | (w2 - 0xDC00u)));
-        miniutf::utf8_encode(cp, u8tmp);
+        const uint32_t cp =
+            0x10000u + (((w1 - 0xD800u) << 10) | (w2 - 0xDC00u));
+        if (!callback(static_cast<utf8proc_int32_t>(cp))) {
+          return false;
+        }
       } else if (w1 >= 0xDC00u && w1 <= 0xDFFFu) {
         return false;
       } else {
-        miniutf::utf8_encode(static_cast<char32_t>(w1), u8tmp);
+        if (!callback(static_cast<utf8proc_int32_t>(w1))) {
+          return false;
+        }
       }
     }
   }
+  return true;
+}
 
-  bool replaced = false;
-  std::string tonfc(miniutf::nfc(u8tmp, &replaced));
-  ScopedStringZero wipe_tonfc{tonfc};
-  if (replaced) {
+} // namespace
+
+bool ValidateNewPasskey(const StringX &text)
+{
+  return ForEachCodePoint(text, [](utf8proc_int32_t cp) {
+    // Reject permanent Unicode noncharacters explicitly.
+    if ((cp >= 0xFDD0 && cp <= 0xFDEF) || ((cp & 0xFFFE) == 0xFFFE)) {
+      return false;
+    }
+
+    switch (utf8proc_category(cp)) {
+      case UTF8PROC_CATEGORY_CC: // C0/C1 control characters (NUL, \t, \r, \n, DEL, etc.)
+      case UTF8PROC_CATEGORY_CO: // Private Use Area
+      case UTF8PROC_CATEGORY_ZL: // Line Separator (U+2028)
+      case UTF8PROC_CATEGORY_ZP: // Paragraph Separator (U+2029)
+      case UTF8PROC_CATEGORY_CN: // Unassigned code points (UTF8PROC_REJECTNA / UAX #15 stability)
+        return false;
+      default:
+        return true;
+    }
+  });
+}
+
+bool ConvertStringNFC(const StringX &text,
+                      unsigned char *&txt,
+                      size_t &txtlen)
+{
+  txt = nullptr;
+  txtlen = 0;
+
+  if (text.empty()) {
+    txt = new unsigned char[1];
+    txt[0] = '\0';
+    return true;
+  }
+
+  // Guard against size_t / utf8proc_ssize_t overflow when sizing UTF-8 buffer.
+  constexpr size_t max_units =
+      static_cast<size_t>(std::numeric_limits<utf8proc_ssize_t>::max()) / 4;
+  if (text.length() > max_units) {
     return false;
   }
 
-  txtlen = tonfc.length();
-  txt = new unsigned char[txtlen + 1];
-  if (txtlen > 0) {
-    memcpy(txt, tonfc.data(), txtlen);
+  // Pre-sized SecureVector avoids reallocations and eliminates any stack temp buffer.
+  SecureVector<utf8proc_uint8_t> u8tmp(text.length() * 4, 0);
+  size_t u8_pos = 0;
+
+  const bool encoded = ForEachCodePoint(text, [&](utf8proc_int32_t cp) -> bool {
+    if (utf8proc_category(cp) == UTF8PROC_CATEGORY_ZS) {
+      cp = 0x0020;
+    }
+    if (u8_pos + 4 > u8tmp.size()) {
+      return false;
+    }
+    const utf8proc_ssize_t n = utf8proc_encode_char(cp, u8tmp.data() + u8_pos);
+    if (n <= 0) {
+      return false;
+    }
+    u8_pos += static_cast<size_t>(n);
+    return true;
+  });
+  if (!encoded) {
+    return false;
   }
-  txt[txtlen] = '\0';
+
+  // Omit UTF8PROC_NULLTERM so explicit lengths work safely even with embedded NULs.
+  constexpr unsigned int opts = UTF8PROC_STABLE | UTF8PROC_COMPOSE;
+  const auto u8_len = static_cast<utf8proc_ssize_t>(u8_pos);
+
+  // Pass 1: measure required UTF-32 code-point buffer length.
+  const utf8proc_ssize_t needed =
+      utf8proc_decompose(u8tmp.data(), u8_len, nullptr, 0, opts);
+  if (needed < 0) {
+    return false;
+  }
+
+  // +1 element guarantees space for utf8proc_reencode's trailing NUL byte.
+  SecureVector<utf8proc_int32_t> work(static_cast<size_t>(needed) + 1, 0);
+
+  // Pass 2: canonically decompose and order into caller-owned buffer.
+  const utf8proc_ssize_t decomposed =
+      utf8proc_decompose(u8tmp.data(), u8_len, work.data(), needed, opts);
+  if (decomposed < 0 || decomposed > needed) {
+    return false;
+  }
+
+  // Pass 3: canonically compose and re-encode to UTF-8 in-place.
+  const utf8proc_ssize_t nfc_len =
+      utf8proc_reencode(work.data(), decomposed, opts);
+  if (nfc_len < 0) {
+    return false;
+  }
+
+  const size_t out_len = static_cast<size_t>(nfc_len);
+  ZeroingByteArray out(new unsigned char[out_len + 1],
+                       ZeroingByteArrayDeleter{out_len + 1});
+  if (out_len > 0) {
+    std::memcpy(out.get(), work.data(), out_len);
+  }
+  out[out_len] = '\0';
+
+  txt = out.release();
+  txtlen = out_len;
   return true;
 }
 

@@ -14,7 +14,6 @@
 #include "StringX.h"
 #include "PwsPlatform.h"
 #include "UTF8Conv.h"
-#include "miniutf.hpp"
 
 #include "../os/debug.h"
 #include "../os/typedefs.h"
@@ -79,8 +78,19 @@ using ZeroingByteArray = std::unique_ptr<unsigned char[], ZeroingByteArrayDelete
 
 extern void ConvertString(const StringX &text,
                           unsigned char *&txt, size_t &txtlen);
-// Do Unicode NFC normalization
-// On error returns false and does not write any string to txt
+// Validates a newly created or changed master passphrase:
+// rejects invalid Unicode scalar values, C0/C1 controls (Cc),
+// Private Use Area (Co), Line/Paragraph Separators (Zl, Zp),
+// permanent noncharacters (U+FDD0..U+FDEF, U+nFFFE, U+nFFFF),
+// and unassigned code points (Cn, equivalent to UTF8PROC_REJECTNA).
+// Not applied during decryption so existing vaults remain readable.
+extern bool ValidateNewPasskey(const StringX &text);
+
+// Converts text to UTF-8 in Unicode Normalization Form C (NFC),
+// mapping Unicode space separators (Zs) to ASCII space (0x20).
+// On error returns false and leaves txt == nullptr and txtlen == 0.
+// On success the caller owns txt (txtlen + 1 bytes, NUL-terminated)
+// and must zeroize it (e.g. via ZeroingByteArray) before freeing.
 extern bool ConvertStringNFC(const StringX &text,
                              unsigned char *&txt,
                              size_t &txtlen);

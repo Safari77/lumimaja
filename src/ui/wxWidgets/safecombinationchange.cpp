@@ -26,6 +26,7 @@
 
 #include "safecombinationchange.h"
 #include "core/PWCharPool.h" // for CheckPassword()
+#include "core/Util.h"       // for ValidateNewPasskey()
 #include "./wxutils.h"          // for ApplyPasswordFont
 #include "./ExternalKeyboardButton.h"
 
@@ -292,6 +293,10 @@ void CSafeCombinationChange::OnOkClick( wxCommandEvent& /* evt */ )
       wxMessageDialog err(this, _("New safe combination and confirmation do not match"),
                           _("Error"), wxOK | wxICON_EXCLAMATION);
       err.ShowModal();
+    } else if (!ValidateNewPasskey(m_newpasswd)) {
+      wxMessageDialog err(this, _("New safe combination contains disallowed or unassigned Unicode characters."),
+                          _("Error"), wxOK | wxICON_EXCLAMATION);
+      err.ShowModal();
     // Vox populi vox dei - folks want the ability to use a weak
     // passphrase, best we can do is warn them...
     // If someone want to build a version that insists on proper
@@ -413,6 +418,12 @@ void CSafeCombinationChange::OnYubibtn2Click( wxCommandEvent& /* event */ )
                                    : wxString::FromUTF8(m_core.GetReturnValueString(rc).c_str()));
         return;
       }
+    }
+    if (!ValidateNewPasskey(m_newpasswd)) {
+      wxMessageDialog err(this, _("New safe combination contains disallowed or unassigned Unicode characters."),
+                          _("Error"), wxOK | wxICON_EXCLAMATION);
+      err.ShowModal();
+      return;
     }
     StringX response;
     bool oldYubiChallenge = ::wxGetKeyState(WXK_SHIFT); // for pre-0.94 databases

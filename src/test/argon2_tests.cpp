@@ -421,6 +421,159 @@ void test_convert_string_nfc_locale_independent()
   EXPECT(reader.GetNumEntries() == 1);
 }
 
+void test_nfc_spaces_embedded_nul_and_passkey_validation()
+{
+  std::cout << "[RUN] test_nfc_spaces_embedded_nul_and_passkey_validation\n";
+
+  // Non-ASCII Zs spaces map to ASCII 0x20
+  const wchar_t zsSpaces[] = {
+      0x00A0, // NO-BREAK SPACE
+      0x1680, // OGHAM SPACE MARK
+      0x2000, // EN QUAD (canonically decomposes to U+2002)
+      0x2001, // EM QUAD (canonically decomposes to U+2003)
+      0x2002, // EN SPACE
+      0x2003, // EM SPACE
+      0x2009, // THIN SPACE
+      0x202F, // NARROW NO-BREAK SPACE
+      0x205F, // MEDIUM MATHEMATICAL SPACE
+      0x3000, // IDEOGRAPHIC SPACE
+  };
+  for (wchar_t sp : zsSpaces) {
+    StringX s;
+    s.push_back(L'a');
+    s.push_back(sp);
+    s.push_back(L'b');
+    unsigned char *out = nullptr;
+    size_t len = 0;
+    EXPECT(ConvertStringNFC(s, out, len));
+    ZeroingByteArray guard(out, ZeroingByteArrayDeleter{len + 1});
+    EXPECT(len == 3);
+    EXPECT(out[0] == 'a' && out[1] == 0x20 && out[2] == 'b' && out[3] == '\0');
+  }
+
+  // Hangul Jamo composition (U+1100 U+1161 -> U+AC00 = EA B0 80)
+  {
+    const StringX hangulNfd(L"\u1100\u1161");
+    unsigned char *out = nullptr;
+    size_t len = 0;
+    EXPECT(ConvertStringNFC(hangulNfd, out, len));
+    ZeroingByteArray guard(out, ZeroingByteArrayDeleter{len + 1});
+    EXPECT(len == 3);
+    EXPECT(out[0] == 0xEA && out[1] == 0xB0 && out[2] == 0x80);
+  }
+
+  // Canonical ordering + composition: a + dot-below + circumflex == a + circumflex + dot-below
+  {
+    const StringX s1(L"a\u0323\u0302");
+    const StringX s2(L"a\u0302\u0323");
+    unsigned char *p1 = nullptr, *p2 = nullptr;
+    size_t l1 = 0, l2 = 0;
+    EXPECT(ConvertStringNFC(s1, p1, l1));
+    ZeroingByteArray g1(p1, ZeroingByteArrayDeleter{l1 + 1});
+    EXPECT(ConvertStringNFC(s2, p2, l2));
+    ZeroingByteArray g2(p2, ZeroingByteArrayDeleter{l2 + 1});
+    EXPECT(l1 == 3 && l2 == 3);
+    EXPECT(std::memcmp(p1, p2, l1) == 0);
+    EXPECT(p1[0] == 0xE1 && p1[1] == 0xBA && p1[2] == 0xAD);
+  }
+
+  // Backward compatibility: embedded NUL, C0/C1 controls, Zl/Zp, PUA, noncharacters,
+  // and unassigned code points remain valid in ConvertStringNFC for vault decryption
+  {
+    StringX withNul;
+    withNul.push_back(L'a');
+    withNul.push_back(L'\0');
+    withNul.push_back(L'b');
+    unsigned char *out = nullptr;
+    size_t len = 0;
+    EXPECT(ConvertStringNFC(withNul, out, len));
+    ZeroingByteArray guard(out, ZeroingByteArrayDeleter{len + 1});
+    EXPECT(len == 3);
+    EXPECT(out[0] == 'a' && out[1] == '\0' && out[2] == 'b' && out[3] == '\0');
+  }
+  {
+    const StringX legacyCtrl(L"pw\t\r\n\u0085");
+    unsigned char *out = nullptr;
+    size_t len = 0;
+    EXPECT(ConvertStringNFC(legacyCtrl, out, len));
+    ZeroingByteArray guard(out, ZeroingByteArrayDeleter{len + 1});
+    EXPECT(len == 7); // "pw\t\r\n" (5) + U+0085 (C2 85)
+    EXPECT(out[5] == 0xC2 && out[6] == 0x85);
+  }
+  {
+    const StringX legacySpecial(L"\u2028\u2029\uE000\uFDD0\uFFFF\u0378");
+    unsigned char *out = nullptr;
+    size_t len = 0;
+    EXPECT(ConvertStringNFC(legacySpecial, out, len));
+    ZeroingByteArray guard(out, ZeroingByteArrayDeleter{len + 1});
+    EXPECT(len > 0);
+  }
+
+  // End-to-end vault: Zs spaces in passphrase match ASCII space on unlock
+  {
+    TempDir tmp;
+    const fs::path dbPath = tmp.path() / "zs_space_test.lumi3";
+    const StringX zsPass(L"my\u00a0secret\u3000pass");
+    const StringX asciiPass(L"my secret pass");
+    CreateSampleDb(dbPath, zsPass, MIN_HASH_PASSES, MIN_HASH_MEM_KIB);
+
+    PWScore reader;
+    EXPECT(reader.ReadFile(PathToStringX(dbPath), asciiPass) == PWScore::SUCCESS);
+    EXPECT(reader.GetNumEntries() == 1);
+  }
+
+  // ValidateNewPasskey accepts normal Unicode (including Zs spaces)
+  EXPECT(ValidateNewPasskey(StringX(L"Normal Pass! 123")));
+  EXPECT(ValidateNewPasskey(StringX(L"cafe\u0301 \u00a0\u3000\U0001F512")));
+
+  // Reject Cc (C0/C1 controls), Co (PUA), Zl/Zp, permanent noncharacters, and Cn (unassigned)
+  const wchar_t rejectedBmpCodepoints[] = {
+      0x0000, // Cc: NUL
+      0x0009, // Cc: TAB
+      0x000A, // Cc: LF
+      0x000D, // Cc: CR
+      0x001B, // Cc: ESC
+      0x001F, // Cc: US
+      0x007F, // Cc: DEL
+      0x0080, // Cc: C1 start
+      0x0085, // Cc: NEL
+      0x009F, // Cc: C1 end
+      0x2028, // Zl: Line Separator
+      0x2029, // Zp: Paragraph Separator
+      0xE000, // Co: PUA start
+      0xF8FF, // Co: PUA end
+      0xFDD0, // Noncharacter start
+      0xFDEF, // Noncharacter end
+      0xFFFE, // Noncharacter
+      0xFFFF, // Noncharacter
+      0x0378, // Cn: Unassigned (Greek block)
+  };
+  for (wchar_t cp : rejectedBmpCodepoints) {
+    StringX s(L"abc");
+    s.push_back(cp);
+    s += L"def";
+    EXPECT(!ValidateNewPasskey(s));
+  }
+
+  if constexpr (sizeof(wchar_t) == 4) {
+    const wchar_t rejectedSupplementaryAndInvalid[] = {
+        static_cast<wchar_t>(0xD800),   // Invalid surrogate
+        static_cast<wchar_t>(0xDFFF),   // Invalid surrogate
+        static_cast<wchar_t>(0x110000), // Out of range
+        static_cast<wchar_t>(0x1FFFE),  // Plane 1 noncharacter
+        static_cast<wchar_t>(0x1FFFF),  // Plane 1 noncharacter
+        static_cast<wchar_t>(0x10FFFE), // Plane 16 noncharacter
+        static_cast<wchar_t>(0x10FFFF), // Plane 16 noncharacter
+        static_cast<wchar_t>(0xF0000),  // Co: Supplementary PUA-A
+        static_cast<wchar_t>(0x100000), // Co: Supplementary PUA-B
+        static_cast<wchar_t>(0x40000),  // Cn: Unassigned (Plane 4)
+    };
+    for (wchar_t bad : rejectedSupplementaryAndInvalid) {
+      EXPECT(!ValidateNewPasskey(StringX(1, bad)));
+    }
+  }
+}
+
 // 3. Default write parameters, t >= 3 enforcement, and distinct salts per save
 void test_default_write_params_and_distinct_salts()
 {
@@ -862,6 +1015,7 @@ int main()
   try {
     test_rfc9106_kats();
     test_convert_string_nfc_locale_independent();
+    test_nfc_spaces_embedded_nul_and_passkey_validation();
     test_default_write_params_and_distinct_salts();
     test_preserve_db_on_argon2_fail_and_abort_close();
     test_crafted_headers_and_dropped_v10();
