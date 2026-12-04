@@ -2,7 +2,11 @@
 .*.swp
 ID
 tags
-build
+build/
+cmake-build-*/
+out/
+.cache/
+vcpkg_installed/
 /src/ui/wxWidgets/I18N/lumimaja.pot
 *.rej
 *.orig

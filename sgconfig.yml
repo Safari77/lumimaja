@@ -1,0 +1,12 @@
+ruleDirs: []
+languageGlobs:
+  cpp:
+    - "*.h"
+    - "*.hh"
+    - "*.hpp"
+    - "*.hxx"
+    - "*.inl"
+    - "*.ipp"
+    - "*.tpp"
+    - "*.ixx"
+    - "*.cppm"

@@ -1,0 +1,19 @@
+---
+Checks: >
+  -*,
+  bugprone-*,
+  clang-analyzer-*,
+  modernize-*,
+  performance-*,
+  readability-*,
+  -modernize-use-trailing-return-type,
+  -readability-magic-numbers,
+  -readability-identifier-length,
+  -bugprone-easily-swappable-parameters,
+  -readability-braces-around-statements
+WarningsAsErrors: ''
+HeaderFilterRegex: '(^|/)src/(core|os|ui|test)/'
+ExcludeHeaderFilterRegex: '(^|/)src/core/(argon2|pugixml)/|(^|/)src/core/utf8proc\.h$'
+SystemHeaders: false
+FormatStyle: none
+...

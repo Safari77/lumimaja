@@ -1,6 +1,7 @@
 # vim: paste
 cmake_minimum_required (VERSION 3.9) # CMP0069
 project (lumimaja CXX C)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set (lumimaja_VERSION_MAJOR 0)
 set (lumimaja_VERSION_MINOR 98)
 option(DEBUG "Debug symbols and AddressSanitize")
