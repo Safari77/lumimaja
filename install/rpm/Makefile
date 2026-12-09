@@ -1,8 +1,8 @@
-# Makefile to create an rpm file for wxWidgets version of lumimaja
+# Makefile to create an rpm file for wxWidgets version of lumimaja - untested
 
 # RELEASENAME should be provided by invoker, or grokked
 # from src/ui/wxWidgets/version.in
-RELEASENAME := 0.98
+RELEASENAME := 0.99
 
 MKDIR = /bin/mkdir -p
 CAT = /bin/cat

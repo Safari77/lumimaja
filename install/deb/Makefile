@@ -1,8 +1,8 @@
-# Makefile to create a Deb file for wxWidgets version of lumimaja
+# Makefile to create a Deb file for wxWidgets version of lumimaja - untested
 
 # RELEASENAME should be provided by invoker, or grokked
 # from src/ui/wxWidgets/version.in
-RELEASENAME := 0.98
+RELEASENAME := 0.99
 
 DISTRO := $(shell echo $(word 3,$(shell lsb_release -i))|tr [:upper:] [:lower:])
 

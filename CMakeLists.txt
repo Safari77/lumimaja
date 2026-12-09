@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(lumimaja
-  VERSION 0.98
+  VERSION 0.99
   DESCRIPTION "Password manager with Argon2 KDF and libsodium AEAD encryption"
   LANGUAGES CXX C
 )
