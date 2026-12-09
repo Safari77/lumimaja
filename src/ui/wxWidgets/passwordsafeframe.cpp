@@ -200,8 +200,7 @@ BEGIN_EVENT_TABLE( PasswordSafeFrame, wxFrame )
 
   EVT_MENU(ID_SHOWHIDE_TOOLBAR,  PasswordSafeFrame::OnShowHideToolBar )
   EVT_MENU(ID_SHOWHIDE_DRAGBAR,  PasswordSafeFrame::OnShowHideDragBar )
-  EVT_MENU( ID_TOOLBAR_NEW,     PasswordSafeFrame::OnChangeToolbarType )
-  EVT_MENU( ID_TOOLBAR_CLASSIC, PasswordSafeFrame::OnChangeToolbarType )
+  EVT_SYS_COLOUR_CHANGED(        PasswordSafeFrame::OnSysColourChanged )
 
   EVT_MENU(ID_MERGE,            PasswordSafeFrame::OnMergeAnotherSafe )
   EVT_MENU(ID_SYNCHRONIZE,      PasswordSafeFrame::OnSynchronize )
@@ -432,8 +431,6 @@ void PasswordSafeFrame::CreateMenubar()
   itemMenu47->Append(ID_TREE_VIEW, _("Nested &Tree"), _T(""), wxITEM_RADIO);
   itemMenu47->AppendSeparator();
   itemMenu47->Append(ID_SHOWHIDE_TOOLBAR, _("Toolbar &visible"), _T(""), wxITEM_CHECK);
-  itemMenu47->AppendRadioItem(ID_TOOLBAR_NEW, _("&New Toolbar"));
-  itemMenu47->AppendRadioItem(ID_TOOLBAR_CLASSIC, _("&Classic Toolbar"));
   itemMenu47->Append(ID_SHOWHIDE_DRAGBAR, _("&Dragbar visible"), _T(""), wxITEM_CHECK);
   itemMenu47->AppendSeparator();
   itemMenu47->Append(ID_EXPANDALL, _("Expand All"), _T(""), wxITEM_NORMAL);
@@ -490,7 +487,6 @@ void PasswordSafeFrame::CreateMenubar()
 
   // Update menu selections
   GetMenuBar()->Check( (m_currentView == TREE) ? ID_TREE_VIEW : ID_LIST_VIEW, true);
-  GetMenuBar()->Check( PWSprefs::GetInstance()->GetPref(PWSprefs::UseNewToolbar) ? ID_TOOLBAR_NEW: ID_TOOLBAR_CLASSIC, true );
 }
 
 /**
@@ -533,6 +529,7 @@ void PasswordSafeFrame::CreateControls()
 void PasswordSafeFrame::CreateMainToolbar()
 {
   wxToolBar* toolbar = CreateToolBar(wxBORDER_NONE | wxTB_TOP | wxTB_HORIZONTAL, wxID_ANY, wxT("Main Toolbar"));
+  toolbar->SetToolBitmapSize(wxSize(IconProvider::kToolbarIconPx, IconProvider::kToolbarIconPx));
 
   RefreshToolbarButtons();
 
@@ -558,6 +555,7 @@ void PasswordSafeFrame::ReCreateMainToolbar()
     wxCHECK_RET(toolbar, wxT("Couldn't find toolbar"));
     toolbar->ClearTools();
     RefreshToolbarButtons();
+    toolbar->Realize();
 }
 
 /**
@@ -579,44 +577,34 @@ void PasswordSafeFrame::RefreshToolbarButtons()
 {
   wxToolBar* tb = GetToolBar();
   wxASSERT(tb);
-  if (tb->GetToolsCount() == 0) {  //being created?
-    if (PWSprefs::GetInstance()->GetPref(PWSprefs::UseNewToolbar)) {
-      for (size_t idx = 0; idx < NumberOf(PwsToolbarButtons); ++idx) {
-        if (PwsToolbarButtons[idx].id == ID_SEPARATOR)
-          tb->AddSeparator();
-        else
-          tb->AddTool(PwsToolbarButtons[idx].id, wxEmptyString, wxBitmap(PwsToolbarButtons[idx].bitmap_normal),
-                              wxBitmap(PwsToolbarButtons[idx].bitmap_disabled), wxITEM_NORMAL,
-                              wxGetTranslation(PwsToolbarButtons[idx].tooltip) );
-      }
-    }
-    else {
-      for (size_t idx = 0; idx < NumberOf(PwsToolbarButtons); ++idx) {
-        if (PwsToolbarButtons[idx].id == ID_SEPARATOR)
-          tb->AddSeparator();
-        else
-          tb->AddTool(PwsToolbarButtons[idx].id, wxEmptyString, wxBitmap(PwsToolbarButtons[idx].bitmap_classic),
-                          wxGetTranslation(PwsToolbarButtons[idx].tooltip) );
-      }
-    }
+  if (tb == nullptr) {
+    return;
   }
-  else { //toolbar type was changed from the menu
-    if (PWSprefs::GetInstance()->GetPref(PWSprefs::UseNewToolbar)) {
-      for (size_t idx = 0; idx < NumberOf(PwsToolbarButtons); ++idx) {
-        if (PwsToolbarButtons[idx].id == ID_SEPARATOR)
-          continue;
-        tb->SetToolNormalBitmap(PwsToolbarButtons[idx].id, wxBitmap(PwsToolbarButtons[idx].bitmap_normal));
-        tb->SetToolDisabledBitmap(PwsToolbarButtons[idx].id, wxBitmap(PwsToolbarButtons[idx].bitmap_disabled));
+
+  if (tb->GetToolsCount() == 0) {
+    for (size_t idx = 0; idx < NumberOf(PwsToolbarButtons); ++idx) {
+      if (PwsToolbarButtons[idx].id == ID_SEPARATOR) {
+        tb->AddSeparator();
+      } else {
+        tb->AddTool(PwsToolbarButtons[idx].id, wxEmptyString,
+                    IconProvider::GetIcon(PwsToolbarButtons[idx].icon, IconProvider::kToolbarIconPx),
+                    IconProvider::GetIcon(PwsToolbarButtons[idx].icon, IconProvider::kToolbarIconPx,
+                                          IconProvider::IconTone::Disabled),
+                    wxITEM_NORMAL, wxGetTranslation(PwsToolbarButtons[idx].tooltip));
       }
     }
-    else {
-      for (size_t idx = 0; idx < NumberOf(PwsToolbarButtons); ++idx) {
-        if (PwsToolbarButtons[idx].id == ID_SEPARATOR)
-          continue;
-        tb->SetToolNormalBitmap(PwsToolbarButtons[idx].id, wxBitmap(PwsToolbarButtons[idx].bitmap_classic));
-        tb->SetToolDisabledBitmap(PwsToolbarButtons[idx].id, wxNullBitmap);
+  } else {
+    for (size_t idx = 0; idx < NumberOf(PwsToolbarButtons); ++idx) {
+      if (PwsToolbarButtons[idx].id == ID_SEPARATOR) {
+        continue;
       }
+      tb->SetToolNormalBitmap(PwsToolbarButtons[idx].id,
+                              IconProvider::GetIcon(PwsToolbarButtons[idx].icon, IconProvider::kToolbarIconPx));
+      tb->SetToolDisabledBitmap(PwsToolbarButtons[idx].id,
+                                IconProvider::GetIcon(PwsToolbarButtons[idx].icon, IconProvider::kToolbarIconPx,
+                                                      IconProvider::IconTone::Disabled));
     }
+    tb->Refresh();
   }
 }
 
@@ -781,18 +769,24 @@ void PasswordSafeFrame::ShowTree(bool show)
   GetSizer()->Layout();
 }
 
-void PasswordSafeFrame::OnChangeToolbarType(wxCommandEvent& evt)
+void PasswordSafeFrame::OnSysColourChanged(wxSysColourChangedEvent& evt)
 {
-  //This assumes the menu item is checked before it comes here
-  if (GetMenuBar()->IsChecked(evt.GetId())) {
-    PWSprefs::GetInstance()->SetPref(PWSprefs::UseNewToolbar, evt.GetId() == ID_TOOLBAR_NEW);
+  if (GetToolBar() != nullptr) {
     RefreshToolbarButtons();
-    PWSDragBar* dragbar = GetDragBar();
-    wxCHECK_RET(dragbar, wxT("Could not find dragbar"));
+  }
+  if (PWSDragBar* dragbar = GetDragBar(); dragbar != nullptr) {
     dragbar->RefreshButtons();
-    wxCHECK_RET(m_search, wxT("Search object not created as expected"));
+  }
+  if (m_search != nullptr) {
     m_search->RefreshButtons();
   }
+  if (m_tree != nullptr) {
+    m_tree->RefreshImages();
+  }
+  if (m_sysTray != nullptr) {
+    m_sysTray->RefreshIcons();
+  }
+  evt.Skip();
 }
 
 

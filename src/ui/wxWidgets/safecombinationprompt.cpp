@@ -34,13 +34,6 @@
 #include <wx/msw/msvcrt.h>
 #endif
 
-#ifndef NO_YUBI
-////@begin XPM images
-#include "graphics/Yubikey-button.xpm"
-////@end XPM images
-#endif
-
-
 /*!
  * CSafeCombinationPrompt type definition
  */
@@ -182,8 +175,14 @@ void CSafeCombinationPrompt::CreateControls()
   itemBoxSizer5->Add(itemBoxSizer11, 0, wxGROW|wxALL, 5);
 
 #ifndef NO_YUBI
-  m_YubiBtn = new wxBitmapButton( itemDialog1, ID_YUBIBTN, itemDialog1->GetBitmapResource(wxT("graphics/Yubikey-button.xpm")), wxDefaultPosition, itemDialog1->ConvertDialogToPixels(wxSize(40, 15)), wxBU_AUTODRAW );
-  itemBoxSizer11->Add(m_YubiBtn, 0, wxALIGN_CENTER_VERTICAL|wxLEFT|wxRIGHT|wxBOTTOM|wxSHAPED, 5);
+  m_YubiBtn = new wxBitmapButton(
+      itemDialog1, ID_YUBIBTN,
+      IconProvider::GetIcon(IconProvider::IconId::YubiKey, wxSize(28, 20)),
+      wxDefaultPosition, wxDefaultSize, wxBU_AUTODRAW);
+  m_YubiBtn->SetBitmapDisabled(
+      IconProvider::GetIcon(IconProvider::IconId::YubiKey, wxSize(28, 20),
+                            IconProvider::IconTone::Disabled));
+  itemBoxSizer11->Add(m_YubiBtn, 0, wxALIGN_CENTER_VERTICAL|wxLEFT|wxRIGHT|wxBOTTOM, 5);
 #endif
 
   itemBoxSizer11->Add(4, 10, 0, wxALIGN_CENTER_VERTICAL|wxALL, 1);
@@ -232,19 +231,10 @@ bool CSafeCombinationPrompt::ShowToolTips()
  * Get bitmap resources
  */
 
-wxBitmap CSafeCombinationPrompt::GetBitmapResource( const wxString& name )
+wxBitmap CSafeCombinationPrompt::GetBitmapResource( const wxString& WXUNUSED(name) )
 {
   // Bitmap retrieval
 ////@begin CSafeCombinationPrompt bitmap retrieval
-#ifndef NO_YUBI
-  if (name == _T("graphics/Yubikey-button.xpm"))
-  {
-    wxBitmap bitmap(Yubikey_button_xpm);
-    return bitmap;
-  }
-#else
-  wxUnusedVar(name);
-#endif
   return wxNullBitmap;
 ////@end CSafeCombinationPrompt bitmap retrieval
 }

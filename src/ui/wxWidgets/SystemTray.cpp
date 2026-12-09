@@ -16,6 +16,7 @@
 #endif
 
 #include "./passwordsafeframe.h"
+#include "./IconProvider.h"
 #include "./SystemTray.h"
 #include "../../core/PWSprefs.h"
 #include "./wxutils.h"
@@ -26,40 +27,6 @@
 #ifdef __WXMSW__
 #include <wx/msw/msvcrt.h>
 #endif
-
-#include "./graphics/tray.xpm"
-#include "./graphics/tray_blue.xpm"
-#include "./graphics/tray_white.xpm"
-#include "./graphics/tray_yellow.xpm"
-#include "./graphics/locked_tray.xpm"
-#include "./graphics/unlocked_tray.xpm"
-#include "./graphics/about.xpm"
-#include "./graphics/exit.xpm"
-#include "./graphics/lock.xpm"
-#include "./graphics/unlock.xpm"
-
-#include "./graphics/toolbar/new/copypassword.xpm"
-#include "./graphics/toolbar/new/copyuser.xpm"
-#include "./graphics/toolbar/new/copynotes.xpm"
-#include "./graphics/toolbar/new/clearclipboard.xpm"
-#include "./graphics/toolbar/new/autotype.xpm"
-#include "./graphics/toolbar/new/browseurl.xpm"
-#include "./graphics/toolbar/new/browseurlplus.xpm"
-#include "./graphics/toolbar/new/sendemail.xpm"
-#include "./graphics/toolbar/new/delete.xpm"
-#include "./graphics/toolbar/new/close.xpm"
-
-// Classic icons currently not used
-//#include "./graphics/toolbar/classic/copypassword.xpm"
-//#include "./graphics/toolbar/classic/copyuser.xpm"
-//#include "./graphics/toolbar/classic/copynotes.xpm"
-//#include "./graphics/toolbar/classic/clearclipboard.xpm"
-//#include "./graphics/toolbar/classic/autotype.xpm"
-//#include "./graphics/toolbar/classic/browseurl.xpm"
-//#include "./graphics/toolbar/classic/browseurlplus.xpm"
-//#include "./graphics/toolbar/classic/sendemail.xpm"
-//#include "./graphics/toolbar/classic/delete.xpm"
-//#include "./graphics/toolbar/classic/close.xpm"
 
 BEGIN_EVENT_TABLE( SystemTray, wxTaskBarIcon )
   EVT_MENU( ID_SYSTRAY_RESTORE, SystemTray::OnSysTrayMenuItem )
@@ -75,15 +42,24 @@ BEGIN_EVENT_TABLE( SystemTray, wxTaskBarIcon )
   EVT_TASKBAR_LEFT_DCLICK( SystemTray::OnTaskBarLeftDoubleClick )
 END_EVENT_TABLE()
 
-SystemTray::SystemTray(PasswordSafeFrame* frame) : iconClosedBlack(tray_xpm),
-                                                   iconClosedBlue(tray_blue_xpm),
-                                                   iconClosedYellow(tray_yellow_xpm),
-                                                   iconClosedWhite(tray_white_xpm),
-                                                   iconUnlocked(unlocked_tray_xpm),
-                                                   iconLocked(locked_tray_xpm),
-                                                   m_frame(frame),
+SystemTray::SystemTray(PasswordSafeFrame* frame) : m_frame(frame),
                                                    m_status(TRAY_CLOSED)
 {
+  RefreshIcons();
+}
+
+void SystemTray::RefreshIcons()
+{
+  iconClosedBlack = IconProvider::GetIcon(IconProvider::IconId::TrayClosedBlack, IconProvider::kTrayIconPx);
+  iconClosedBlue = IconProvider::GetIcon(IconProvider::IconId::TrayClosedBlue, IconProvider::kTrayIconPx);
+  iconClosedYellow = IconProvider::GetIcon(IconProvider::IconId::TrayClosedYellow, IconProvider::kTrayIconPx);
+  iconClosedWhite = IconProvider::GetIcon(IconProvider::IconId::TrayClosedWhite, IconProvider::kTrayIconPx);
+  iconUnlocked = IconProvider::GetIcon(IconProvider::IconId::TrayUnlocked, IconProvider::kTrayIconPx);
+  iconLocked = IconProvider::GetIcon(IconProvider::IconId::TrayLocked, IconProvider::kTrayIconPx);
+
+  if (IsIconInstalled()) {
+    SetTrayStatus(m_status);
+  }
 }
 
 void SystemTray::SetTrayStatus(TrayStatus status)
@@ -141,25 +117,27 @@ wxMenu* SystemTray::CreatePopupMenu()
 
   switch (m_status) {
     case TRAY_UNLOCKED:
-        menu->Append(ID_SYSTRAY_LOCK, _("&Lock Safe"))->SetBitmap(wxBitmap(lock_xpm));
+      menu->Append(ID_SYSTRAY_LOCK, _("&Lock Safe"))
+          ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::Lock, IconProvider::kMenuIconPx));
       break;
 
     case TRAY_LOCKED:
-        menu->Append(ID_SYSTRAY_UNLOCK, _("&Unlock Safe"))->SetBitmap(wxBitmap(unlock_xpm));
-        break;
+      menu->Append(ID_SYSTRAY_UNLOCK, _("&Unlock Safe"))
+          ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::Unlock, IconProvider::kMenuIconPx));
+      break;
 
     case TRAY_CLOSED:
-        menu->Append(wxID_NONE, _("No Safe Open"));
-        break;
+      menu->Append(wxID_NONE, _("No Safe Open"));
+      break;
 
     default:
-        break;
-
+      break;
   }
 
   if (m_status != TRAY_CLOSED) {
     menu->AppendSeparator();
-    menu->Append(wxID_CLOSE, _("&Close"))->SetBitmap(wxBitmap(close_xpm));
+    menu->Append(wxID_CLOSE, _("&Close"))
+        ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::FileClose, IconProvider::kMenuIconPx));
     menu->AppendSubMenu(GetRecentHistory(), _("&Recent Entries History"));
   }
 
@@ -167,10 +145,13 @@ wxMenu* SystemTray::CreatePopupMenu()
   menu->Append(wxID_ICONIZE_FRAME, _("&Minimize"));
   menu->Append(ID_SYSTRAY_RESTORE, _("&Restore"));
   menu->AppendSeparator();
-  menu->Append(ID_CLEARCLIPBOARD,  _("&Clear Clipboard"))->SetBitmap(wxBitmap(clearclipboard_xpm));
-  menu->Append(wxID_ABOUT,         _("&About Lumimaja..."))->SetBitmap(wxBitmap(about_xpm));
+  menu->Append(ID_CLEARCLIPBOARD, _("&Clear Clipboard"))
+      ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::ClearClipboard, IconProvider::kMenuIconPx));
+  menu->Append(wxID_ABOUT, _("&About Lumimaja..."))
+      ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::About, IconProvider::kMenuIconPx));
   menu->AppendSeparator();
-  menu->Append(wxID_EXIT, _("&Exit"))->SetBitmap(wxBitmap(exit_xpm));
+  menu->Append(wxID_EXIT, _("&Exit"))
+      ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::Exit, IconProvider::kMenuIconPx));
 
   //let the user iconize even if its already iconized
   if (!m_frame->IsShown())
@@ -210,15 +191,19 @@ wxMenu* SystemTray::SetupRecentEntryMenu(const CItemData* pci, size_t idx)
 
   wxMenu* menu = new wxMenu;
 
-  menu->Append(MakeCommandId(RUE_COPYPASSWORD, idx), _("&Copy Password to clipboard"))->SetBitmap(wxBitmap(copypassword_xpm));
+  menu->Append(MakeCommandId(RUE_COPYPASSWORD, idx), _("&Copy Password to clipboard"))
+      ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::CopyPassword, IconProvider::kMenuIconPx));
 
   if (!pci->IsUserEmpty())
-    menu->Append(MakeCommandId(RUE_COPYUSERNAME, idx), _("Copy &Username to clipboard"))->SetBitmap(wxBitmap(copyuser_xpm));
+    menu->Append(MakeCommandId(RUE_COPYUSERNAME, idx), _("Copy &Username to clipboard"))
+        ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::CopyUser, IconProvider::kMenuIconPx));
 
   if (!pci->IsNotesEmpty())
-    menu->Append(MakeCommandId(RUE_COPYNOTES, idx), _("Copy &Notes to clipboard"))->SetBitmap(wxBitmap(copynotes_xpm));
+    menu->Append(MakeCommandId(RUE_COPYNOTES, idx), _("Copy &Notes to clipboard"))
+        ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::CopyNotes, IconProvider::kMenuIconPx));
 
-  menu->Append(MakeCommandId(RUE_AUTOTYPE, idx), _("Perform Auto&Type"))->SetBitmap(wxBitmap(autotype_xpm));
+  menu->Append(MakeCommandId(RUE_AUTOTYPE, idx), _("Perform Auto&Type"))
+      ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::Autotype, IconProvider::kMenuIconPx));
 
   if (!pci->IsURLEmpty() && !pci->IsURLEmail())
     menu->Append(MakeCommandId(RUE_COPYURL, idx), _("Copy URL to clipboard"));
@@ -227,17 +212,21 @@ wxMenu* SystemTray::SetupRecentEntryMenu(const CItemData* pci, size_t idx)
     menu->Append(MakeCommandId(RUE_COPYEMAIL, idx), _("Copy email to clipboard"));
 
   if (!pci->IsURLEmpty() && !pci->IsURLEmail()) {
-    menu->Append(MakeCommandId(RUE_BROWSE, idx), _("&Browse to URL"))->SetBitmap(wxBitmap(browseurl_xpm));
-    menu->Append(MakeCommandId(RUE_BROWSEAUTOTYPE, idx), _("Browse to URL + &Autotype"))->SetBitmap(wxBitmap(browseurlplus_xpm));
+    menu->Append(MakeCommandId(RUE_BROWSE, idx), _("&Browse to URL"))
+        ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::BrowseUrl, IconProvider::kMenuIconPx));
+    menu->Append(MakeCommandId(RUE_BROWSEAUTOTYPE, idx), _("Browse to URL + &Autotype"))
+        ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::BrowseUrlPlus, IconProvider::kMenuIconPx));
   }
 
   if (!pci->IsEmailEmpty() || (!pci->IsURLEmpty() && pci->IsURLEmail()))
-    menu->Append(MakeCommandId(RUE_SENDEMAIL, idx), _("&Send email"))->SetBitmap(wxBitmap(sendemail_xpm));
+    menu->Append(MakeCommandId(RUE_SENDEMAIL, idx), _("&Send email"))
+        ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::SendEmail, IconProvider::kMenuIconPx));
 
   if (!pci->IsRunCommandEmpty())
     menu->Append(MakeCommandId(RUE_RUNCOMMAND, idx), _("&Run Command"));
 
-  menu->Append(MakeCommandId(RUE_DELETERUEENTRY, idx), _("&Delete from Recent Entry List"))->SetBitmap(wxBitmap(delete_xpm));
+  menu->Append(MakeCommandId(RUE_DELETERUEENTRY, idx), _("&Delete from Recent Entry List"))
+      ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::EntryDelete, IconProvider::kMenuIconPx));
 
   return menu;
 }

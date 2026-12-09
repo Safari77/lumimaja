@@ -19,13 +19,14 @@
 #ifndef __DRAGBAR_H__
 #define __DRAGBAR_H__
 
+#include <wx/bmpbndl.h>
 #include <wx/control.h> // Base class: wxToolBar
 #include <wx/vector.h>
 
 struct DragBarItem {
   int id;
-  wxBitmap bmp;
-  wxBitmap bmpDisabled;
+  wxBitmapBundle bmp;
+  wxBitmapBundle bmpDisabled;
   wxString tooltip;
   bool     enabled;
 };
@@ -50,11 +51,11 @@ public:
   CDragBar(wxFrame* parent, IDragSourceTextProvider* provider, wxOrientation orient = wxHORIZONTAL);
   ~CDragBar();
 
-  void AddTool(int id, const wxBitmap& bmp, const wxString& tooltip = wxEmptyString, 
-                                    const wxBitmap& bmpDisabled = wxNullBitmap);
-  void ClearTools() { m_items.Empty(); }
+  void AddTool(int id, const wxBitmapBundle& bmp, const wxString& tooltip = wxEmptyString, 
+                                    const wxBitmapBundle& bmpDisabled = wxBitmapBundle());
+  void ClearTools() { m_items.Empty(); m_bmpWidth = 0; m_bmpHeight = 0; }
   size_t GetToolsCount() const { return m_items.GetCount(); }
-  void SetToolBitmaps(int id, const wxBitmap& bmp, const wxBitmap& bmpDisabled = wxNullBitmap);
+  void SetToolBitmaps(int id, const wxBitmapBundle& bmp, const wxBitmapBundle& bmpDisabled = wxBitmapBundle());
   
   //overriden from wxWindow
   virtual wxSize DoGetBestSize() const ;

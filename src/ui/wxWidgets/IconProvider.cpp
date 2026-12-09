@@ -13,17 +13,24 @@
 #endif
 
 #include "IconProvider.h"
+#include "ThemeManager.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
+#include <string>
+#include <string_view>
 
 #include <wx/bitmap.h>
+#include <wx/colour.h>
 #include <wx/icon.h>
 #include <wx/mstream.h>
+#include <wx/settings.h>
 
 namespace {
 
+#include "icon_svg_catalog.inc"
 #include "lumimaja_logo_png.inc"
 
 class ScaledImageBundleImpl final : public wxBitmapBundleImpl {
@@ -63,6 +70,159 @@ private:
   wxSize m_cachedSize;
   wxBitmap m_cachedBitmap;
 };
+
+std::string ColourToHex(const wxColour &c) {
+  char buf[8];
+  std::snprintf(buf, sizeof(buf), "#%02X%02X%02X",
+                static_cast<unsigned>(c.Red()),
+                static_cast<unsigned>(c.Green()),
+                static_cast<unsigned>(c.Blue()));
+  return std::string(buf);
+}
+
+wxColour BlendColours(const wxColour &fg, const wxColour &bg, double fgWeight) {
+  const auto blendChannel = [fgWeight](unsigned char a, unsigned char b) -> unsigned char {
+    const double v = static_cast<double>(a) * fgWeight + static_cast<double>(b) * (1.0 - fgWeight);
+    return static_cast<unsigned char>(std::clamp(static_cast<int>(std::lround(v)), 0, 255));
+  };
+  return wxColour(blendChannel(fg.Red(), bg.Red()),
+                  blendChannel(fg.Green(), bg.Green()),
+                  blendChannel(fg.Blue(), bg.Blue()));
+}
+
+void ReplaceAll(std::string &text, std::string_view token, std::string_view value) {
+  if (token.empty()) {
+    return;
+  }
+  size_t pos = 0;
+  while ((pos = text.find(token, pos)) != std::string::npos) {
+    text.replace(pos, token.size(), value);
+    pos += value.size();
+  }
+}
+
+std::string_view LookupSvgTemplate(IconProvider::IconId id) {
+  using IconProvider::IconId;
+  switch (id) {
+    case IconId::FileNew:               return kSvg_file_plus;
+    case IconId::FileOpen:              return kSvg_folder_open;
+    case IconId::FileClose:             return kSvg_folder_x;
+    case IconId::FileSave:              return kSvg_save;
+    case IconId::CopyPassword:          return kSvg_key_round;
+    case IconId::CopyUser:              return kSvg_user;
+    case IconId::CopyNotes:             return kSvg_sticky_note;
+    case IconId::ClearClipboard:        return kSvg_clipboard_x;
+    case IconId::Autotype:              return kSvg_keyboard;
+    case IconId::BrowseUrl:             return kSvg_globe;
+    case IconId::BrowseUrlPlus:         return kSvg_globe_play;
+    case IconId::SendEmail:             return kSvg_mail;
+    case IconId::EntryAdd:              return kSvg_plus_circle;
+    case IconId::EntryEdit:             return kSvg_pencil;
+    case IconId::EntryDelete:           return kSvg_trash;
+    case IconId::ExpandAll:             return kSvg_chevrons_down;
+    case IconId::CollapseAll:           return kSvg_chevrons_up;
+    case IconId::Options:               return kSvg_settings;
+    case IconId::Help:                  return kSvg_help_circle;
+    case IconId::DragGroup:             return kSvg_folder;
+    case IconId::DragTitle:             return kSvg_type;
+    case IconId::FindClose:             return kSvg_x;
+    case IconId::FindNext:              return kSvg_search;
+    case IconId::FindCaseSensitive:     return kSvg_case_sensitive;
+    case IconId::FindAdvanced:          return kSvg_sliders_horizontal;
+    case IconId::FindReport:            return kSvg_file_text;
+    case IconId::FindClear:             return kSvg_eraser;
+    case IconId::TreeFolder:            return kSvg_tree_folder;
+    case IconId::TreeEntry:             return kSvg_tree_entry;
+    case IconId::TreeEntryWarn:         return kSvg_tree_entry_warn;
+    case IconId::TreeEntryExpired:      return kSvg_tree_entry_exp;
+    case IconId::TreeAlias:             return kSvg_tree_alias;
+    case IconId::TreeAliasBase:         return kSvg_tree_abase;
+    case IconId::TreeAliasBaseWarn:     return kSvg_tree_abase_warn;
+    case IconId::TreeAliasBaseExpired:  return kSvg_tree_abase_exp;
+    case IconId::TreeShortcut:          return kSvg_tree_shortcut;
+    case IconId::TreeShortcutBase:      return kSvg_tree_sbase;
+    case IconId::TreeShortcutBaseWarn:  return kSvg_tree_sbase_warn;
+    case IconId::TreeShortcutBaseExpired: return kSvg_tree_sbase_exp;
+    case IconId::Lock:                  return kSvg_lock;
+    case IconId::Unlock:                return kSvg_unlock;
+    case IconId::About:                 return kSvg_info;
+    case IconId::Exit:                  return kSvg_log_out;
+    case IconId::TrayLocked:            return kSvg_tray_locked;
+    case IconId::TrayUnlocked:          return kSvg_tray_unlocked;
+    case IconId::TrayClosedBlack:
+    case IconId::TrayClosedBlue:
+    case IconId::TrayClosedYellow:
+    case IconId::TrayClosedWhite:       return kSvg_tray_closed;
+    case IconId::YubiKey:               return kSvg_yubikey;
+    case IconId::VirtualKeyboard:       return kSvg_keyboard;
+  }
+  return {};
+}
+
+std::string RenderThemedSvg(IconProvider::IconId id, IconProvider::IconTone tone) {
+  const std::string_view tmpl = LookupSvgTemplate(id);
+  if (tmpl.empty()) {
+    return {};
+  }
+
+  std::string svg(tmpl);
+
+  const bool dark = ThemeManager::IsDarkMode();
+  const wxColour textColour = wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT);
+  const wxColour bgColour = wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE);
+
+  const wxColour fgColour = (tone == IconProvider::IconTone::Disabled)
+                                ? BlendColours(textColour, bgColour, 0.36)
+                                : textColour;
+  const std::string fgHex = ColourToHex(fgColour);
+
+  ReplaceAll(svg, "currentColor", fgHex);
+
+  if (tone == IconProvider::IconTone::Disabled) {
+    ReplaceAll(svg, "#FOLDER#", fgHex);
+    ReplaceAll(svg, "#INFO#", fgHex);
+    ReplaceAll(svg, "#OK#", fgHex);
+    ReplaceAll(svg, "#WARN#", fgHex);
+    ReplaceAll(svg, "#DANGER#", fgHex);
+    ReplaceAll(svg, "#SHORTCUT#", fgHex);
+    ReplaceAll(svg, "#YUBI#", fgHex);
+  } else {
+    ReplaceAll(svg, "#FOLDER#", dark ? "#FBBF24" : "#D97706");
+    ReplaceAll(svg, "#INFO#", dark ? "#60A5FA" : "#2563EB");
+    ReplaceAll(svg, "#OK#", dark ? "#4ADE80" : "#16A34A");
+    ReplaceAll(svg, "#WARN#", dark ? "#FBBF24" : "#D97706");
+    ReplaceAll(svg, "#DANGER#", dark ? "#F87171" : "#DC2626");
+    ReplaceAll(svg, "#SHORTCUT#", dark ? "#2DD4BF" : "#0D9488");
+    ReplaceAll(svg, "#YUBI#", dark ? "#4ADE80" : "#15803D");
+  }
+
+  switch (id) {
+    case IconProvider::IconId::TrayClosedBlack:
+      ReplaceAll(svg, "#TRAY_FILL#", "#1F2937");
+      ReplaceAll(svg, "#TRAY_STROKE#", "#9CA3AF");
+      ReplaceAll(svg, "#TRAY_INNER#", "#F9FAFB");
+      break;
+    case IconProvider::IconId::TrayClosedBlue:
+      ReplaceAll(svg, "#TRAY_FILL#", "#2563EB");
+      ReplaceAll(svg, "#TRAY_STROKE#", "#1E3A8A");
+      ReplaceAll(svg, "#TRAY_INNER#", "#FFFFFF");
+      break;
+    case IconProvider::IconId::TrayClosedYellow:
+      ReplaceAll(svg, "#TRAY_FILL#", "#EAB308");
+      ReplaceAll(svg, "#TRAY_STROKE#", "#854D0E");
+      ReplaceAll(svg, "#TRAY_INNER#", "#1F2937");
+      break;
+    case IconProvider::IconId::TrayClosedWhite:
+      ReplaceAll(svg, "#TRAY_FILL#", "#F8FAFC");
+      ReplaceAll(svg, "#TRAY_STROKE#", "#475569");
+      ReplaceAll(svg, "#TRAY_INNER#", "#1E293B");
+      break;
+    default:
+      break;
+  }
+
+  return svg;
+}
 
 } // namespace
 
@@ -117,6 +277,27 @@ wxIconBundle GetAppIconBundle() {
     }
   }
   return bundle;
+}
+
+wxBitmapBundle GetIcon(IconId id, const wxSize &logicalSize, IconTone tone) {
+  if (logicalSize.x <= 0 || logicalSize.y <= 0) {
+    return wxBitmapBundle();
+  }
+#ifdef wxHAS_SVG
+  const std::string svg = RenderThemedSvg(id, tone);
+  if (svg.empty()) {
+    return wxBitmapBundle();
+  }
+  return wxBitmapBundle::FromSVG(svg.c_str(), logicalSize);
+#else
+  (void)id;
+  (void)tone;
+  return wxBitmapBundle();
+#endif
+}
+
+wxBitmapBundle GetIcon(IconId id, int logicalPx, IconTone tone) {
+  return GetIcon(id, wxSize(logicalPx, logicalPx), tone);
 }
 
 } // namespace IconProvider

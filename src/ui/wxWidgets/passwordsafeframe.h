@@ -128,8 +128,6 @@ enum {
   ID_SYSTRAY_CLEAR_RUE,
   ID_TRAYRECENT_ENTRY_HELP1,
   ID_TRAYRECENT_ENTRY_HELP2,
-  ID_TOOLBAR_NEW,
-  ID_TOOLBAR_CLASSIC,
   ID_SYNCHRONIZE
 };
 
@@ -354,8 +352,7 @@ public:
   void OnSynchronize(wxCommandEvent& evt);
   void OnCompare(wxCommandEvent& evt);
 
-  /// wxEVT_COMMAND_MENU_SELECTED event handler for ID_TOOLBAR_CLASSIC and ID_TOOLBAR_NEW
-  void OnChangeToolbarType(wxCommandEvent& /*evt*/);
+  void OnSysColourChanged(wxSysColourChangedEvent& evt);
 
   void OnBackupSafe(wxCommandEvent& evt);
   void OnRestoreSafe(wxCommandEvent& evt);

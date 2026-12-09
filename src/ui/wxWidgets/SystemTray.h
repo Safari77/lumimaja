@@ -13,8 +13,8 @@
 #ifndef _SYSTEMTRAY_H_
 #define _SYSTEMTRAY_H_
 
+#include <wx/bmpbndl.h>
 #include <wx/taskbar.h>
-#include <wx/icon.h>
 
 class PasswordSafeFrame;
 
@@ -28,6 +28,7 @@ class SystemTray : public wxTaskBarIcon
     void SetTrayStatus(TrayStatus st);
     TrayStatus GetTrayStatus() const {return m_status;}
     void ShowIcon(void) { SetTrayStatus(m_status); }
+    void RefreshIcons();
     bool IsLocked(void) const { return m_status == TRAY_LOCKED; }
     
     /// event handler for a wxEVT_TASKBAR_LEFT_DCLICK
@@ -46,8 +47,8 @@ class SystemTray : public wxTaskBarIcon
     wxMenu* GetRecentHistory();
     wxMenu* SetupRecentEntryMenu(const CItemData* pci, size_t idx);
 
-	wxIcon iconClosedBlack, iconClosedBlue, iconClosedYellow, iconClosedWhite;
-    wxIcon iconUnlocked, iconLocked;
+    wxBitmapBundle iconClosedBlack, iconClosedBlue, iconClosedYellow, iconClosedWhite;
+    wxBitmapBundle iconUnlocked, iconLocked;
     PasswordSafeFrame* m_frame;
     TrayStatus m_status;
 

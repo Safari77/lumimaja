@@ -33,13 +33,6 @@
 #include "core/core.h"
 #include "core/PWSdirs.h"
 #include "os/file.h"
-
-#ifndef NO_YUBI
-////@begin XPM images
-#include "graphics/Yubikey-button.xpm"
-////@end XPM images
-#endif
-
 #include "IconProvider.h"
 #include "pwsafeapp.h"
 #include <wx/filename.h>
@@ -235,8 +228,14 @@ void CSafeCombinationEntry::CreateControls()
   itemBoxSizer4->Add(itemBoxSizer18, 0, wxGROW|wxALL, 5);
 
 #ifndef NO_YUBI
-  m_YubiBtn = new wxBitmapButton( itemDialog1, ID_YUBIBTN, itemDialog1->GetBitmapResource(wxT("graphics/Yubikey-button.xpm")), wxDefaultPosition, itemDialog1->ConvertDialogToPixels(wxSize(40, 15)), wxBU_AUTODRAW );
-  itemBoxSizer18->Add(m_YubiBtn, 0, wxALIGN_CENTER_VERTICAL|wxLEFT|wxRIGHT|wxBOTTOM|wxSHAPED, 5);
+  m_YubiBtn = new wxBitmapButton(
+      itemDialog1, ID_YUBIBTN,
+      IconProvider::GetIcon(IconProvider::IconId::YubiKey, wxSize(28, 20)),
+      wxDefaultPosition, wxDefaultSize, wxBU_AUTODRAW);
+  m_YubiBtn->SetBitmapDisabled(
+      IconProvider::GetIcon(IconProvider::IconId::YubiKey, wxSize(28, 20),
+                            IconProvider::IconTone::Disabled));
+  itemBoxSizer18->Add(m_YubiBtn, 0, wxALIGN_CENTER_VERTICAL|wxLEFT|wxRIGHT|wxBOTTOM, 5);
 
   m_yubiStatusCtrl = new wxStaticText( itemDialog1, ID_YUBISTATUS, _("Please insert your YubiKey"), wxDefaultPosition, wxDefaultSize, 0 );
   itemBoxSizer18->Add(m_yubiStatusCtrl, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
@@ -306,19 +305,10 @@ bool CSafeCombinationEntry::ShowToolTips()
  * Get bitmap resources
  */
 
-wxBitmap CSafeCombinationEntry::GetBitmapResource( const wxString& name )
+wxBitmap CSafeCombinationEntry::GetBitmapResource( const wxString& WXUNUSED(name) )
 {
   // Bitmap retrieval
 ////@begin CSafeCombinationEntry bitmap retrieval
-#ifndef NO_YUBI
-  if (name == _T("graphics/Yubikey-button.xpm"))
-  {
-    wxBitmap bitmap(Yubikey_button_xpm);
-    return bitmap;
-  }
-#else
-  wxUnusedVar(name);
-#endif
   return wxNullBitmap;
 ////@end CSafeCombinationEntry bitmap retrieval
 }

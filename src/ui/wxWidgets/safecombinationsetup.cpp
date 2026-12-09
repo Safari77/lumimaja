@@ -25,6 +25,7 @@
 ////@begin includes
 ////@end includes
 
+#include "IconProvider.h"
 #include "safecombinationsetup.h"
 #include "core/PWCharPool.h" // for CheckPassword()
 #include "core/Util.h"       // for ValidateNewPasskey()
@@ -33,13 +34,6 @@
 
 #ifdef __WXMSW__
 #include <wx/msw/msvcrt.h>
-#endif
-
-#ifndef NO_YUBI
-////@begin XPM images
-#include "graphics/Yubikey-button.xpm"
-////@end XPM images
-
 #endif
 
 /*!
@@ -172,8 +166,14 @@ void CSafeCombinationSetup::CreateControls()
   itemGridSizer4->Add(itemTextCtrl8, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
 #ifndef NO_YUBI
-  m_YubiBtn = new wxBitmapButton( itemDialog1, ID_YUBIBTN, itemDialog1->GetBitmapResource(wxT("graphics/Yubikey-button.xpm")), wxDefaultPosition, itemDialog1->ConvertDialogToPixels(wxSize(40, 15)), wxBU_AUTODRAW );
-  itemGridSizer4->Add(m_YubiBtn, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxLEFT|wxRIGHT|wxBOTTOM|wxSHAPED, 5);
+  m_YubiBtn = new wxBitmapButton(
+      itemDialog1, ID_YUBIBTN,
+      IconProvider::GetIcon(IconProvider::IconId::YubiKey, wxSize(28, 20)),
+      wxDefaultPosition, wxDefaultSize, wxBU_AUTODRAW);
+  m_YubiBtn->SetBitmapDisabled(
+      IconProvider::GetIcon(IconProvider::IconId::YubiKey, wxSize(28, 20),
+                            IconProvider::IconTone::Disabled));
+  itemGridSizer4->Add(m_YubiBtn, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxLEFT|wxRIGHT|wxBOTTOM, 5);
 
   m_yubiStatusCtrl = new wxStaticText( itemDialog1, ID_YUBISTATUS, _("Please insert your YubiKey"), wxDefaultPosition, wxDefaultSize, 0 );
   itemGridSizer4->Add(m_yubiStatusCtrl, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
@@ -214,15 +214,10 @@ bool CSafeCombinationSetup::ShowToolTips()
  */
 
 #ifndef NO_YUBI
-wxBitmap CSafeCombinationSetup::GetBitmapResource( const wxString& name )
+wxBitmap CSafeCombinationSetup::GetBitmapResource( const wxString& WXUNUSED(name) )
 {
   // Bitmap retrieval
 ////@begin CSafeCombinationSetup bitmap retrieval
-  if (name == _T("graphics/Yubikey-button.xpm"))
-  {
-    wxBitmap bitmap(Yubikey_button_xpm);
-    return bitmap;
-  }
   return wxNullBitmap;
 ////@end CSafeCombinationSetup bitmap retrieval
 }

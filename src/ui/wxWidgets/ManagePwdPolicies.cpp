@@ -23,6 +23,7 @@
 ////@begin includes
 ////@end includes
 
+#include "IconProvider.h"
 #include "ManagePwdPolicies.h"
 #include "PasswordPolicy.h"
 #include "pwsclip.h"
@@ -30,8 +31,6 @@
 #include "./wxutils.h"
 
 ////@begin XPM images
-#include "graphics/toolbar/new/copypassword.xpm"
-#include "graphics/toolbar/new/copypassword_disabled.xpm"
 ////@end XPM images
 
 
@@ -209,9 +208,13 @@ void CManagePasswordPolicies::CreateControls()
   m_passwordCtrl = new wxTextCtrl( itemDialog1, ID_PASSWORD_TXT, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
   itemBoxSizer16->Add(m_passwordCtrl, 5, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxBitmapButton* itemBitmapButton18 = new wxBitmapButton( itemDialog1, ID_BITMAPBUTTON, itemDialog1->GetBitmapResource(wxT("graphics/toolbar/new/copypassword.xpm")), wxDefaultPosition, wxDefaultSize, wxBU_AUTODRAW );
-  wxBitmap itemBitmapButton18BitmapDisabled(itemDialog1->GetBitmapResource(wxT("graphics/toolbar/new/copypassword_disabled.xpm")));
-  itemBitmapButton18->SetBitmapDisabled(itemBitmapButton18BitmapDisabled);
+  wxBitmapButton* itemBitmapButton18 = new wxBitmapButton(
+      itemDialog1, ID_BITMAPBUTTON,
+      IconProvider::GetIcon(IconProvider::IconId::CopyPassword, IconProvider::kFindBarIconPx),
+      wxDefaultPosition, wxDefaultSize, wxBU_AUTODRAW);
+  itemBitmapButton18->SetBitmapDisabled(
+      IconProvider::GetIcon(IconProvider::IconId::CopyPassword, IconProvider::kFindBarIconPx,
+                            IconProvider::IconTone::Disabled));
   if (CManagePasswordPolicies::ShowToolTips())
     itemBitmapButton18->SetToolTip(_("Copy Password to clipboard"));
   itemBoxSizer16->Add(itemBitmapButton18, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
@@ -319,20 +322,10 @@ bool CManagePasswordPolicies::ShowToolTips()
  * Get bitmap resources
  */
 
-wxBitmap CManagePasswordPolicies::GetBitmapResource( const wxString& name )
+wxBitmap CManagePasswordPolicies::GetBitmapResource( const wxString& WXUNUSED(name) )
 {
   // Bitmap retrieval
 ////@begin CManagePasswordPolicies bitmap retrieval
-  if (name == _T("graphics/toolbar/new/copypassword.xpm"))
-  {
-    wxBitmap bitmap(copypassword_xpm);
-    return bitmap;
-  }
-  else if (name == _T("graphics/toolbar/new/copypassword_disabled.xpm"))
-  {
-    wxBitmap bitmap(copypassword_disabled_xpm);
-    return bitmap;
-  }
   return wxNullBitmap;
 ////@end CManagePasswordPolicies bitmap retrieval
 }

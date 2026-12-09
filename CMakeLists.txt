@@ -253,6 +253,76 @@ lumimaja_add_binary_resource(LUMIMAJA_GENERATED_UI_ASSETS
   "Embedding application logo from install/graphics/lumimaja.png"
 )
 
+set(LUMIMAJA_SVG_ICON_NAMES
+  case-sensitive
+  chevrons-down
+  chevrons-up
+  clipboard-x
+  eraser
+  file-plus
+  file-text
+  folder
+  folder-open
+  folder-x
+  globe
+  globe-play
+  help-circle
+  info
+  key-round
+  keyboard
+  lock
+  log-out
+  mail
+  pencil
+  plus-circle
+  save
+  search
+  settings
+  sliders-horizontal
+  sticky-note
+  trash
+  tray-closed
+  tray-locked
+  tray-unlocked
+  tree-abase
+  tree-abase-exp
+  tree-abase-warn
+  tree-alias
+  tree-entry
+  tree-entry-exp
+  tree-entry-warn
+  tree-folder
+  tree-sbase
+  tree-sbase-exp
+  tree-sbase-warn
+  tree-shortcut
+  type
+  unlock
+  user
+  x
+  yubikey
+)
+
+set(_lumimaja_svg_dir "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/wxWidgets/graphics/svg")
+set(_lumimaja_svg_deps "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenSvgCatalog.cmake")
+foreach(_svg_name IN LISTS LUMIMAJA_SVG_ICON_NAMES)
+  list(APPEND _lumimaja_svg_deps "${_lumimaja_svg_dir}/${_svg_name}.svg")
+endforeach()
+
+set(_lumimaja_svg_catalog "${CMAKE_CURRENT_BINARY_DIR}/generated/icon_svg_catalog.inc")
+add_custom_command(
+  OUTPUT "${_lumimaja_svg_catalog}"
+  COMMAND "${CMAKE_COMMAND}"
+          "-DSVG_DIR=${_lumimaja_svg_dir}"
+          "-DOUTPUT=${_lumimaja_svg_catalog}"
+          "-DSVG_NAMES=${LUMIMAJA_SVG_ICON_NAMES}"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenSvgCatalog.cmake"
+  DEPENDS ${_lumimaja_svg_deps}
+  COMMENT "Embedding vector SVG icon catalog from src/ui/wxWidgets/graphics/svg/"
+  VERBATIM
+)
+list(APPEND LUMIMAJA_GENERATED_UI_ASSETS "${_lumimaja_svg_catalog}")
+
 # ---------------------------------------------------------------------------
 # Core OBJECT library (avoids gcc-ar LTO segfault on static archives)
 # ---------------------------------------------------------------------------

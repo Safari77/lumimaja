@@ -33,22 +33,18 @@ Lumimaja is a Linux desktop password manager written in C++17 using wxWidgets 3.
 
 ## GUI Icons & Graphics Locations
 
-All in-application GUI icons are **compiled-in XPM C arrays** under `src/ui/wxWidgets/graphics/`:
+All in-application GUI icons are **DPI-scalable embedded assets** served through `src/ui/wxWidgets/IconProvider.{h,cpp}`:
 
 - **Application & window icons (HiDPI PNG):**
-  - `install/graphics/lumimaja.png` (256x256 RGBA PNG) — Embedded at build time via `cmake/GenBinaryResource.cmake` into `build/generated/lumimaja_logo_png.inc` and served through `src/ui/wxWidgets/IconProvider.{h,cpp}` (`GetAppIconBundle()` populates `PwsafeApp::m_appIcons` at 16–256 px for `passwordsafeframe.cpp`, `safecombinationentry.cpp`, and `safecombinationprompt.cpp`; `GetAppLogoBundle()` provides DPI-scaled `wxBitmapBundle` logos for `safecombinationentry.cpp`, `safecombinationprompt.cpp`, and `about.cpp`). `PwsafeApp::OnInit()` also calls `SetClassName(wxT("lumimaja"))` to match `StartupWMClass=lumimaja` / Wayland `app_id` for Linux Alt-Tab and taskbar icons.
-- **Main toolbar icons (`new/` modern and `classic/`):**
-  - `src/ui/wxWidgets/graphics/toolbar/{new,classic}/*.xpm` — Mapped in `src/ui/wxWidgets/PwsToolbarButtons.h` (also referenced by `ManagePwdPolicies.cpp` and `SystemTray.cpp`).
-- **Dragbar icons (`new/` and `classic/`):**
-  - `src/ui/wxWidgets/graphics/dragbar/{new,classic}/*.xpm` — Mapped in `src/ui/wxWidgets/PWSDragBar.cpp`.
-- **Find toolbar icons (`new/` and `classic/`):**
-  - `src/ui/wxWidgets/graphics/findtoolbar/{new,classic}/*.xpm` — Mapped in `src/ui/wxWidgets/PasswordSafeSearch.cpp`.
-- **Tree view item/status icons:**
-  - `src/ui/wxWidgets/graphics/{node,normal,normal_warn,normal_exp,alias,abase,abase_warn,abase_exp,shortcut,sbase,sbase_warn,sbase_exp}.xpm` — Loaded into the tree `wxImageList` in `src/ui/wxWidgets/PWStree.cpp`.
-- **System tray & tray menu icons:**
-  - `src/ui/wxWidgets/graphics/{tray,tray_blue,tray_white,tray_yellow,locked_tray,unlocked_tray,about,exit,lock,unlock}.xpm` — Loaded in `src/ui/wxWidgets/SystemTray.cpp`.
-- **Control-specific buttons:**
-  - `src/ui/wxWidgets/graphics/Yubikey-button.xpm` (`safecombinationentry.cpp`, `safecombinationsetup.cpp`, `safecombinationchange.cpp`, `safecombinationprompt.cpp`) and `vkbd.xpm` (`ExternalKeyboardButton.cpp`).
+  - `install/graphics/lumimaja.png` (256x256 RGBA PNG) — Embedded at build time via `cmake/GenBinaryResource.cmake` into `build/generated/lumimaja_logo_png.inc` (`GetAppIconBundle()` populates `PwsafeApp::m_appIcons` at 16–256 px for `passwordsafeframe.cpp`, `safecombinationentry.cpp`, and `safecombinationprompt.cpp`; `GetAppLogoBundle()` provides DPI-scaled `wxBitmapBundle` logos for `safecombinationentry.cpp`, `safecombinationprompt.cpp`, and `about.cpp`). `PwsafeApp::OnInit()` also calls `SetClassName(wxT("lumimaja"))` to match `StartupWMClass=lumimaja` / Wayland `app_id` for Linux Alt-Tab and taskbar icons.
+- **UI vector icons (HiDPI theme-aware SVG):**
+  - `src/ui/wxWidgets/graphics/svg/*.svg` (47 24x24 vector SVGs) — Embedded at build time via `cmake/GenSvgCatalog.cmake` into `build/generated/icon_svg_catalog.inc` and rendered on demand via `wxBitmapBundle::FromSVG()` in `IconProvider::GetIcon()`, with automatic light/dark theme color substitution (live-refreshed via `wxEVT_SYS_COLOUR_CHANGED`) and disabled tone blending:
+    - Main toolbar (`src/ui/wxWidgets/PwsToolbarButtons.h`, `passwordsafeframe.cpp`, 22 DIP).
+    - Find toolbar (`src/ui/wxWidgets/PasswordSafeSearch.cpp`, 20 DIP).
+    - Dragbar (`src/ui/wxWidgets/PWSDragBar.cpp`, `dragbar.{h,cpp}`, 20 DIP).
+    - Tree view item/status icons (`src/ui/wxWidgets/PWStree.cpp` via `wxTreeCtrl::SetImages()`, 18 DIP).
+    - System tray status & popup menu icons (`src/ui/wxWidgets/SystemTray.{h,cpp}`, 24 DIP tray / 16 DIP menu).
+    - Dialog buttons: `ManagePwdPolicies.cpp` (copy password), `ExternalKeyboardButton.cpp` (virtual keyboard), and YubiKey buttons in `safecombination{entry,prompt,setup,change}.cpp` (28x20 DIP).
 - **Linux desktop / packaging icon & desktop entry:**
   - `install/graphics/lumimaja.png` (256x256 PNG) and `install/desktop/lumimaja.desktop` (`Icon=lumimaja`, `StartupWMClass=lumimaja`) — Installed by `cmake --install` to `<prefix>/share/icons/hicolor/256x256/apps/lumimaja.png` and `<prefix>/share/applications/lumimaja.desktop` (and referenced by `install/deb/`, `install/rpm/`, and `install/slackware/`).
 

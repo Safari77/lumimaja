@@ -21,8 +21,7 @@
 #endif
 
 #include "./ExternalKeyboardButton.h"
-
-#include "./graphics/vkbd.xpm"
+#include "IconProvider.h"
 
 #ifdef __WXMSW__
 #include <wx/msw/msvcrt.h>
@@ -36,13 +35,23 @@ ExternalKeyboardButton::ExternalKeyboardButton( wxWindow* parent,
                                                 const wxValidator& validator, 
                                                 const wxString& name) : wxBitmapButton(parent, 
                                                                                        id, 
-                                                                                       wxBitmap(vkbd_xpm),
+                                                                                       IconProvider::GetIcon(IconProvider::IconId::VirtualKeyboard, IconProvider::kToolbarIconPx),
                                                                                        pos,
                                                                                        size,
                                                                                        style,
                                                                                        validator,
                                                                                        name)
 {
+  SetBitmapDisabled(IconProvider::GetIcon(IconProvider::IconId::VirtualKeyboard,
+                                          IconProvider::kToolbarIconPx,
+                                          IconProvider::IconTone::Disabled));
+  Bind(wxEVT_SYS_COLOUR_CHANGED, [this](wxSysColourChangedEvent& evt) {
+    SetBitmap(IconProvider::GetIcon(IconProvider::IconId::VirtualKeyboard, IconProvider::kToolbarIconPx));
+    SetBitmapDisabled(IconProvider::GetIcon(IconProvider::IconId::VirtualKeyboard,
+                                            IconProvider::kToolbarIconPx,
+                                            IconProvider::IconTone::Disabled));
+    evt.Skip();
+  });
   //Create an event table entry in this class for the button's id
   Connect(GetId(), wxEVT_COMMAND_BUTTON_CLICKED, wxCommandEventHandler(ExternalKeyboardButton::HandleCommandEvent));
   //hook into the button so that we actually get events

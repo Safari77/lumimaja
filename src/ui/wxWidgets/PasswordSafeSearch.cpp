@@ -17,26 +17,10 @@
 #include "passwordsafeframe.h"
 #include "wxutils.h"
 #include "AdvancedSelectionDlg.h"
+#include "IconProvider.h"
 #include "./SelectionCriteria.h"
 
 ////@begin XPM images
-#include "./graphics/findtoolbar/new/find.xpm"
-#include "./graphics/findtoolbar/new/findreport.xpm"
-#include "./graphics/findtoolbar/new/find_disabled.xpm"
-#include "./graphics/findtoolbar/new/findadvanced.xpm"
-#include "./graphics/findtoolbar/new/findcase_i.xpm"
-#include "./graphics/findtoolbar/new/findcase_s.xpm"
-#include "./graphics/findtoolbar/new/findclear.xpm"
-#include "./graphics/findtoolbar/new/findclose.xpm"
-//-- classic bitmaps...
-#include "./graphics/findtoolbar/classic/find.xpm"
-#include "./graphics/findtoolbar/classic/findreport.xpm"
-#include "./graphics/findtoolbar/classic/find_disabled.xpm"
-#include "./graphics/findtoolbar/classic/findadvanced.xpm"
-#include "./graphics/findtoolbar/classic/findcase_i.xpm"
-#include "./graphics/findtoolbar/classic/findcase_s.xpm"
-#include "./graphics/findtoolbar/classic/findclear.xpm"
-#include "./graphics/findtoolbar/classic/findclose.xpm"
 ////@end XPM images
 #include <wx/statline.h>
 #include <wx/valgen.h>
@@ -388,38 +372,27 @@ void PasswordSafeSearch::RefreshButtons(void)
   if (!m_toolbar)
     return;
 
-  static struct _SearchBarInfo{
+  struct SearchBarButtonInfo {
     int id;
-    const char** bitmap_normal;
-    const char** bitmap_disabled;
-    const char** bitmap_classic;
-    const char** bitmap_classic_disabled;
-  } SearchBarButtons[] = {
-          { ID_FIND_CLOSE,            findclose_xpm,    NULL,               classic_findclose_xpm,    NULL                      },
-          { ID_FIND_NEXT,             find_xpm,         find_disabled_xpm,  classic_find_xpm,         classic_find_disabled_xpm },
-          { ID_FIND_IGNORE_CASE,      findcase_i_xpm,   findcase_s_xpm,     classic_findcase_i_xpm,   classic_findcase_s_xpm    },
-          { ID_FIND_ADVANCED_OPTIONS, findadvanced_xpm, NULL,               classic_findadvanced_xpm, NULL                      },
-          { ID_FIND_CREATE_REPORT,    findreport_xpm,   NULL,               classic_findreport_xpm,   NULL                      },
-          { ID_FIND_CLEAR,            findclear_xpm,    NULL,               classic_findclear_xpm,    NULL                      },
+    IconProvider::IconId icon;
+  };
+  static constexpr SearchBarButtonInfo kSearchBarButtons[] = {
+      {ID_FIND_CLOSE,            IconProvider::IconId::FindClose},
+      {ID_FIND_NEXT,             IconProvider::IconId::FindNext},
+      {ID_FIND_IGNORE_CASE,      IconProvider::IconId::FindCaseSensitive},
+      {ID_FIND_ADVANCED_OPTIONS, IconProvider::IconId::FindAdvanced},
+      {ID_FIND_CREATE_REPORT,    IconProvider::IconId::FindReport},
+      {ID_FIND_CLEAR,            IconProvider::IconId::FindClear},
   };
 
-  const char** _SearchBarInfo::* bitmap_normal;
-  const char** _SearchBarInfo::* bitmap_disabled;
-
-  if (PWSprefs::GetInstance()->GetPref(PWSprefs::UseNewToolbar)) {
-    bitmap_normal = &_SearchBarInfo::bitmap_normal;
-    bitmap_disabled = &_SearchBarInfo::bitmap_normal;
+  for (const auto &btn : kSearchBarButtons) {
+    m_toolbar->SetToolNormalBitmap(
+        btn.id, IconProvider::GetIcon(btn.icon, IconProvider::kFindBarIconPx));
+    m_toolbar->SetToolDisabledBitmap(
+        btn.id, IconProvider::GetIcon(btn.icon, IconProvider::kFindBarIconPx,
+                                      IconProvider::IconTone::Disabled));
   }
-  else {
-    bitmap_normal = &_SearchBarInfo::bitmap_classic;
-    bitmap_disabled = &_SearchBarInfo::bitmap_classic_disabled;
-  }
-
-  for (size_t idx = 0; idx < NumberOf(SearchBarButtons); ++idx) {
-    m_toolbar->SetToolNormalBitmap(SearchBarButtons[idx].id, wxBitmap(SearchBarButtons[idx].*bitmap_normal));
-    if (SearchBarButtons[idx].*bitmap_disabled)
-      m_toolbar->SetToolDisabledBitmap(SearchBarButtons[idx].id, wxBitmap(SearchBarButtons[idx].*bitmap_disabled));
-  }
+  m_toolbar->Refresh();
 }
 
 /**
@@ -456,20 +429,28 @@ void PasswordSafeSearch::CreateSearchBar()
   wxBoxSizer *panelSizer = new wxBoxSizer(wxVERTICAL);
   panel->SetSizer(panelSizer);
   m_toolbar = new wxToolBar(panel, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE | wxTB_BOTTOM | wxTB_HORIZONTAL,  wxT("SearchBar"));
+  m_toolbar->SetToolBitmapSize(wxSize(IconProvider::kFindBarIconPx, IconProvider::kFindBarIconPx));
   panelSizer->Add(m_toolbar, wxSizerFlags().Proportion(1).Expand());
 
-  m_toolbar->AddTool(ID_FIND_CLOSE, wxT(""), wxBitmap(findclose_xpm), wxNullBitmap, wxITEM_NORMAL, _("Close SearchBar"));
+  const auto iconNormal = [](IconProvider::IconId id) {
+    return IconProvider::GetIcon(id, IconProvider::kFindBarIconPx);
+  };
+  const auto iconDisabled = [](IconProvider::IconId id) {
+    return IconProvider::GetIcon(id, IconProvider::kFindBarIconPx, IconProvider::IconTone::Disabled);
+  };
+
+  m_toolbar->AddTool(ID_FIND_CLOSE, wxT(""), iconNormal(IconProvider::IconId::FindClose), iconDisabled(IconProvider::IconId::FindClose), wxITEM_NORMAL, _("Close SearchBar"));
   wxSize srchCtrlSize(m_parentFrame->GetSize().GetWidth()/5, wxDefaultSize.GetHeight());
   wxSearchCtrl* srchCtrl = new wxSearchCtrl(m_toolbar, ID_FIND_EDITBOX, wxEmptyString, wxDefaultPosition, srchCtrlSize, wxTE_PROCESS_ENTER);
   srchCtrl->ShowCancelButton(true);
   srchCtrl->ShowSearchButton(true);
 
   m_toolbar->AddControl(srchCtrl);
-  m_toolbar->AddTool(ID_FIND_NEXT, wxT(""), wxBitmap(find_xpm), wxBitmap(find_disabled_xpm), wxITEM_NORMAL, _("Find Next"));
-  m_toolbar->AddCheckTool(ID_FIND_IGNORE_CASE, wxT(""), wxBitmap(findcase_i_xpm), wxBitmap(findcase_s_xpm), _("Case Insensitive Search"));
-  m_toolbar->AddTool(ID_FIND_ADVANCED_OPTIONS, wxT(""), wxBitmap(findadvanced_xpm), wxNullBitmap, wxITEM_CHECK, _("Advanced Find Options"));
-  m_toolbar->AddTool(ID_FIND_CREATE_REPORT, wxT(""), wxBitmap(findreport_xpm), wxNullBitmap, wxITEM_NORMAL, _("Create report of previous Find search"));
-  m_toolbar->AddTool(ID_FIND_CLEAR, wxT(""), wxBitmap(findclear_xpm), wxNullBitmap, wxITEM_NORMAL, _("Clear Find"));
+  m_toolbar->AddTool(ID_FIND_NEXT, wxT(""), iconNormal(IconProvider::IconId::FindNext), iconDisabled(IconProvider::IconId::FindNext), wxITEM_NORMAL, _("Find Next"));
+  m_toolbar->AddCheckTool(ID_FIND_IGNORE_CASE, wxT(""), iconNormal(IconProvider::IconId::FindCaseSensitive), iconDisabled(IconProvider::IconId::FindCaseSensitive), _("Case Sensitive Search"));
+  m_toolbar->AddTool(ID_FIND_ADVANCED_OPTIONS, wxT(""), iconNormal(IconProvider::IconId::FindAdvanced), iconDisabled(IconProvider::IconId::FindAdvanced), wxITEM_CHECK, _("Advanced Find Options"));
+  m_toolbar->AddTool(ID_FIND_CREATE_REPORT, wxT(""), iconNormal(IconProvider::IconId::FindReport), iconDisabled(IconProvider::IconId::FindReport), wxITEM_NORMAL, _("Create report of previous Find search"));
+  m_toolbar->AddTool(ID_FIND_CLEAR, wxT(""), iconNormal(IconProvider::IconId::FindClear), iconDisabled(IconProvider::IconId::FindClear), wxITEM_NORMAL, _("Clear Find"));
   m_toolbar->AddControl(new wxStaticText(m_toolbar, ID_FIND_STATUS_AREA, wxEmptyString, wxDefaultPosition, srchCtrlSize.Scale(3,1), wxTE_READONLY));
 
   RefreshButtons();

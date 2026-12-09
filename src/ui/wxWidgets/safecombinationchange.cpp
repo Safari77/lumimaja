@@ -24,6 +24,7 @@
 #include "SafeCombinationCtrl.h"
 ////@end includes
 
+#include "IconProvider.h"
 #include "safecombinationchange.h"
 #include "ThemeManager.h"
 #include "core/PWCharPool.h" // for CheckPassword()
@@ -33,13 +34,6 @@
 
 #ifdef __WXMSW__
 #include <wx/msw/msvcrt.h>
-#endif
-
-#ifndef NO_YUBI
-////@begin XPM images
-#include "graphics/Yubikey-button.xpm"
-////@end XPM images
-
 #endif
 
 /*!
@@ -180,8 +174,14 @@ void CSafeCombinationChange::CreateControls()
   itemFlexGridSizer4->Add(m_oldPasswdEntry, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
 #ifndef NO_YUBI
-  m_YubiBtn = new wxBitmapButton( itemDialog1, ID_YUBIBTN, itemDialog1->GetBitmapResource(wxT("graphics/Yubikey-button.xpm")), wxDefaultPosition, itemDialog1->ConvertDialogToPixels(wxSize(40, 15)), wxBU_AUTODRAW );
-  itemFlexGridSizer4->Add(m_YubiBtn, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxLEFT|wxRIGHT|wxBOTTOM|wxSHAPED, 5);
+  m_YubiBtn = new wxBitmapButton(
+      itemDialog1, ID_YUBIBTN,
+      IconProvider::GetIcon(IconProvider::IconId::YubiKey, wxSize(28, 20)),
+      wxDefaultPosition, wxDefaultSize, wxBU_AUTODRAW);
+  m_YubiBtn->SetBitmapDisabled(
+      IconProvider::GetIcon(IconProvider::IconId::YubiKey, wxSize(28, 20),
+                            IconProvider::IconTone::Disabled));
+  itemFlexGridSizer4->Add(m_YubiBtn, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxLEFT|wxRIGHT|wxBOTTOM, 5);
 #endif
 
   wxStaticText* itemStaticText8 = new wxStaticText( itemDialog1, wxID_STATIC, _("New safe combination:"), wxDefaultPosition, wxDefaultSize, wxALIGN_RIGHT );
@@ -191,8 +191,14 @@ void CSafeCombinationChange::CreateControls()
   itemFlexGridSizer4->Add(m_newPasswdEntry, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
 #ifndef NO_YUBI
-  m_YubiBtn2 = new wxBitmapButton( itemDialog1, ID_YUBIBTN2, itemDialog1->GetBitmapResource(wxT("graphics/Yubikey-button.xpm")), wxDefaultPosition, itemDialog1->ConvertDialogToPixels(wxSize(40, 15)), wxBU_AUTODRAW );
-  itemFlexGridSizer4->Add(m_YubiBtn2, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxLEFT|wxRIGHT|wxBOTTOM|wxSHAPED, 5);
+  m_YubiBtn2 = new wxBitmapButton(
+      itemDialog1, ID_YUBIBTN2,
+      IconProvider::GetIcon(IconProvider::IconId::YubiKey, wxSize(28, 20)),
+      wxDefaultPosition, wxDefaultSize, wxBU_AUTODRAW);
+  m_YubiBtn2->SetBitmapDisabled(
+      IconProvider::GetIcon(IconProvider::IconId::YubiKey, wxSize(28, 20),
+                            IconProvider::IconTone::Disabled));
+  itemFlexGridSizer4->Add(m_YubiBtn2, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxLEFT|wxRIGHT|wxBOTTOM, 5);
 #endif
 
   wxStaticText* itemStaticText11 = new wxStaticText( itemDialog1, wxID_STATIC, _("Confirmation:"), wxDefaultPosition, wxDefaultSize, wxALIGN_RIGHT );
@@ -241,15 +247,10 @@ bool CSafeCombinationChange::ShowToolTips()
  */
 
 #ifndef NO_YUBI
-wxBitmap CSafeCombinationChange::GetBitmapResource( const wxString& name )
+wxBitmap CSafeCombinationChange::GetBitmapResource( const wxString& WXUNUSED(name) )
 {
   // Bitmap retrieval
 ////@begin CSafeCombinationChange bitmap retrieval
-  if (name == _T("graphics/Yubikey-button.xpm"))
-  {
-    wxBitmap bitmap(Yubikey_button_xpm);
-    return bitmap;
-  }
   return wxNullBitmap;
 ////@end CSafeCombinationChange bitmap retrieval
 }

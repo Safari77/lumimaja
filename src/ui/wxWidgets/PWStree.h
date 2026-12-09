@@ -74,6 +74,9 @@ public:
   /// Creates the controls and sizers
   void CreateControls();
 
+  /// Populates or refreshes HiDPI theme-aware tree item images
+  void RefreshImages();
+
 ////@begin PWSTreeCtrl event handler declarations
 
   /// wxEVT_COMMAND_TREE_ITEM_ACTIVATED event handler for ID_TREECTRL

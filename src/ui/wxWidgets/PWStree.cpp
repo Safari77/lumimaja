@@ -21,11 +21,11 @@
 #endif
 
 ////@begin includes
-#include "wx/imaglist.h"
 ////@end includes
 #include <utility> // for make_pair
 #include <vector>
 
+#include "IconProvider.h"
 #include "PWStree.h"
 #include "passwordsafeframe.h" // for DispatchDblClickAction()
 #include "core/PWSprefs.h"
@@ -39,18 +39,6 @@
 
 ////@begin XPM images
 ////@end XPM images
-#include "./graphics/abase_exp.xpm"
-#include "./graphics/abase_warn.xpm"
-#include "./graphics/abase.xpm"
-#include "./graphics/alias.xpm"
-#include "./graphics/node.xpm"
-#include "./graphics/normal_exp.xpm"
-#include "./graphics/normal_warn.xpm"
-#include "./graphics/normal.xpm"
-#include "./graphics/sbase_exp.xpm"
-#include "./graphics/sbase_warn.xpm"
-#include "./graphics/sbase.xpm"
-#include "./graphics/shortcut.xpm"
 
 using pws_os::CUUID;
 
@@ -191,26 +179,33 @@ void PWSTreeCtrl::CreateControls()
 {
 ////@begin PWSTreeCtrl content construction
 ////@end PWSTreeCtrl content construction
-  const char **xpmList[] = {
-    abase_exp_xpm,    // 0
-    abase_warn_xpm,   // 1
-    abase_xpm,        // 2
-    alias_xpm,        // 3
-    node_xpm,         // 4
-    normal_exp_xpm,   // 5
-    normal_warn_xpm,  // 6
-    normal_xpm,       // 7
-    sbase_exp_xpm,    // 8
-    sbase_warn_xpm,   // 9
-    sbase_xpm,        // 10
-    shortcut_xpm,     // 11
-  };
-  const int Nimages = sizeof(xpmList)/sizeof(xpmList[0]);
+  RefreshImages();
+}
 
-  wxImageList *iList = new wxImageList(13, 13, true, Nimages);
-  for (int i = 0; i < Nimages; i++)
-    iList->Add(wxBitmap(xpmList[i]));
-  AssignImageList(iList);
+void PWSTreeCtrl::RefreshImages()
+{
+  // Order must match the ABASE_EXP_II .. SHORTCUT_II enum indices above.
+  static constexpr IconProvider::IconId kTreeIcons[] = {
+      IconProvider::IconId::TreeAliasBaseExpired,    // 0: ABASE_EXP_II
+      IconProvider::IconId::TreeAliasBaseWarn,       // 1: ABASE_WARN_II
+      IconProvider::IconId::TreeAliasBase,           // 2: ABASE_II
+      IconProvider::IconId::TreeAlias,               // 3: ALIAS_II
+      IconProvider::IconId::TreeFolder,              // 4: NODE_II
+      IconProvider::IconId::TreeEntryExpired,        // 5: NORMAL_EXP_II
+      IconProvider::IconId::TreeEntryWarn,           // 6: NORMAL_WARN_II
+      IconProvider::IconId::TreeEntry,               // 7: NORMAL_II
+      IconProvider::IconId::TreeShortcutBaseExpired, // 8: SBASE_EXP_II
+      IconProvider::IconId::TreeShortcutBaseWarn,    // 9: SBASE_WARN_II
+      IconProvider::IconId::TreeShortcutBase,        // 10: SBASE_II
+      IconProvider::IconId::TreeShortcut,            // 11: SHORTCUT_II
+  };
+
+  wxVector<wxBitmapBundle> images;
+  images.reserve(sizeof(kTreeIcons) / sizeof(kTreeIcons[0]));
+  for (const IconProvider::IconId id : kTreeIcons) {
+    images.push_back(IconProvider::GetIcon(id, IconProvider::kTreeIconPx));
+  }
+  SetImages(images);
 }
 
 bool PWSTreeCtrl::ItemIsGroup(const wxTreeItemId& item) const

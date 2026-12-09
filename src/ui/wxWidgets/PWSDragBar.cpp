@@ -21,6 +21,7 @@
 #endif
 
 ////@begin includes
+#include "IconProvider.h"
 #include "PWSDragBar.h"
 #include "passwordsafeframe.h"
 #include "../../os/pws_tchar.h"
@@ -34,64 +35,25 @@
 #endif
 
 ////@begin XPM images
-#include "./graphics/dragbar/new/Email.xpm"
-#include "./graphics/dragbar/new/EmailX.xpm"
-#include "./graphics/dragbar/new/Group.xpm"
-#include "./graphics/dragbar/new/GroupX.xpm"
-#include "./graphics/dragbar/new/Notes.xpm"
-#include "./graphics/dragbar/new/NotesX.xpm"
-#include "./graphics/dragbar/new/Password.xpm"
-#include "./graphics/dragbar/new/PasswordX.xpm"
-#include "./graphics/dragbar/new/Title.xpm"
-#include "./graphics/dragbar/new/TitleX.xpm"
-#include "./graphics/dragbar/new/URL.xpm"
-#include "./graphics/dragbar/new/URLX.xpm"
-#include "./graphics/dragbar/new/User.xpm"
-#include "./graphics/dragbar/new/UserX.xpm"
-//-- classic bitmaps...
-#include "./graphics/dragbar/classic/email.xpm"
-#include "./graphics/dragbar/classic/emailx.xpm"
-#include "./graphics/dragbar/classic/Group.xpm"
-#include "./graphics/dragbar/classic/GroupX.xpm"
-#include "./graphics/dragbar/classic/Notes.xpm"
-#include "./graphics/dragbar/classic/NotesX.xpm"
-#include "./graphics/dragbar/classic/Password.xpm"
-#include "./graphics/dragbar/classic/PasswordX.xpm"
-#include "./graphics/dragbar/classic/Title.xpm"
-#include "./graphics/dragbar/classic/TitleX.xpm"
-#include "./graphics/dragbar/classic/URL.xpm"
-#include "./graphics/dragbar/classic/URLX.xpm"
-#include "./graphics/dragbar/classic/User.xpm"
-#include "./graphics/dragbar/classic/UserX.xpm"
-
 ////@end XPM images
 
 IMPLEMENT_CLASS( PWSDragBar, CDragBar )
 
 enum { DRAGBAR_TOOLID_BASE = 100 };
 
-#define PWS_TOOLINFO(t, f) {  wxSTRINGIZE_T(t),                                       \
-                              wxCONCAT(t, _xpm),                                      \
-                              wxCONCAT(t, X_xpm),                                     \
-                              wxCONCAT(wxCONCAT(classic_, t), _xpm),                  \
-                              wxCONCAT(wxCONCAT(classic_, t), X_xpm),                 \
-                              CItemData::f  }
-
 struct _DragbarElementInfo {
   const TCHAR* name;
-  const char** bitmap;
-  const char** bitmap_disabled;
-  const char** classic_bitmap;
-  const char** classic_bitmap_disabled;
+  IconProvider::IconId icon;
   CItemData::FieldType ft;
-} DragbarElements[] = { PWS_TOOLINFO(Group,     GROUP), 
-                        PWS_TOOLINFO(Title,     TITLE), 
-                        PWS_TOOLINFO(User,      USER), 
-                        PWS_TOOLINFO(Password,  PASSWORD), 
-                        PWS_TOOLINFO(Notes,     NOTES), 
-                        PWS_TOOLINFO(URL,       URL), 
-                        PWS_TOOLINFO(Email,     EMAIL)
-                      };
+} DragbarElements[] = {
+    {_T("Group"),    IconProvider::IconId::DragGroup,    CItemData::GROUP},
+    {_T("Title"),    IconProvider::IconId::DragTitle,    CItemData::TITLE},
+    {_T("User"),     IconProvider::IconId::CopyUser,     CItemData::USER},
+    {_T("Password"), IconProvider::IconId::CopyPassword, CItemData::PASSWORD},
+    {_T("Notes"),    IconProvider::IconId::CopyNotes,    CItemData::NOTES},
+    {_T("URL"),      IconProvider::IconId::BrowseUrl,    CItemData::URL},
+    {_T("Email"),    IconProvider::IconId::SendEmail,    CItemData::EMAIL},
+};
 
 PWSDragBar::PWSDragBar(PasswordSafeFrame* frame) : CDragBar(frame, this), m_frame(frame)
 {
@@ -100,26 +62,24 @@ PWSDragBar::PWSDragBar(PasswordSafeFrame* frame) : CDragBar(frame, this), m_fram
 
 void PWSDragBar::RefreshButtons()
 {
-  const bool newButtons = PWSprefs::GetInstance()->GetPref(PWSprefs::UseNewToolbar);
-
-#define BTN newButtons? wxBitmap(DragbarElements[idx].bitmap) : wxBitmap(DragbarElements[idx].classic_bitmap)
-#define BTN_DISABLED newButtons? wxBitmap(DragbarElements[idx].bitmap_disabled): wxBitmap(DragbarElements[idx].classic_bitmap_disabled)
-
-  if (GetToolsCount() == 0) {  //being created?
+  if (GetToolsCount() == 0) {
     for (int idx = 0; size_t(idx) < NumberOf(DragbarElements); ++idx) {
-      AddTool(idx + DRAGBAR_TOOLID_BASE, BTN,
-                wxString(_("Drag this image onto another window to paste the '"))
-                        << DragbarElements[idx].name << _("' field."), BTN_DISABLED );
+      AddTool(idx + DRAGBAR_TOOLID_BASE,
+              IconProvider::GetIcon(DragbarElements[idx].icon, IconProvider::kDragBarIconPx),
+              wxString(_("Drag this image onto another window to paste the '"))
+                  << DragbarElements[idx].name << _("' field."),
+              IconProvider::GetIcon(DragbarElements[idx].icon, IconProvider::kDragBarIconPx,
+                                    IconProvider::IconTone::Disabled));
+    }
+  } else {
+    for (int idx = 0; size_t(idx) < NumberOf(DragbarElements); ++idx) {
+      SetToolBitmaps(
+          idx + DRAGBAR_TOOLID_BASE,
+          IconProvider::GetIcon(DragbarElements[idx].icon, IconProvider::kDragBarIconPx),
+          IconProvider::GetIcon(DragbarElements[idx].icon, IconProvider::kDragBarIconPx,
+                                IconProvider::IconTone::Disabled));
     }
   }
-  else {
-    for (int idx = 0; size_t(idx) < NumberOf(DragbarElements); ++idx) {
-      SetToolBitmaps(idx + DRAGBAR_TOOLID_BASE, BTN, BTN_DISABLED);
-    }
-  }
-
-#undef BTN
-#undef BTN_DISABLED
 }
 
 PWSDragBar::~PWSDragBar()

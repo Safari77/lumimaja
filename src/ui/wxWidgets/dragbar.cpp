@@ -49,7 +49,7 @@ IMPLEMENT_CLASS( CDragBar, wxControl )
 CDragBar::CDragBar(wxFrame* parent, IDragSourceTextProvider* provider, 
                                 wxOrientation orient /*= wxHORIZONTAL*/) : 
                                                 wxControl(parent, wxID_ANY), 
-                                                m_margins(5, 3),
+                                                m_margins(8, 5),
                                                 m_orientation(orient),
                                                 m_bmpWidth(0),
                                                 m_bmpHeight(0),
@@ -97,25 +97,27 @@ void CDragBar::OnLeftDown(wxMouseEvent& evt)
   }
 }
 
-void CDragBar::AddTool(int id, const wxBitmap& bmp, const wxString& tooltip /*= wxEmptyString*/, 
-                                    const wxBitmap& bmpDisabled /*= wxNullBitmap*/)
+void CDragBar::AddTool(int id, const wxBitmapBundle& bmp, const wxString& tooltip /*= wxEmptyString*/, 
+                                    const wxBitmapBundle& bmpDisabled /*= wxBitmapBundle()*/)
 {
-  //all bitmaps must be same size
+  const wxSize logicalSize = bmp.GetDefaultSize();
+  // all bitmaps must share the same logical DIP size
   if (m_bmpWidth == 0)
-    m_bmpWidth = bmp.GetWidth();
+    m_bmpWidth = logicalSize.GetWidth();
   else {
-    wxASSERT(m_bmpWidth == bmp.GetWidth());
+    wxASSERT(m_bmpWidth == logicalSize.GetWidth());
   }
   
   if (m_bmpHeight == 0)
-    m_bmpHeight = bmp.GetHeight();
+    m_bmpHeight = logicalSize.GetHeight();
   else {
-    wxASSERT(m_bmpHeight == bmp.GetHeight());
+    wxASSERT(m_bmpHeight == logicalSize.GetHeight());
   }
   
   if (bmpDisabled.IsOk()) {
-    wxASSERT(m_bmpWidth == bmpDisabled.GetWidth());
-    wxASSERT(m_bmpHeight == bmpDisabled.GetHeight());
+    const wxSize disabledSize = bmpDisabled.GetDefaultSize();
+    wxASSERT(m_bmpWidth == disabledSize.GetWidth());
+    wxASSERT(m_bmpHeight == disabledSize.GetHeight());
   }
   
   DragBarItem item;
@@ -130,13 +132,16 @@ void CDragBar::AddTool(int id, const wxBitmap& bmp, const wxString& tooltip /*= 
 
 int CDragBar::FindToolFromCoords(const wxPoint& pt)
 {
+  if (m_items.IsEmpty() || pt.x < 0 || pt.y < 0)
+    return -1;
+
   int idx = -1;
   
   switch(m_orientation) {
     case wxHORIZONTAL:
     {
       int w = m_bmpWidth + m_margins.GetWidth();
-      if ((pt.x % w) < m_margins.GetWidth())
+      if (w <= 0 || (pt.x % w) < m_margins.GetWidth())
         return -1;
       else
         idx = pt.x/w;
@@ -146,7 +151,7 @@ int CDragBar::FindToolFromCoords(const wxPoint& pt)
     case wxVERTICAL:
     {
       int h = m_bmpHeight + m_margins.GetHeight();
-      if ((pt.y % h) < m_margins.GetHeight())
+      if (h <= 0 || (pt.y % h) < m_margins.GetHeight())
         return -1;
       else
         idx = pt.y/h;
@@ -207,18 +212,17 @@ void CDragBar::OnPaint(wxPaintEvent& /*evt*/)
   dc.SetPen(shadow);
   
   //draw a shadow along the bottom or the right edge, depending on orientation
-  wxRect rcWin = GetRect(); //draw along the entire window rect, since clipping rect is always (0, 0, -1, -1)
+  wxRect rcWin = GetClientRect();
   if (m_orientation == wxHORIZONTAL)
     dc.DrawLine(rcWin.GetBottomLeft(), rcWin.GetBottomRight());
   else
     dc.DrawLine(rcWin.GetTopRight(), rcWin.GetBottomRight());
 
-  //remove the shadown pen
+  //remove the shadow pen
   dc.SetPen(wxNullPen);
   
   wxRect rc;
   dc.GetClippingBox(rc);
-  //wxLogDebug(wxT("Clipping box = [(%d, %d) (%d %d)]"), rc.GetLeft(), rc.GetTop(), rc.GetRight(), rc.GetBottom());
   
   wxSize range = GetInvalidatedIconRange(rc);
   
@@ -226,14 +230,15 @@ void CDragBar::OnPaint(wxPaintEvent& /*evt*/)
   wxASSERT(range.y == -1 || (range.y >= range.x && size_t(range.y) < m_items.size()));
 
   if (range.x >= 0) {
-    //wxLogDebug(wxT("Painting dragbar icons %d - %d"), range.x + 1, range.y + 1);
     for (int idx = range.x; idx <= range.y; ++idx) {
-      dc.DrawBitmap(m_items[idx].enabled? m_items[idx].bmp : m_items[idx].bmpDisabled, 
-                          GetToolX(idx), GetToolY(idx), true);
+      const wxBitmapBundle& bundle = (m_items[idx].enabled || !m_items[idx].bmpDisabled.IsOk())
+                                         ? m_items[idx].bmp
+                                         : m_items[idx].bmpDisabled;
+      const wxBitmap bmp = bundle.GetBitmapFor(this);
+      if (bmp.IsOk()) {
+        dc.DrawBitmap(bmp, GetToolX(idx), GetToolY(idx), true);
+      }
     }
-  }
-  else {
-    //wxLogDebug(wxT("all dragbar icons valid"));
   }
   
 }
@@ -294,7 +299,7 @@ void CDragBar::OnUpdateUI(wxUpdateUIEvent& evt)
   }
 }
 
-void CDragBar::SetToolBitmaps(int id, const wxBitmap& bmp, const wxBitmap& bmpDisabled /*= wxNullBitmap*/)
+void CDragBar::SetToolBitmaps(int id, const wxBitmapBundle& bmp, const wxBitmapBundle& bmpDisabled /*= wxBitmapBundle()*/)
 {
   for (size_t idx = 0; idx < m_items.size(); ++idx) {
     if (m_items[idx].id == id) {
