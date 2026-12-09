@@ -13,6 +13,12 @@ To change compiler:
   To use clang-analyzer, also do "scan-build --use-cc=clang --use-c++=clang++ make -j4"
   instead of "make -j4" (example for Fedora 29).
 
+Run clang-tidy static analysis (uses build/compile_commands.json and .clang-tidy):
+  Single file:
+    clang-tidy -p build src/core/PWSfileV3.cpp
+  All first-party sources (excluding vendored argon2, pugixml, and utf8proc):
+    run-clang-tidy -p build -quiet '(^|/)src/(core/(?!(argon2|pugixml)/|utf8proc\.c$)|os/|ui/|test/)'
+
 Check if release binary is hardened as expected:
   checksec --file=build/lumimaja
 

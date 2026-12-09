@@ -352,7 +352,7 @@ void CompareDlg::DoCompare(wxCommandEvent& /*evt*/)
                                           &sections[idx].cd->data,
                                           sections[idx].useComparisonSafe? m_otherCore: m_currentCore,
                                           sections[idx].useComparisonSafe? &st_CompareData::uuid1: &st_CompareData::uuid0,
-                                          sections[idx].useComparisonSafe? ComparisonBackgroundColor: CurrentBackgroundColor);
+                                          sections[idx].useComparisonSafe? GetComparisonBackgroundColor(): GetCurrentBackgroundColor());
     }
     sections[idx].cd->grid->SetTable(table, true, wxGrid::wxGridSelectRows);
     wxCollapsiblePane* pane = sections[idx].cd->pane;

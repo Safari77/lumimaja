@@ -61,7 +61,7 @@ wxBitmap QRCodeBitmap( const StringX &data )
 	auto qr2xbmp = [&qc, scale](int line) {
 		vector<char> pixels(qc->width*scale/8);
 		auto fill_index = pixels.begin();
-		auto from = qc->data + line*qc->width;
+		auto from = qc->data + static_cast<ptrdiff_t>(line) * qc->width;
 		auto to = from + qc->width;
 		std::for_each(from, to, [&](char byte) {
 			const auto bytesToFill = scale/8;

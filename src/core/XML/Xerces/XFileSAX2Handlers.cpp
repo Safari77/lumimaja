@@ -106,7 +106,6 @@ void XFileSAX2Handlers::startElement(const XMLCh* const /* uri */,
     default:
       break;
   }
-  return;
 }
 
 void XFileSAX2Handlers::characters(const XMLCh* const chars, const XMLSize_t length)
@@ -145,8 +144,6 @@ void XFileSAX2Handlers::endElement(const XMLCh* const /* uri */,
       m_numEntries++;
     return;
   }
-
-  StringX buffer(_T(""));
 
   st_file_element_data edata;
   m_pValidator->GetElementInfo(qname, edata);

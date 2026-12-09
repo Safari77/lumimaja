@@ -91,7 +91,8 @@ bool CReport::SaveToDisk()
   Format(m_cs_filename, IDSC_REPORTFILENAME,
          drive.c_str(), dir.c_str(), m_tcAction.c_str());
 
-  if ((fd = pws_os::FOpen(m_cs_filename, _T("a+b"))) == NULL) {
+  fd = pws_os::FOpen(m_cs_filename, _T("a+b"));
+  if (fd == NULL) {
     pws_os::IssueError(_T("StartReport: Opening log file"));
     return false;
   }
@@ -150,7 +151,8 @@ bool CReport::SaveToDisk()
       pws_os::RenameFile(cs_out, m_cs_filename);
 
       // Re-open file
-      if ((fd = pws_os::FOpen(m_cs_filename, _S("ab"))) == NULL) {
+      fd = pws_os::FOpen(m_cs_filename, _S("ab"));
+      if (fd == NULL) {
         pws_os::IssueError(_T("StartReport: Opening log file"));
         return false;
       }

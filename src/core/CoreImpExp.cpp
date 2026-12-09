@@ -671,7 +671,6 @@ int PWScore::WriteXMLFile(const StringX &filename,
   }
 
   if (bStartComment) {
-    bStartComment = false;
     ofs << " --> " << endl;
     ofs << endl;
   }
@@ -966,8 +965,7 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
     LoadAString(strError, IDSC_IMPORTPSWDNOCOLS);
     rpt.WriteLine(strError);
     return FAILURE;
-  } else
-  if (i_Offset[PASSWORD] == -1 || i_Offset[GROUPTITLE] == -1) {
+  } else if (i_Offset[PASSWORD] == -1 || i_Offset[GROUPTITLE] == -1) {
     LoadAString(strError, IDSC_IMPORTMISSINGCOLS);
     rpt.WriteLine(strError);
     return FAILURE;
@@ -1578,7 +1576,6 @@ int PWScore::ImportKeePassV1TXTFile(const StringX &filename,
     temp = linebuf.substr(linebuf.find("[") + 1, linebuf.rfind("]") - 1).c_str();
     conv.FromUTF8(reinterpret_cast<const unsigned char *>(temp.c_str()),  temp.length(), sx_title);
 
-    bool bTitleFound(false);
     for (;;) {
       streamoff currentpos = iss.tellg();
       getline(iss, linebuf, '\n');
@@ -1594,7 +1591,6 @@ int PWScore::ImportKeePassV1TXTFile(const StringX &filename,
       if (*(linebuf.begin()) == '[' && *(linebuf.end() - 1) == ']') {
         // Ooops - go back
         iss.seekg(currentpos);
-        bTitleFound = true;
         break;
       }
 
@@ -1734,9 +1730,6 @@ int PWScore::ImportKeePassV1TXTFile(const StringX &filename,
           linebuf.substr(0, 6)  == "Icon: ") {
         continue;
       }
-
-      if (bTitleFound)
-        break;
     }
 
     // set up the group tree
@@ -1845,24 +1838,12 @@ void ProcessKeePassCSVLine(const string &linebuf, std::vector<StringX> &tokens)
         item += '\n'; // Write escaped symbol
       else
         item += linebuf[i]; // Write escaped symbol
-    }
-    else
-    if (!bInField && ch == ',' && linebuf[i + 1] == ',') {
+    } else if (!bInField && ch == ',' &&
+               (linebuf[i + 1] == ',' || linebuf[i + 1] == '\r' ||
+                linebuf[i + 1] == '\n')) {
       conv.FromUTF8(reinterpret_cast<const unsigned char *>(item.c_str()), item.length(), sxdata);
       tokens.push_back(sxdata); item.clear(); sxdata = _T("");
-    }
-    else
-    if (!bInField && ch == ',' && linebuf[i + 1] == '\r') {
-      conv.FromUTF8(reinterpret_cast<const unsigned char *>(item.c_str()), item.length(), sxdata);
-      tokens.push_back(sxdata); item.clear(); sxdata = _T("");
-    }
-    else
-    if (!bInField && ch == ',' && linebuf[i + 1] == '\n') {
-      conv.FromUTF8(reinterpret_cast<const unsigned char *>(item.c_str()), item.length(), sxdata);
-      tokens.push_back(sxdata); item.clear(); sxdata = _T("");
-    }
-    else
-    if (ch == '\"') {
+    } else if (ch == '\"') {
       if (bInField) {
         conv.FromUTF8(reinterpret_cast<const unsigned char *>(item.c_str()), item.length(), sxdata);
         tokens.push_back(sxdata); item.clear(); sxdata = _T("");

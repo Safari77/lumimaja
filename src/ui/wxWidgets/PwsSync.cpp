@@ -269,12 +269,6 @@ PwsSyncWizard::~PwsSyncWizard()
 
 void PwsSyncWizard::OnWizardPageChanging(wxWizardEvent& evt)
 {
-  if (evt.GetDirection()) {
-    ;//wxMessageBox(wxT("In wizard: Going forward"));
-  }
-  else {
-    ;//wxMessageBox(wxT("In wizard: Going backward"));
-  }
   SyncWizardPage* page = wxDynamicCast(evt.GetPage(), SyncWizardPage);
   wxCHECK_RET(page, wxT("Wizard pages in Sync wizard not derived from SyncWizardPage"));
   page->SaveData(m_syncData);
@@ -666,7 +660,7 @@ void SyncStatusPage::Synchronize(PWScore* currentCore, const PWScore *otherCore)
   for (otherPos = otherCore->GetEntryIter();
        otherPos != otherCore->GetEntryEndIter();
        otherPos++) {
-    CItemData otherItem = otherCore->GetEntry(otherPos);
+    const CItemData &otherItem = otherCore->GetEntry(otherPos);
     CItemData::EntryType et = otherItem.GetEntryType();
 
     const size_t currentIndex = std::distance(otherCore->GetEntryIter(), otherPos);

@@ -306,5 +306,5 @@ void CDragBar::SetToolBitmaps(int id, const wxBitmap& bmp, const wxBitmap& bmpDi
   }
 }
 
-#include <wx/arrimpl.cpp>
+#include <wx/arrimpl.cpp> // NOLINT(bugprone-suspicious-include) -- required by WX_DEFINE_OBJARRAY
 WX_DEFINE_OBJARRAY(DragBarItemsArray)

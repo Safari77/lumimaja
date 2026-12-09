@@ -142,7 +142,7 @@ PWSfileV3::Argon2Runner &GetArgon2RunnerStorage()
 
 PWSfileV3::Argon2Runner GetArgon2Runner()
 {
-  std::lock_guard<std::mutex> lock(GetArgon2RunnerMutex());
+  std::scoped_lock<std::mutex> lock(GetArgon2RunnerMutex());
   return GetArgon2RunnerStorage();
 }
 
@@ -150,7 +150,7 @@ PWSfileV3::Argon2Runner GetArgon2Runner()
 
 void PWSfileV3::SetArgon2Runner(Argon2Runner runner)
 {
-  std::lock_guard<std::mutex> lock(GetArgon2RunnerMutex());
+  std::scoped_lock<std::mutex> lock(GetArgon2RunnerMutex());
   GetArgon2RunnerStorage() = std::move(runner);
 }
 
@@ -161,7 +161,7 @@ uint32 PWSfileV3::GetMaxTotalRamArgon2MemKiB()
     return MAX_HASH_MEM_KIB;
   }
   const uint64_t cap = std::min<uint64_t>(PercentOfKiB(totalKiB, 85), MAX_HASH_MEM_KIB);
-  return static_cast<uint32>(std::max<uint64_t>(cap, ARGON2_MIN_MEMORY));
+  return static_cast<uint32>(std::max<uint64_t>(cap, static_cast<uint64_t>(ARGON2_MIN_MEMORY)));
 }
 
 uint32 PWSfileV3::GetMaxAllowedArgon2MemKiB()
@@ -650,68 +650,57 @@ int PWSfileV3::WriteHeader()
   }
 
   if (!m_MapPSWDPLC.empty()) {
-    size_t numPols = m_MapPSWDPLC.size();
+    const size_t numPols = std::min<size_t>(m_MapPSWDPLC.size(), 255); // Do not exceed a single byte
 
-    if (numPols > 255)
-      numPols = 255;  // Do not exceed a single byte
+    std::vector<unsigned char> buf;
+    buf.push_back(static_cast<unsigned char>(numPols));
 
-    // Quick iteration to figure out total size
-    PSWDPolicyMapIter iter;
-    size_t totlen = 1; // 1 byte for num of policies
-    for (iter = m_MapPSWDPLC.begin(); iter != m_MapPSWDPLC.end(); iter++) {
-      size_t polNameLen = pws_os::wcstombs(NULL, 0, iter->first.c_str(), iter->first.length());
-      size_t symSetLen = ((iter->second.symbols.empty()) ?
-                          0 : pws_os::wcstombs(NULL, 0, iter->second.symbols.c_str(), iter->second.symbols.length()));
-      totlen +=
-        1 +                            // length of policy name
-        polNameLen +
-        2 +                            // flags
-        2 +                            // password length
-        2 +                            // length of special symbol set
-        symSetLen;
-    }
-
-    // Allocate buffer in calculated size
-    unsigned char *buf = new unsigned char[totlen];
-    memset(buf, 0, totlen); // in case we trucate some names, don't leak info.
-
-    // fill buffer
-    buf[0] = (unsigned char)numPols;
-    unsigned char *buf_ptr = buf + 1;
-    for (iter = m_MapPSWDPLC.begin(); iter != m_MapPSWDPLC.end(); iter++) {
+    size_t writtenPols = 0;
+    for (PSWDPolicyMapIter iter = m_MapPSWDPLC.begin();
+         iter != m_MapPSWDPLC.end() && writtenPols < numPols;
+         ++iter, ++writtenPols) {
       size_t polNameLen = pws_os::wcstombs(NULL, 0, iter->first.c_str(), iter->first.length());
       if (polNameLen > 255) // too bad if too long...
         polNameLen = 255;
-      *buf_ptr++ = (unsigned char)polNameLen;
-      pws_os::wcstombs((char *)buf_ptr, polNameLen, iter->first.c_str(), iter->first.length());
-      buf_ptr += polNameLen;
+      buf.push_back(static_cast<unsigned char>(polNameLen));
+      if (polNameLen > 0) {
+        const size_t nameOffset = buf.size();
+        buf.resize(nameOffset + polNameLen, 0);
+        pws_os::wcstombs(reinterpret_cast<char *>(buf.data() + nameOffset),
+                         polNameLen, iter->first.c_str(), iter->first.length());
+      }
 
       const PWPolicy &pwpol = iter->second;
-      putInt16(buf_ptr, pwpol.flags);            buf_ptr += 2;
-      putInt16(buf_ptr, uint16(pwpol.length));   buf_ptr += 2;
+      unsigned char fieldBuf[2];
+      putInt16(fieldBuf, pwpol.flags);
+      buf.insert(buf.end(), fieldBuf, fieldBuf + sizeof(fieldBuf));
+      putInt16(fieldBuf, uint16(pwpol.length));
+      buf.insert(buf.end(), fieldBuf, fieldBuf + sizeof(fieldBuf));
 
       if (pwpol.symbols.empty()) {
-        putInt16(buf_ptr, uint16(0));            buf_ptr += 2;
+        putInt16(fieldBuf, uint16(0));
+        buf.insert(buf.end(), fieldBuf, fieldBuf + sizeof(fieldBuf));
       } else {
         size_t symSetLen = pws_os::wcstombs(NULL, 0,
                                             pwpol.symbols.c_str(),
                                             pwpol.symbols.length());
         if (symSetLen > 65535) // too bad if too long...
           symSetLen = 65535;
-        putInt16(buf_ptr, uint16(symSetLen));    buf_ptr += 2;
-        pws_os::wcstombs((char *)buf_ptr, symSetLen,
-                         pwpol.symbols.c_str(), pwpol.symbols.length());
-        buf_ptr += symSetLen;
+        putInt16(fieldBuf, uint16(symSetLen));
+        buf.insert(buf.end(), fieldBuf, fieldBuf + sizeof(fieldBuf));
+        if (symSetLen > 0) {
+          const size_t symOffset = buf.size();
+          buf.resize(symOffset + symSetLen, 0);
+          pws_os::wcstombs(reinterpret_cast<char *>(buf.data() + symOffset),
+                           symSetLen, pwpol.symbols.c_str(), pwpol.symbols.length());
+        }
       }
     } // for loop over policies
 
-    fprintf(stderr, "WriteRaw HDR_PSWDPOLICIES totlen=%zu delta=%ld\n",
-            totlen, (long)buf_ptr - (intptr_t(buf) + totlen));
-    ASSERT(buf_ptr == buf + totlen); // check our math...
+    fprintf(stderr, "WriteRaw HDR_PSWDPOLICIES totlen=%zu\n", buf.size());
 
-    PWSfile::WriteRaw(HDR_PSWDPOLICIES, buf, totlen);
-    trashMemory(buf, totlen);
-    delete[] buf;
+    PWSfile::WriteRaw(HDR_PSWDPOLICIES, buf.data(), buf.size());
+    trashMemory(buf.data(), buf.size());
   }
 
   // Empty Groups

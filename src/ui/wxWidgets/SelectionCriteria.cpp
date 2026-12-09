@@ -82,6 +82,9 @@ size_t SelectionCriteria::GetNumSubgroups(void) {
 //static
 CItemData::FieldType SelectionCriteria::GetSubgroup(size_t idx) {
   wxASSERT_MSG(idx < GetNumSubgroups(), wxT("Invalid index for GetSubgroups"));
+  if (idx >= GetNumSubgroups()) {
+    return CItemData::END;
+  }
   return subgroups[idx];
 }
 
@@ -97,6 +100,9 @@ size_t SelectionCriteria::GetNumFieldsSelectable() {
 
 CItemData::FieldType SelectionCriteria::GetSelectableField(size_t idx) {
   wxASSERT_MSG(idx < GetNumFieldsSelectable(), wxT("Invalid index for GetSelectableField"));
+  if (idx >= GetNumFieldsSelectable()) {
+    return CItemData::END;
+  }
   return selectableFields[idx];
 }
 
@@ -120,12 +126,18 @@ size_t SelectionCriteria::GetNumSubgroupFunctions()
 wxString SelectionCriteria::GetSubgroupFunctionName(size_t idx)
 {
   wxASSERT_MSG(idx < GetNumSubgroupFunctions(), wxT("Invalid index for GetSubgroupFunctionName"));
+  if (idx >= GetNumSubgroupFunctions()) {
+    return wxEmptyString;
+  }
   return subgroupFunctions[idx].name;
 }
 //static
 PWSMatch::MatchRule SelectionCriteria::GetSubgroupFunction(size_t idx)
 {
   wxASSERT_MSG(idx < GetNumSubgroupFunctions(), wxT("Invalid index for GetSubgroupFunction"));
+  if (idx >= GetNumSubgroupFunctions()) {
+    return PWSMatch::MR_INVALID;
+  }
   return subgroupFunctions[idx].function;
 }
 

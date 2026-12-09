@@ -374,8 +374,7 @@ StringX PWSAuxParse::GetAutoTypeString(const StringX &sx_in_autotype,
           if (line_number == 0) {
             // Send the lot
             sxtmp += sx_notes;
-          } else
-          if (line_number <= vsxnotes_lines.size()) {
+          } else if (line_number <= vsxnotes_lines.size()) {
             // User specifies a too big a line number - ignore the lot
             sxtmp += vsxnotes_lines[line_number - 1];
           }
@@ -516,7 +515,7 @@ void PWSAuxParse::SendAutoTypeString(const StringX &sx_autotype,
   // processes the later whilst sending the former
   // Commands parsed here involve time (\d, \w, \W) or old-method override (\z)
   StringX sxtmp(_T(""));
-  StringX sxautotype(sx_autotype);
+  const StringX &sxautotype = sx_autotype;
   wchar_t curChar;
  
   bool bForceOldMethod(false), bCapsLock(false);

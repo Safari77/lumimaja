@@ -74,7 +74,7 @@ ComparisonGridTable::ComparisonGridTable(SelectionCriteria* criteria): m_criteri
                                 {CItemData::RMTIME,       &CItemData::IsRecordModificationTimeSet},
                               };
 
-  const size_t ncols = size_t(GetNumberCols());
+  const size_t ncols = size_t(ComparisonGridTable::GetNumberCols());
   for(size_t col = 0, idx = 0; (idx < WXSIZEOF(columns)) && (col < ncols); idx++) {
     if (m_criteria->IsFieldSelected(columns[idx].ft))
       m_colFields[col++] = columns[idx];
@@ -333,8 +333,8 @@ MultiSafeCompareGridTable::MultiSafeCompareGridTable(SelectionCriteria* criteria
                                                             m_currentAttr(new wxGridCellAttr),
                                                             m_comparisonAttr(new wxGridCellAttr)
 {
-  m_currentAttr->SetBackgroundColour(CurrentBackgroundColor);
-  m_comparisonAttr->SetBackgroundColour(ComparisonBackgroundColor);
+  m_currentAttr->SetBackgroundColour(GetCurrentBackgroundColor());
+  m_comparisonAttr->SetBackgroundColour(GetComparisonBackgroundColor());
 
   m_currentAttr->SetOverflow(false);
   m_comparisonAttr->SetOverflow(false);

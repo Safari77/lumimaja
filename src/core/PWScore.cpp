@@ -1046,8 +1046,10 @@ static void ManageIncBackupFiles(const stringT &cs_filenamebase,
     // as long as there's a _999 file, we set n starting from 001
     nnn = 1;
     size_t x = file_nums.size() - maxnumincbackups;
-    while (file_nums[x++] == nnn && x < file_nums.size())
-      nnn++;
+    while (x < file_nums.size() && file_nums[x] == nnn) {
+      ++x;
+      ++nnn;
+    }
     // Now we need to determine who to delete.
     size_t next = 999 - (maxnumincbackups - nnn);
     int m = 1;
@@ -1471,7 +1473,6 @@ void PWScore::MakePolicyUnique(std::map<StringX, StringX> &mapRenamedPolicies,
   }
 
   sxPolicyName = sxNewPolicyName;
-  return;
 }
 
 // For Validate only
@@ -2325,8 +2326,7 @@ int PWScore::DoAddDependentEntries(UUIDVector &dependentlist, CReport *pRpt,
             pmapSaveTypePW->insert(SaveTypePWMap_Pair(*paiter, st_typepw));
           }
           iter->second.SetAliasBase();
-        } else
-        if (type == CItemData::ET_SHORTCUT) {
+        } else if (type == CItemData::ET_SHORTCUT) {
           if (pmapSaveTypePW != NULL) {
             st_typepw.et = iter->second.GetEntryType();
             st_typepw.sxpw = _T("");
@@ -2979,7 +2979,8 @@ int PWScore::DoRenameGroup(const StringX &sxOldPath, const StringX &sxNewPath)
 
 void PWScore::UndoRenameGroup(const StringX &sxOldPath, const StringX &sxNewPath)
 {
-  DoRenameGroup(sxNewPath, sxOldPath);
+  // Reverses the rename by swapping old and new group paths.
+  DoRenameGroup(sxNewPath, sxOldPath); // NOLINT(readability-suspicious-call-argument)
 }
 
 void PWScore::GetDBProperties(st_DBProperties &st_dbp)

@@ -624,8 +624,10 @@ bool PWSprefs::WritePref(const StringX &name, bool val)
       break;
     case CF_FILE_RW:
     case CF_FILE_RW_NEW:
-      bRetVal = (m_pXML_Config->Set(m_csHKCU_PREF, name.c_str(),
-                                   val ? 1 : 0) == 0);
+      if (m_pXML_Config != nullptr) {
+        bRetVal = (m_pXML_Config->Set(m_csHKCU_PREF, name.c_str(),
+                                     val ? 1 : 0) == 0);
+      }
       break;
     case CF_FILE_RO:
     case CF_NONE:
@@ -647,7 +649,9 @@ bool PWSprefs::WritePref(const StringX &name, unsigned int val)
       break;
     case CF_FILE_RW:
     case CF_FILE_RW_NEW:
-      bRetVal = (m_pXML_Config->Set(m_csHKCU_PREF, name.c_str(), val) == 0);
+      if (m_pXML_Config != nullptr) {
+        bRetVal = (m_pXML_Config->Set(m_csHKCU_PREF, name.c_str(), val) == 0);
+      }
       break;
     case CF_FILE_RO:
     case CF_NONE:
@@ -669,8 +673,10 @@ bool PWSprefs::WritePref(const StringX &name, const StringX &val)
       break;
     case CF_FILE_RW:
     case CF_FILE_RW_NEW:
-      bRetVal = (m_pXML_Config->Set(m_csHKCU_PREF,
-                                   name.c_str(), val.c_str()) == 0);
+      if (m_pXML_Config != nullptr) {
+        bRetVal = (m_pXML_Config->Set(m_csHKCU_PREF,
+                                     name.c_str(), val.c_str()) == 0);
+      }
       break;
     case CF_FILE_RO:
     case CF_NONE:
@@ -690,8 +696,10 @@ bool PWSprefs::DeletePref(const StringX &name)
       bRetVal = pws_os::RegDeleteEntry(name.c_str());
       break;
     case CF_FILE_RW:
-      bRetVal = (m_pXML_Config->DeleteSetting(m_csHKCU_PREF,
-                                              name.c_str()) == TRUE);
+      if (m_pXML_Config != nullptr) {
+        bRetVal = (m_pXML_Config->DeleteSetting(m_csHKCU_PREF,
+                                                name.c_str()) == TRUE);
+      }
       break;
     case CF_FILE_RW_NEW:
     case CF_FILE_RO:
@@ -993,7 +1001,8 @@ void PWSprefs::GetDefaultUserInfo(const StringX &sxDBPreferences,
 
 void PWSprefs::UpdateTimeStamp()
 {
-  if (m_ConfigOption == CF_FILE_RW || m_ConfigOption == CF_FILE_RW_NEW) {
+  if ((m_ConfigOption == CF_FILE_RW || m_ConfigOption == CF_FILE_RW_NEW) &&
+      m_pXML_Config != nullptr) {
     time_t time_now;
     time(&time_now);
     const StringX now = PWSUtil::ConvertToDateTimeString(time_now, PWSUtil::TMC_XML);
@@ -1274,11 +1283,11 @@ void PWSprefs::LoadProfileFromRegistry()
                                           m_int_prefs[i].name,
                                           int(m_intValues[i]));
 
-    if (m_int_prefs[i].minVal != -1 && iVal < m_int_prefs[i].minVal)
+    if ((m_int_prefs[i].minVal != -1 && iVal < m_int_prefs[i].minVal) ||
+        (m_int_prefs[i].maxVal != -1 && iVal > m_int_prefs[i].maxVal))
       m_intValues[i] = m_int_prefs[i].defVal;
-    else if (m_int_prefs[i].maxVal != -1 && iVal > m_int_prefs[i].maxVal)
-      m_intValues[i] = m_int_prefs[i].defVal;
-    else m_intValues[i] = iVal;
+    else
+      m_intValues[i] = iVal;
 
     // Make sure we write them all out to the config file the first time
     m_intChanged[i] = true;
@@ -1417,11 +1426,11 @@ bool PWSprefs::LoadProfileFromFile()
                                        m_int_prefs[i].name,
                                        m_int_prefs[i].defVal);
 
-    if (m_int_prefs[i].minVal != -1 && iVal < m_int_prefs[i].minVal)
+    if ((m_int_prefs[i].minVal != -1 && iVal < m_int_prefs[i].minVal) ||
+        (m_int_prefs[i].maxVal != -1 && iVal > m_int_prefs[i].maxVal))
       m_intValues[i] = m_int_prefs[i].defVal;
-    else if (m_int_prefs[i].maxVal != -1 && iVal > m_int_prefs[i].maxVal)
-      m_intValues[i] = m_int_prefs[i].defVal;
-    else m_intValues[i] = iVal;
+    else
+      m_intValues[i] = iVal;
   }
 
   // Defensive programming not applicable.
@@ -1616,13 +1625,13 @@ void PWSprefs::SaveApplicationPreferences()
     UpdateTimeStamp();
   }
 
-  if (m_ConfigOption == CF_FILE_RW ||
-      m_ConfigOption == CF_FILE_RW_NEW) {
+  if ((m_ConfigOption == CF_FILE_RW ||
+       m_ConfigOption == CF_FILE_RW_NEW) &&
+      m_pXML_Config != nullptr) {
     if (m_pXML_Config->Store()) // can't be new after succ. store
       m_ConfigOption = CF_FILE_RW;
-    else
-    if (!m_pXML_Config->getReason().empty() &&
-        m_pReporter != NULL)
+    else if (!m_pXML_Config->getReason().empty() &&
+             m_pReporter != NULL)
       (*m_pReporter)(m_pXML_Config->getReason()); // show what went wrong
 
     m_pXML_Config->Unlock();
@@ -1657,8 +1666,9 @@ void PWSprefs::SaveShortcuts()
     }
   }
 
-  if (m_ConfigOption == CF_FILE_RW ||
-      m_ConfigOption == CF_FILE_RW_NEW) {
+  if ((m_ConfigOption == CF_FILE_RW ||
+       m_ConfigOption == CF_FILE_RW_NEW) &&
+      m_pXML_Config != nullptr) {
     // Delete ALL shortcut entries
     m_pXML_Config->DeleteSetting(m_csHKCU_SHCT, _T(""));
     // Now put back the ones we want
@@ -1669,13 +1679,13 @@ void PWSprefs::SaveShortcuts()
     UpdateTimeStamp();
   }
 
-  if (m_ConfigOption == CF_FILE_RW ||
-      m_ConfigOption == CF_FILE_RW_NEW) {
+  if ((m_ConfigOption == CF_FILE_RW ||
+       m_ConfigOption == CF_FILE_RW_NEW) &&
+      m_pXML_Config != nullptr) {
     if (m_pXML_Config->Store()) // can't be new after succ. store
       m_ConfigOption = CF_FILE_RW;
-    else
-    if (!m_pXML_Config->getReason().empty() &&
-        m_pReporter != NULL)
+    else if (!m_pXML_Config->getReason().empty() &&
+             m_pReporter != NULL)
       (*m_pReporter)(m_pXML_Config->getReason()); // show what went wrong
 
     m_pXML_Config->Unlock();

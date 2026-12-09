@@ -121,7 +121,7 @@ typedef uint64_t ulong64;
 #error Both PWS_BIG_ENDIAN and PWS_LITTLE_ENDIAN are defined, only one should be defined.
 #endif
 
-#define NumberOf(array) ((sizeof array) / sizeof(array[0]))
+#define NumberOf(array) ((sizeof (array)) / sizeof((array)[0]))
 
 #define UNREFERENCED_PARAMETER(P) (void)(P)
 

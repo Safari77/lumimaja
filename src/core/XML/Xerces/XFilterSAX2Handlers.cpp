@@ -83,14 +83,14 @@ void XFilterSAX2Handlers::startElement(const XMLCh* const /* uri */,
     if (m_pSchema_Version == NULL) {
       LoadAString(m_strXMLErrors, IDSC_MISSING_SCHEMA_VER);
       const XMLCh *message = _W2X(m_strXMLErrors.c_str());
-      SAXParseException(message, *m_pLocator);
+      fatalError(SAXParseException(message, *m_pLocator));
       return;
     }
 
     if (m_iSchemaVersion <= 0) {
       LoadAString(m_strXMLErrors, IDSC_INVALID_SCHEMA_VER);
       const XMLCh *message = _W2X(m_strXMLErrors.c_str());
-      SAXParseException(message, *m_pLocator);
+      fatalError(SAXParseException(message, *m_pLocator));
       return;
     }
 
@@ -176,21 +176,21 @@ void XFilterSAX2Handlers::endElement(const XMLCh* const /* uri */,
     if (m_iXMLVersion < 0) {
       LoadAString(m_strXMLErrors, IDSC_MISSING_XML_VER);
       const XMLCh *message = _W2X(m_strXMLErrors.c_str());
-      SAXParseException(message, *m_pLocator);
+      fatalError(SAXParseException(message, *m_pLocator));
       return;
     }
     if (m_iXMLVersion > m_iSchemaVersion) {
       Format(m_strXMLErrors,
              IDSC_INVALID_XML_VER1, m_iXMLVersion, m_iSchemaVersion);
       const XMLCh *message = _W2X(m_strXMLErrors.c_str());
-      SAXParseException(message, *m_pLocator);
+      fatalError(SAXParseException(message, *m_pLocator));
       return;
     }
     if (m_iXMLVersion > PWS_XML_FILTER_VERSION) {
       Format(m_strXMLErrors,
              IDSC_INVALID_XML_VER2, m_iXMLVersion, PWS_XML_FILTER_VERSION);
       const XMLCh *message = _W2X(m_strXMLErrors.c_str());
-      SAXParseException(message, *m_pLocator);
+      fatalError(SAXParseException(message, *m_pLocator));
       return;
     }
   }
@@ -207,7 +207,10 @@ void XFilterSAX2Handlers::endElement(const XMLCh* const /* uri */,
     if (m_MapFilters->find(fk) != m_MapFilters->end()) {
       stringT question;
       Format(question, IDSC_FILTEREXISTS, cur_filter->fname.c_str());
-      if (m_pAsker == NULL || (bAddFilter = (*m_pAsker)(question)) == true) {
+      if (m_pAsker != NULL) {
+        bAddFilter = (*m_pAsker)(question);
+      }
+      if (bAddFilter) {
         m_MapFilters->erase(fk);
       }
     }
@@ -522,11 +525,8 @@ void XFilterSAX2Handlers::endElement(const XMLCh* const /* uri */,
     cur_filterentry->fcase = _ttoi(m_sxElemContent.c_str()) != 0;
   }
 
-  else if (XMLString::equals(qname, _A2X("warn"))) {
-    cur_filterentry->fnum1 = _ttoi(m_sxElemContent.c_str());
-  }
-
-  else if (XMLString::equals(qname, _A2X("num1"))) {
+  else if (XMLString::equals(qname, _A2X("warn")) ||
+           XMLString::equals(qname, _A2X("num1"))) {
     cur_filterentry->fnum1 = _ttoi(m_sxElemContent.c_str());
   }
 
@@ -588,8 +588,6 @@ void XFilterSAX2Handlers::endElement(const XMLCh* const /* uri */,
                XMLString::equals(qname, _A2X("filters")))) {
       ASSERT(0);
   }
-
-  return;
 }
 
 void XFilterSAX2Handlers::FormatError(const SAXParseException& e, const int type)

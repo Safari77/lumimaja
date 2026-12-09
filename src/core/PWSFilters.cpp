@@ -750,11 +750,7 @@ stringT PWSFilters::GetFilterDescription(const st_FilterRow &st_fldata)
       break;
     case PWSMatch::MT_DCA:
     case PWSMatch::MT_SHIFTDCA:
-      Format(cs_criteria, L"%ls %ls", cs_rule.c_str(), cs1.c_str());
-      break;
     case PWSMatch::MT_ENTRYTYPE:
-      Format(cs_criteria, L"%ls %ls", cs_rule.c_str(), cs1.c_str());
-      break;
     case PWSMatch::MT_ENTRYSTATUS:
       Format(cs_criteria, L"%ls %ls", cs_rule.c_str(), cs1.c_str());
       break;

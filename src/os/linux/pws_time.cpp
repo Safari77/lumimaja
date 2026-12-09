@@ -13,16 +13,27 @@
 #include "pws_time.h"
 #include "../utf8conv.h"
 
+#include <algorithm>
+#include <ctime>
+
 struct tm *gmtime64_r(const __time64_t *timep, struct tm *result)
 {
   return gmtime_r(reinterpret_cast<const time_t *>(timep), result);
 }
 
-int pws_os::asctime(TCHAR *s, size_t, tm const *t)
+int pws_os::asctime(TCHAR *s, size_t max_len, tm const *t)
 {
-  char cbuf[26]; // length specified in man (3) asctime
-  asctime_r(t, cbuf);
-  std::wstring wstr = pws_os::towc(cbuf);
-  std::copy(wstr.begin(), wstr.end(), s);
+  if (s == nullptr || max_len == 0 || t == nullptr) {
+    return -1;
+  }
+  char cbuf[32];
+  if (std::strftime(cbuf, sizeof(cbuf), "%a %b %e %H:%M:%S %Y\n", t) == 0) {
+    s[0] = L'\0';
+    return -1;
+  }
+  const std::wstring wstr = pws_os::towc(cbuf);
+  const size_t copy_len = std::min(wstr.size(), max_len - 1);
+  std::copy_n(wstr.begin(), copy_len, s);
+  s[copy_len] = L'\0';
   return 0;
 }

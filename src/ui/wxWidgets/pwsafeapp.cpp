@@ -64,9 +64,6 @@ using namespace std;
 #include <wx/snglinst.h>
 #include "../../core/PWSLog.h"
 #include "./pwsmenushortcuts.h"
-#if defined(__X__) || defined(__WXGTK__)
-#include "pwsclip.h"
-#endif
 
 
 #include <wx/spinctrl.h>
@@ -256,7 +253,7 @@ int RunArgon2OffUiThread(wxTimer *idleTimer, const std::function<int()> &work)
   std::thread worker([&]() {
     result = work();
     {
-      std::lock_guard<std::mutex> lk(mtx);
+      std::scoped_lock<std::mutex> lk(mtx);
       done.store(true, std::memory_order_release);
     }
     cv.notify_one();
@@ -349,8 +346,7 @@ PwsafeApp::~PwsafeApp()
   PWSLog::DeleteLog();
   PWSclipboard::DeleteInstance();
 
-  if (m_helpController)
-    delete m_helpController;
+  delete m_helpController;
   delete m_locale;
 }
 
@@ -432,10 +428,10 @@ bool PwsafeApp::ActivateHelp(wxLanguage language) {
 
 bool PwsafeApp::OnInit()
 {
-  //Used by help subsystem
+  // wxFileSystem takes ownership of the handler and deletes it in CleanUpHandlers().
   wxFileSystem::AddHandler(new wxArchiveFSHandler);
 
-  SetAppName(pwsafeAppName);
+  SetAppName(pwsafeAppName); // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks)
   m_core.SetApplicationNameAndVersion(tostdstring(pwsafeAppName),
                                       DWORD((MINORVERSION << 16) | MAJORVERSION));
   PWSprefs::SetReporter(&aReporter);
@@ -941,8 +937,11 @@ void PwsafeApp::OnHelp(wxCommandEvent& evt)
   if (win) {
     //The window associated with the event is typically the Help button.  Fail if
     //we can't get to its parent
-    if (win->GetId() == wxID_HELP && ((win = win->GetParent()) == nullptr))
-      return;
+    if (win->GetId() == wxID_HELP) {
+      win = win->GetParent();
+      if (win == nullptr)
+        return;
+    }
 
     wxString keyName, msg;
     //Is this a property sheet?

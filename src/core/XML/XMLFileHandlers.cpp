@@ -405,10 +405,6 @@ void XMLFileHandlers::ProcessEndElement(const int icurrent_element)
       m_cur_entry->pwhistory = buffer;
       break;
     case XLE_MAX:
-      i = _ttoi(m_sxElemContent.c_str());
-      Format(buffer, _T("%02x"), i);
-      m_cur_entry->pwhistory += buffer;
-      break;
     case XLE_NUM:
       i = _ttoi(m_sxElemContent.c_str());
       Format(buffer, _T("%02x"), i);

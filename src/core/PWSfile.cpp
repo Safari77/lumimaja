@@ -61,7 +61,7 @@ PWSfile::PWSfile(const StringX &filename, RWmode mode)
 
 PWSfile::~PWSfile()
 {
-  AbortClose(); // idempotent; discards any uncommitted temporary write file
+  PWSfile::AbortClose(); // idempotent; discards any uncommitted temporary write file
 }
 
 PWSfile::HeaderRecord::HeaderRecord()
@@ -251,7 +251,7 @@ size_t PWSfile::ReadRaw(unsigned char &type, unsigned char* &data,
       return 0;
   }
   length = u32;
-  if (data) delete[] data;
+  delete[] data;
   data = new unsigned char[u32+1]; // for extra char after utf8 string
   memcpy(data, &m_rawdata[m_rawpos], u32);
   m_rawpos += u32;

@@ -17,8 +17,8 @@
 #include "../../core/DBCompareData.h"
 #include "../../core/UIinterface.h"
 
-#define CurrentBackgroundColor    *wxWHITE
-#define ComparisonBackgroundColor *wxWHITE
+inline const wxColour &GetCurrentBackgroundColor() { return *wxWHITE; }
+inline const wxColour &GetComparisonBackgroundColor() { return *wxWHITE; }
 
 
 struct SelectionCriteria;

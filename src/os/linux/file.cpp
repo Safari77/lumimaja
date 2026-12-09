@@ -203,7 +203,7 @@ void pws_os::FindFiles(const stringT &filter, vector<stringT> &res)
     delete[] wname;
     free(namelist[nMatches]);
   }
-  free(namelist);
+  free(static_cast<void *>(namelist));
 }
 
 static stringT GetLockFileName(const stringT &filename)
@@ -221,7 +221,6 @@ bool pws_os::LockFile(const stringT &filename, stringT &locker,
   UNREFERENCED_PARAMETER(lockFileHandle);
   UNREFERENCED_PARAMETER(LockCount);
   const stringT lock_filename = GetLockFileName(filename);
-  stringT s_locker;
   bool retval = false;
   size_t lfs = wcstombs(NULL, lock_filename.c_str(), lock_filename.length()) + 1;
   char *lfn = new char[lfs];

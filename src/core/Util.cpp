@@ -34,6 +34,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <type_traits>
 #include <vector>
 
 #ifndef UTF8PROC_STATIC
@@ -108,7 +109,8 @@ bool ForEachCodePoint(const StringX &text, Fn &&callback)
 
   if constexpr (sizeof(wchar_t) == 4) {
     for (wchar_t wc : text) {
-      const uint32_t cp = static_cast<uint32_t>(wc);
+      const uint32_t cp =
+          static_cast<uint32_t>(static_cast<std::make_unsigned_t<wchar_t>>(wc));
       if (cp > 0x10FFFFu || (cp >= 0xD800u && cp <= 0xDFFFu)) {
         return false;
       }
@@ -322,7 +324,7 @@ StringX PWSUtil::ConvertToDateTimeString(const time_t &t, TMC result_format)
 stringT PWSUtil::GetNewFileName(const stringT &oldfilename,
                                 const stringT &newExtn)
 {
-  stringT inpath(oldfilename);
+  const stringT &inpath = oldfilename;
   stringT drive, dir, fname, ext;
   stringT outpath;
 
@@ -392,9 +394,11 @@ stringT PWSUtil::Base64Encode(const BYTE *strIn, size_t len)
 
   switch (len % 3) {
     case 1:
-      cs_Out += TCHAR('=');
+      cs_Out += _T("==");
+      break;
     case 2:
       cs_Out += TCHAR('=');
+      break;
     default:
       break;
   }
@@ -610,8 +614,7 @@ int GetStringBufSize(const TCHAR *fmt, va_list args)
   }
   va_end(ar);
 #endif
-  if (buffer)
-    delete[] buffer;
+  delete[] buffer;
 
   ASSERT(len > 0);
   return len;
@@ -652,7 +655,7 @@ stringT PWSUtil::GetSafeXMLString(const StringX &sxInString)
     // value has "]]>" sequence(s) that need(s) to be escaped
     // Each "]]>" splits the field into two CDATA sections, one ending with
     // ']]', the other starting with '>'
-    const StringX value = sxInString;
+    const StringX &value = sxInString;
     size_t from = 0, to = p + 2;
     do {
       StringX slice = value.substr(from, (to - from));

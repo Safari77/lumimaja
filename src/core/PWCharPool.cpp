@@ -141,7 +141,7 @@ StringX CPasswordCharPool::MakePronounceable() const
    * http://www.multicians.org/thvv/tvvtools.html
    * Thanks to Tom Van Vleck, Morrie Gasser, and Dan Edwards.
    */
-  charT c1, c2, c3;  /* array indices */
+  int c1, c2, c3;    /* array indices */
   long sumfreq;      /* total frequencies[c1][c2][*] */
   long ranno;        /* random number in [0,sumfreq] */
   long sum;          /* running total of frequencies */
@@ -161,11 +161,11 @@ StringX CPasswordCharPool::MakePronounceable() const
   for (c1 = 0; c1 < 26; c1++) {
     for (c2 = 0; c2 < 26; c2++) {
       for (c3 = 0; c3 < 26; c3++) {
-        sum += tris[int(c1)][int(c2)][int(c3)];
+        sum += tris[c1][c2][c3];
         if (sum > ranno) { // Pick first value
-          password[0] = charT('a') + c1;
-          password[1] = charT('a') + c2;
-          password[2] = charT('a') + c3;
+          password[0] = static_cast<charT>(charT('a') + c1);
+          password[1] = static_cast<charT>(charT('a') + c2);
+          password[2] = static_cast<charT>(charT('a') + c3);
           c1 = c2 = c3 = 26; // Break all loops.
         } // if sum
       } // for c3
@@ -175,11 +175,11 @@ StringX CPasswordCharPool::MakePronounceable() const
   /* Do a random walk. */
   nchar = 3;  // We have three chars so far.
   while (nchar < m_pwlen) {
-    c1 = password[nchar-2] - charT('a'); // Take the last 2 chars
-    c2 = password[nchar-1] - charT('a'); // .. and find the next one.
+    c1 = static_cast<int>(password[nchar-2] - charT('a')); // Take the last 2 chars
+    c2 = static_cast<int>(password[nchar-1] - charT('a')); // .. and find the next one.
     sumfreq = 0;
     for (c3 = 0; c3 < 26; c3++)
-      sumfreq += tris[int(c1)][int(c2)][int(c3)];
+      sumfreq += tris[c1][c2][c3];
     /* Note that sum < duos[c1][c2] because
        duos counts all digraphs, not just those
        in a trigraph. We want sum. */
@@ -190,9 +190,9 @@ StringX CPasswordCharPool::MakePronounceable() const
     ranno = static_cast<long>(pwsrnd->RangeRand(sumfreq+1)); // Weight by sum of frequencies
     sum = 0;
     for (c3 = 0; c3 < 26; c3++) {
-      sum += tris[int(c1)][int(c2)][int(c3)];
+      sum += tris[c1][c2][c3];
       if (sum > ranno) {
-        password[nchar++] = charT('a') + c3;
+        password[nchar++] = static_cast<charT>(charT('a') + c3);
         c3 = 26;  // Break the for c3 loop.
       }
     } // for c3

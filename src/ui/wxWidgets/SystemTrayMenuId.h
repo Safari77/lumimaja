@@ -119,6 +119,9 @@ inline RUEOperation GetRUEOperation(int id) {
                                       RUE_RUNCOMMAND,
                                       RUE_DELETERUEENTRY} ;
   wxASSERT(opn > 0 && opn <= NumberOf(operations));
+  if (opn == 0 || opn > NumberOf(operations)) {
+    return RUE_COPYPASSWORD;
+  }
   return operations[opn-1];
 }
 
@@ -135,5 +138,8 @@ inline int GetFrameCommandId(RUEOperation opn) {
                                  ID_RUNCOMMAND };
                            
   wxASSERT(opn > 0 && size_t(opn) <= NumberOf(frameCommands));
+  if (opn < 1 || size_t(opn) > NumberOf(frameCommands)) {
+    return wxID_NONE;
+  }
   return frameCommands[opn-1];
 }

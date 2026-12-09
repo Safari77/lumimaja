@@ -107,9 +107,11 @@ void PasswordSafeFrame::DoEdit(CItemData item)
 void PasswordSafeFrame::OnAddClick( wxCommandEvent& /* evt */ )
 {
   wxString selectedGroup = wxEmptyString;
-  wxTreeItemId selection;
-  if (IsTreeView() && (selection = m_tree->GetSelection()).IsOk() && m_tree->ItemIsGroup(selection)) {
-    selectedGroup = m_tree->GetItemGroup(selection);
+  if (IsTreeView()) {
+    const wxTreeItemId selection = m_tree->GetSelection();
+    if (selection.IsOk() && m_tree->ItemIsGroup(selection)) {
+      selectedGroup = m_tree->GetItemGroup(selection);
+    }
   }
 
   AddEditPropSheet addDbox(this, m_core, AddEditPropSheet::ADD, NULL, this, selectedGroup);
@@ -417,9 +419,9 @@ void PasswordSafeFrame::OnDuplicateEntry(wxCommandEvent& WXUNUSED(event))
 {
   if (m_core.IsReadOnly()) // disable in read-only mode
     return;
-//  if (SelItemOk() == TRUE) {
-    CItemData *pci = GetSelectedEntry();
-    ASSERT(pci != NULL);
+
+  CItemData *pci = GetSelectedEntry();
+  ASSERT(pci != NULL);
 //    DisplayInfo *pdi = (DisplayInfo *)pci->GetDisplayInfo();
 //    ASSERT(pdi != NULL);
 
@@ -604,7 +606,7 @@ void PasswordSafeFrame::DoAutotype(const StringX& sx_autotype,
   // All parsing of AutoType command done in one place: PWSAuxParse::GetAutoTypeString
   // Except for anything involving time (\d, \w, \W) or use older method (\z)
   StringX sxtmp(wxT(""));
-  StringX sxautotype(sx_autotype);
+  const StringX &sxautotype = sx_autotype;
   wchar_t curChar;
 
   const int N = static_cast<int>(sxautotype.length());

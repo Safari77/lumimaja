@@ -47,16 +47,24 @@ bool CYubiMixin::yubiExists() const
 
 void CYubiMixin::yubiInserted(void)
 {
-  m_btn->Enable(true);
-  m_status->SetForegroundColour(wxNullColour);
-  m_status->SetLabel(m_prompt1);
+  if (m_btn != NULL) {
+    m_btn->Enable(true);
+  }
+  if (m_status != NULL) {
+    m_status->SetForegroundColour(wxNullColour);
+    m_status->SetLabel(m_prompt1);
+  }
 }
 
 void CYubiMixin::yubiRemoved(void)
 {
-  m_btn->Enable(false);
-  m_status->SetForegroundColour(wxNullColour);
-  m_status->SetLabel(_("Please insert your YubiKey"));
+  if (m_btn != NULL) {
+    m_btn->Enable(false);
+  }
+  if (m_status != NULL) {
+    m_status->SetForegroundColour(wxNullColour);
+    m_status->SetLabel(_("Please insert your YubiKey"));
+  }
 }
 
 bool CYubiMixin::IsYubiInserted() const
@@ -71,7 +79,7 @@ void CYubiMixin::HandlePollingTimer()
   if (yubiExists()) {
     wxWindow *parent = NULL; // assume both have same parent
     if (m_btn != NULL) {m_btn->Show(true); parent = m_btn->GetParent();}
-    if (m_status != NULL) {m_status->Show(true); parent = m_btn->GetParent();}
+    if (m_status != NULL) {m_status->Show(true); parent = m_status->GetParent();}
     if (parent != NULL) parent->Layout();
   }
 

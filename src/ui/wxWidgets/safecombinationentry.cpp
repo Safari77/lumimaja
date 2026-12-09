@@ -481,7 +481,8 @@ void CSafeCombinationEntry::OnNewDbClick( wxCommandEvent& /* evt */ )
 
   m_core.SetReadOnly(false); // new file can't be read-only...
   m_core.NewFile(tostringx(pksetup.GetPassword()));
-  if ((rc = m_core.WriteCurFile()) == PWScore::SUCCESS) {
+  rc = m_core.WriteCurFile();
+  if (rc == PWScore::SUCCESS) {
     wxGetApp().recentDatabases().AddFileToHistory(newfile);
     EndModal(wxID_OK);
   }

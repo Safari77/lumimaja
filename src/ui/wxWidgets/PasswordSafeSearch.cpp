@@ -685,7 +685,7 @@ void PasswordSafeSearch::FindMatches(const StringX& searchText, bool fCaseSensit
           CreatePWHistoryList(afn(itr).GetPWHistory(), pwh_max, err_num,
                               pwhistlist, PWSUtil::TMC_XML);
           for (PWHistList::iterator iter = pwhistlist.begin(); iter != pwhistlist.end(); iter++) {
-            PWHistEntry pwshe = *iter;
+            const PWHistEntry &pwshe = *iter;
             found = fCaseSensitive? pwshe.password.find(token) != StringX::npos: FindNoCase(token, pwshe.password );
             if (found)
               break;  // break out of for loop

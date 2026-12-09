@@ -47,7 +47,6 @@ PWPolicy::PWPolicy(const StringX &str) : usecount(0)
   istringstreamT is_length(stringT(cs_pwp, 4, 3));
 
   // Put them into PWPolicy structure
-  bool bother_flags;
   unsigned int f; // dain bramaged istringstream requires this runaround
   if (!(is_flags >> std::hex >> f)) goto fail;
   flags = static_cast<unsigned short>(f);
@@ -55,8 +54,6 @@ PWPolicy::PWPolicy(const StringX &str) : usecount(0)
 
   // Sanity checks:
   // Must be some flags
-  bother_flags = flags != 0;
-
   if (flags == 0 || length > 1024) {
     goto fail;
   }
@@ -193,7 +190,7 @@ StringX PWPolicy::GetDisplayString()
   // Display string for policy in List View and Show entries' differences
   // when comparing entries in this or in different databases
   if (flags != 0) {
-    stringT st_pwp(_T("")), st_text;
+    stringT st_pwp(_T(""));
     if (flags & PWPolicy::UseLowercase) {
       st_pwp += _T("L");
     }

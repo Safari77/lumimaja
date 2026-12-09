@@ -128,9 +128,15 @@ PWSDragBar::~PWSDragBar()
 
 wxString PWSDragBar::GetText(int id) const
 {
+  const int idx = id - DRAGBAR_TOOLID_BASE;
+  wxASSERT(idx >= 0 && size_t(idx) < NumberOf(DragbarElements));
+  if (idx < 0 || size_t(idx) >= NumberOf(DragbarElements)) {
+    return wxEmptyString;
+  }
+
   CItemData* item = m_frame->GetSelectedEntry();
   if (item) {
-    return towxstring(item->GetFieldValue(DragbarElements[id-DRAGBAR_TOOLID_BASE].ft));
+    return towxstring(item->GetFieldValue(DragbarElements[idx].ft));
   }
   return wxEmptyString;
 }
@@ -139,7 +145,10 @@ bool PWSDragBar::IsEnabled(int id) const
 {
   const int idx = id - DRAGBAR_TOOLID_BASE;
   wxASSERT( idx >= 0 && size_t(idx) < NumberOf(DragbarElements));
-  
+  if (idx < 0 || size_t(idx) >= NumberOf(DragbarElements)) {
+    return false;
+  }
+
   CItemData* item = m_frame->GetSelectedEntry();
   return item != 0 && item->GetFieldValue(DragbarElements[idx].ft).empty() == false;
 }

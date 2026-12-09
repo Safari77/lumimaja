@@ -341,7 +341,7 @@ wxString PWSTreeCtrl::GetItemGroup(const wxTreeItemId& item) const
     return wxEmptyString;
   else if (ItemIsGroup(item)) {
     const wxString path = GetPath(item);
-    const wxString name = GetItemText(item);
+    wxString name = GetItemText(item);
     if (path.IsEmpty())//parent is root
       return name; //group under root
     else
@@ -749,7 +749,7 @@ void PWSTreeCtrl::FinishRenamingGroup(wxTreeEvent& evt, wxTreeItemId groupItem, 
   for( EmptyGroupsArray::const_iterator itr = emptyGroups.begin(); itr != emptyGroups.end(); ++itr)
   {
     if (*itr == sxOldPath || itr->find(sxOldPathWithDot) == 0) {
-      StringX sxOld = *itr;
+      const StringX &sxOld = *itr;
       StringX sxNew = sxNewPath + itr->substr(sxOldPath.size());
       pmcmd->Add(DBEmptyGroupsCommand::Create(&m_core, sxOld, sxNew, DBEmptyGroupsCommand::EG_RENAME));
     }

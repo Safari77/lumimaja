@@ -626,24 +626,32 @@ void TestPlaintextAndXmlRoundTrip()
 
 int main()
 {
-  if (sodium_init() < 0) {
-    std::cerr << "FATAL: sodium_init() failed\n";
+  try {
+    if (sodium_init() < 0) {
+      std::cerr << "FATAL: sodium_init() failed\n";
+      return 1;
+    }
+
+    TestPasswordSafeVectors();
+    TestRfc6238Vectors();
+    TestBase32EdgeCases();
+    TestItemDataLiveTotp();
+    TestDatabasePersistenceRoundTrip();
+    TestAutoTypeExpansion();
+    TestOtpAuthUriBuildAndParse();
+    TestPlaintextAndXmlRoundTrip();
+
+    if (g_failures == 0) {
+      std::cout << "ALL TOTP TESTS PASSED.\n";
+      return 0;
+    }
+    std::cerr << g_failures << " TOTP test assertion(s) FAILED.\n";
+    return 1;
+  } catch (const std::exception &e) {
+    std::cerr << "FATAL: unhandled exception in totp_tests: " << e.what() << "\n";
+    return 1;
+  } catch (...) {
+    std::cerr << "FATAL: unhandled unknown exception in totp_tests\n";
     return 1;
   }
-
-  TestPasswordSafeVectors();
-  TestRfc6238Vectors();
-  TestBase32EdgeCases();
-  TestItemDataLiveTotp();
-  TestDatabasePersistenceRoundTrip();
-  TestAutoTypeExpansion();
-  TestOtpAuthUriBuildAndParse();
-  TestPlaintextAndXmlRoundTrip();
-
-  if (g_failures == 0) {
-    std::cout << "ALL TOTP TESTS PASSED.\n";
-    return 0;
-  }
-  std::cerr << g_failures << " TOTP test assertion(s) FAILED.\n";
-  return 1;
 }

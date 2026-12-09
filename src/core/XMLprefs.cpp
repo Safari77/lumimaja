@@ -348,7 +348,7 @@ std::vector<st_prefShortcut> CXMLprefs::GetShortcuts(const stringT &csBaseKeyNam
 
   v_Shortcuts.clear();
   
-  stringT csKeyName(csBaseKeyName);
+  const stringT &csKeyName = csBaseKeyName;
 
   // Get shortcuts
   pugi::xml_node all_shortcuts = m_pXMLDoc->first_element_by_path(csKeyName.c_str(), _T('\\'));
@@ -404,7 +404,7 @@ int CXMLprefs::SetShortcuts(const stringT &csBaseKeyName,
   // Even if this does not exist, "Lumimaja_Settings\host\user" must so we can just go
   // up one level to create it (see SetPreference for when we don't know how many levels
   // we have to go up before we find an existing node
-  stringT csKeyName(csBaseKeyName);
+  const stringT &csKeyName = csBaseKeyName;
 
   // Get all shortcuts
   pugi::xml_node all_shortcuts = m_pXMLDoc->first_element_by_path(csKeyName.c_str(), _T('\\'));

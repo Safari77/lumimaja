@@ -2322,13 +2322,7 @@ void PasswordSafeFrame::RefreshEntryFieldInGUI(const CItemData& item, CItemData:
 
 void PasswordSafeFrame::RefreshEntryPasswordInGUI(const CItemData& item)
 {
-  if (m_currentView == GRID) {
-    RefreshEntryFieldInGUI(item, CItemData::PASSWORD);
-    //TODO: Update password history
-  }
-  else {
-    RefreshEntryFieldInGUI(item, CItemData::PASSWORD);
-  }
+  RefreshEntryFieldInGUI(item, CItemData::PASSWORD);
 }
 
 void PasswordSafeFrame::GUIRefreshEntry(const CItemData& item)
@@ -2635,10 +2629,13 @@ bool PasswordSafeFrame::VerifySafeCombination(StringX& password)
 
 void PasswordSafeFrame::SetFocus()
 {
-  if (IsTreeView())
-    m_tree->SetFocus();
-  else
+  if (IsTreeView()) {
+    if (m_tree != nullptr) {
+      m_tree->SetFocus();
+    }
+  } else if (m_grid != nullptr) {
     m_grid->SetFocus();
+  }
 }
 
 void PasswordSafeFrame::OnIconize(wxIconizeEvent& evt) {

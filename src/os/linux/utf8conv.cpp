@@ -27,14 +27,15 @@ public:
   Startup() {
     // Since this can fail before main(), we can't rely on cerr etc.
     // being initialized. At least give the user a clue...
-    char *gl = setlocale(LC_ALL, NULL);
+    const char *gl = setlocale(LC_ALL, NULL);
+    const std::string saved_locale(gl != NULL ? gl : "C");
     char *sl = setlocale(LC_ALL, "");
     if (sl == NULL) {
       // Couldn't get environment-specified locale, warn user
       // and punt to default "C"
       char wrnmess[] = "Couldn't load locale, falling back to default\n";
       write(STDERR_FILENO, wrnmess, sizeof(wrnmess)/sizeof(*wrnmess)-1);
-      sl = setlocale(LC_ALL, gl);
+      sl = setlocale(LC_ALL, saved_locale.c_str());
     }
     if (sl == NULL) {
       // If we can't get the default, we're really FUBARed
@@ -42,7 +43,7 @@ public:
       write(STDERR_FILENO, errmess, sizeof(errmess)/sizeof(*errmess)-1);
       _exit(2);
     }
-    if (strcmp(nl_langinfo(CODESET), "UTF-8")){
+    if (strcmp(nl_langinfo(CODESET), "UTF-8") != 0){
       char errmess[] = "Current locale doesn't support UTF-8\n";
       write(STDERR_FILENO, errmess, sizeof(errmess)/sizeof(*errmess)-1);
     }

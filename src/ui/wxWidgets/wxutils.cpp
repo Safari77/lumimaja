@@ -120,8 +120,7 @@ MultiCheckboxValidator::MultiCheckboxValidator(int ids[],
 }
 
 MultiCheckboxValidator::MultiCheckboxValidator(const MultiCheckboxValidator& other):
-  /*Copy constructor for wxValidator is banned in 2.8.x, so explicitly call constructor, to prevent warning */
-                                                                        wxValidator(),
+                                                                        wxValidator(other),
                                                                         m_ids(new int[other.m_count]),
                                                                         m_count(other.m_count),
                                                                         m_msg(other.m_msg),

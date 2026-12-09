@@ -70,8 +70,8 @@ int ErrorHandler(Display *my_dpy, XErrorEvent *event) {
 
   XGetErrorText(my_dpy, event->error_code, xmsg, NumberOf(xmsg) - 1);
 
-  g_xerrormsg << "X error (" << event->request_code << "): " << xmsg
-              << std::endl;
+  g_xerrormsg << "X error (" << static_cast<unsigned int>(event->request_code)
+              << "): " << xmsg << std::endl;
   return 0;
 }
 
@@ -122,7 +122,7 @@ public:
       : symlist(XGetKeyboardMapping(disp, code, 1, &keysyms_per_keycode)) {
     if (!symlist) {
       g_xerrormsg << "Could not get X keyboard mapping for keycode " << std::hex
-                  << std::showbase << code;
+                  << std::showbase << static_cast<unsigned int>(code);
       throw autotype_exception();
     }
   }
@@ -169,8 +169,9 @@ public:
     if ((m_index + offset) <= MODMAP_INDEX_MOD5) {
       m_index += offset;
     } else {
-      g_xerrormsg << "attempt to offset modmap index at " << m_index << " by "
-                  << offset;
+      g_xerrormsg << "attempt to offset modmap index at "
+                  << static_cast<unsigned int>(m_index) << " by "
+                  << static_cast<unsigned int>(offset);
       throw autotype_exception();
     }
     return *this;
@@ -191,7 +192,8 @@ public:
 
   KeyCode ModifierKeyCode(XModPos pos) const {
     const KeyCode *start =
-        modmap->modifiermap + pos.index() * modmap->max_keypermod;
+        modmap->modifiermap +
+        static_cast<ptrdiff_t>(pos.index()) * modmap->max_keypermod;
     const KeyCode *pkc = std::find_if_not(start, start + modmap->max_keypermod,
                                           [](KeyCode c) { return c == 0; });
     if (pkc == start + modmap->max_keypermod) {
@@ -204,7 +206,8 @@ public:
 
   XModPos IndexOf(KeyCode code) const {
     const auto keys = modmap->modifiermap,
-               keys_end = modmap->modifiermap + 8 * modmap->max_keypermod;
+               keys_end = modmap->modifiermap +
+                          static_cast<ptrdiff_t>(8) * modmap->max_keypermod;
     const auto keyptr =
         std::find_if(keys, keys_end, [code](KeyCode k) { return k == code; });
     if (keyptr != keys_end) {
@@ -212,7 +215,8 @@ public:
       pos += ((keyptr - keys) / modmap->max_keypermod - ShiftMapIndex);
       return pos;
     }
-    g_xerrormsg << "Could not find KeyCode " << code << " in modifier map";
+    g_xerrormsg << "Could not find KeyCode " << static_cast<unsigned int>(code)
+                << " in modifier map";
     throw autotype_exception();
   }
 };
@@ -257,7 +261,8 @@ ModifierKey::ModifierKey(Display *disp, XModPos pos, klist set_events,
   code = modmap.ModifierKeyCode(pos);
   if (code == 0) {
     // if we are asked for a modifier at a specific index, it better be mapped
-    g_xerrormsg << "No KeyCode mapped to index " << pos.index();
+    g_xerrormsg << "No KeyCode mapped to index "
+                << static_cast<unsigned int>(pos.index());
     throw autotype_exception();
   }
 }
@@ -716,7 +721,8 @@ void CKeySendImpl::SelectAll(unsigned delayMS, int code /*= 0*/,
           // note that the press & hold behavior is hardcoded here
           modkeys.push_back(ModifierKey{ m_display, kc, pos.mask() });
         } else {
-          g_xerrormsg << "No KeyCode mapped to mask bit " << pos.index()
+          g_xerrormsg << "No KeyCode mapped to mask bit "
+                      << static_cast<unsigned int>(pos.index())
                       << " for generating Select-All event";
           throw autotype_exception();
         }

@@ -37,7 +37,6 @@
 #include "os/run.h"
 
 #include "addeditpropsheet.h"
-#include "pwsclip.h"
 #include "./wxutils.h"
 
 #include <algorithm>
@@ -1048,7 +1047,7 @@ void AddEditPropSheet::OnPassphraseButtonClick( wxCommandEvent& /* evt */ )
 {
   PassphraseGenDlg dlg(this);
   if (dlg.ShowModal() == wxID_OK) {
-    const StringX passphrase = dlg.GetPassphrase();
+    const StringX &passphrase = dlg.GetPassphrase();
     if (!passphrase.empty()) {
       PWSclipboard::GetInstance()->SetData(passphrase);
       m_password = passphrase;

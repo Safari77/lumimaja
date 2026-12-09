@@ -828,15 +828,15 @@ string CItemData::GetXML(unsigned id, const FieldBits &bsExport,
           pcibase->GetGroup() + _T(":") +
           pcibase->GetTitle() + _T(":") +
           pcibase->GetUser() + _T("]]") ;
-  } else
-  if (m_entrytype == ET_SHORTCUT) {
+  } else if (m_entrytype == ET_SHORTCUT) {
     ASSERT(pcibase != NULL);
     tmp = _T("[~") +
           pcibase->GetGroup() + _T(":") +
           pcibase->GetTitle() + _T(":") +
           pcibase->GetUser() + _T("~]") ;
-  } else
+  } else {
     tmp = GetPassword();
+  }
 
   brc = PWSUtil::WriteXMLField(oss, "password", tmp, utf8conv);
   if (!brc) bXMLErrorsFound = true;
@@ -1117,7 +1117,7 @@ void CItemData::UpdatePassword(const StringX &password)
   GetXTimeInt(xint);
   if (xint != 0) {
     // convert days to seconds for time_t
-    t += (xint * 86400);
+    t += static_cast<time_t>(xint) * 86400;
     SetXTime(t);
   } else {
     SetXTime(time_t(0));
@@ -1268,24 +1268,18 @@ bool CItemData::SetTime(int whichtime, const stringT &time_str)
 {
   int64 t(0);
 
-  if (time_str.empty()) {
-    SetTime(whichtime, t);
-    return true;
-  } else
-    if (time_str == _T("now")) {
-      t = time(NULL);
-      SetTime(whichtime, t);
-      return true;
-    } else
-      if ((VerifyImportDateTimeString(time_str, t) ||
-           VerifyXMLDateTimeString(time_str, t) ||
-           VerifyASCDateTimeString(time_str, t)) &&
-          (t != time_t(-1))  // checkerror despite all our verification!
-          ) {
-        SetTime(whichtime, t);
-        return true;
-      }
-  return false;
+  if (time_str == _T("now")) {
+    t = time(NULL);
+  } else if (!time_str.empty()) {
+    if (!(VerifyImportDateTimeString(time_str, t) ||
+          VerifyXMLDateTimeString(time_str, t) ||
+          VerifyASCDateTimeString(time_str, t)) ||
+        (t == time_t(-1))) { // checkerror despite all our verification!
+      return false;
+    }
+  }
+  SetTime(whichtime, t);
+  return true;
 }
 
 void CItemData::SetXTimeInt(int32 &xint)
@@ -2043,13 +2037,13 @@ void CItemData::SerializePlainText(vector<char> &v,
     // I am an alias entry
     ASSERT(pcibase != NULL);
     tmp = _T("[[") + pcibase->GetGroup() + _T(":") + pcibase->GetTitle() + _T(":") + pcibase->GetUser() + _T("]]");
-  } else
-  if (m_entrytype == ET_SHORTCUT) {
+  } else if (m_entrytype == ET_SHORTCUT) {
     // I am a shortcut entry
     ASSERT(pcibase != NULL);
     tmp = _T("[~") + pcibase->GetGroup() + _T(":") + pcibase->GetTitle() + _T(":") + pcibase->GetUser() + _T("~]");
-  } else
+  } else {
     tmp = GetPassword();
+  }
 
   push_string(v, PASSWORD, tmp);
   push_string(v, NOTES, GetNotes());

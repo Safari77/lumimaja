@@ -74,7 +74,7 @@ pws_os::CUUID::CUUID(const StringX &s)
 
   int x;
   for (int i = 0; i < 16; i++) {
-    iStringXStream is(s.substr(i*2, 2));
+    iStringXStream is(s.substr(static_cast<size_t>(i) * 2, 2));
     is >> hex >> x;
     uu[i] = static_cast<unsigned char>(x);
   }

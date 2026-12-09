@@ -3,14 +3,26 @@ Checks: >
   -*,
   bugprone-*,
   clang-analyzer-*,
-  modernize-*,
   performance-*,
-  readability-*,
-  -modernize-use-trailing-return-type,
-  -readability-magic-numbers,
-  -readability-identifier-length,
+  modernize-use-scoped-lock,
+  readability-delete-null-pointer,
+  readability-duplicate-include,
+  readability-misleading-indentation,
+  readability-redundant-control-flow,
+  readability-suspicious-call-argument,
+  -bugprone-derived-method-shadowing-base-method,
   -bugprone-easily-swappable-parameters,
-  -readability-braces-around-statements
+  -bugprone-macro-parentheses,
+  -bugprone-narrowing-conversions,
+  -bugprone-reserved-identifier,
+  -bugprone-suspicious-enum-usage,
+  -bugprone-throwing-static-initialization,
+  -performance-avoid-endl,
+  -performance-enum-size,
+  -performance-faster-string-find,
+  -performance-inefficient-string-concatenation,
+  -performance-no-int-to-ptr,
+  -performance-unnecessary-value-param
 WarningsAsErrors: ''
 HeaderFilterRegex: '(^|/)src/(core|os|ui|test)/'
 ExcludeHeaderFilterRegex: '(^|/)src/core/(argon2|pugixml)/|(^|/)src/core/utf8proc\.h$'

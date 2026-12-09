@@ -186,8 +186,6 @@ bool VerifyXMLDateTimeString(const stringT &time_str, time_t &t)
   //                        "2008-10-06T21:20:56+01:00"
   //                        "2008-10-06T21:20:56-01:00"
 
-  stringT xtime_str;
-
   int ndigits(14);
   const int idigits[18] = {0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 21, 23, 24};
   int yyyy, mon, dd, hh, min, ss, tz_hh(0), tz_mm(0);
@@ -256,7 +254,9 @@ bool VerifyXMLDateTimeString(const stringT &time_str, time_t &t)
 
   // Add timezone offsets
   if (tz_hh != 0 || tz_mm != 0) {
-    t += (tz_hh < 0 ? -1 : -1) * (tz_hh * 60 + tz_mm) * 60;
+    const time_t offset_secs =
+        static_cast<time_t>(std::abs(tz_hh) * 60 + tz_mm) * 60;
+    t += (time_str[19] == TCHAR('-') ? offset_secs : -offset_secs);
   }
 
   return true;
@@ -267,7 +267,6 @@ bool VerifyXMLDateString(const stringT &time_str, time_t &t)
   //  String format must be "yyyy-mm-dd"
   //                        "0123456789"
 
-  stringT xtime_str;
   const int ndigits = 8;
   const int idigits[ndigits] = {0, 1, 2, 3, 5, 6, 8, 9};
   int yyyy, mon, dd;
@@ -328,7 +327,7 @@ int VerifyTextImportPWHistoryString(const StringX &PWHistory,
   if (PWHistory.empty())
     return PWH_OK;
 
-  StringX pwh(PWHistory);
+  const StringX &pwh = PWHistory;
   StringX tmp;
   const TCHAR *lpszPWHistory = NULL;
   size_t len = pwh.length();
@@ -504,7 +503,7 @@ int VerifyXMLImportPWHistoryString(const StringX &PWHistory,
   // A date value of '1970-01-01' (irrespective of the time value) is interpreted
   // as 'unknown'.
 
-  StringX sxBuffer, tmp;
+  StringX sxBuffer;
   std::vector<StringX> in_tokens, out_entries;
   int s = -1;
   size_t nerror(size_t(-1));
@@ -581,7 +580,7 @@ int VerifyXMLImportPWHistoryString(const StringX &PWHistory,
   // XML input (3 - datetime, length, password).
 
   // Check we have enough
-  if (in_tokens.size() != n * 3) {
+  if (in_tokens.size() != static_cast<size_t>(n) * 3) {
     // too few or too many - set number to number of complete entries
     n = (in_tokens.size() % 3);
   }

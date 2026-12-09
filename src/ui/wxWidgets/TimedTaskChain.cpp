@@ -37,7 +37,7 @@ TimedTaskChain& TimedTaskChain::CreateTaskChain(std::initializer_list<TaskWithIn
 
 TimedTaskChain::TimedTaskChain(std::initializer_list<TaskType> tasks):   m_errorHandler(nullptr)
 {
-    for (auto t: tasks)
+    for (const auto &t: tasks)
         m_tasks.push_back({t, DefaultTaskDelay()});
 
     // even if m_tasks is empty
