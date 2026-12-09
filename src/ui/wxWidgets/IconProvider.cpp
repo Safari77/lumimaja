@@ -119,6 +119,7 @@ std::string_view LookupSvgTemplate(IconProvider::IconId id) {
     case IconId::SendEmail:             return kSvg_mail;
     case IconId::EntryAdd:              return kSvg_plus_circle;
     case IconId::NoteAdd:               return kSvg_note_plus;
+    case IconId::Pin:                   return kSvg_pin;
     case IconId::EntryEdit:             return kSvg_pencil;
     case IconId::EntryDelete:           return kSvg_trash;
     case IconId::ExpandAll:             return kSvg_chevrons_down;
@@ -134,6 +135,7 @@ std::string_view LookupSvgTemplate(IconProvider::IconId id) {
     case IconId::FindReport:            return kSvg_file_text;
     case IconId::FindClear:             return kSvg_eraser;
     case IconId::TreeFolder:            return kSvg_tree_folder;
+    case IconId::TreePinned:            return kSvg_tree_pinned;
     case IconId::TreeNote:              return kSvg_tree_note;
     case IconId::TreeEntry:             return kSvg_tree_entry;
     case IconId::TreeEntryWarn:         return kSvg_tree_entry_warn;

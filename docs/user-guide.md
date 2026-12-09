@@ -35,6 +35,7 @@ When built with `ykpers-1` support, Lumimaja can combine your master passkey wit
 - Entries can be viewed as a **Nested Tree** (grouped by dot-separated group paths such as `Work.Email`) or a **Flattened List** (**View** menu).
 - Use **Edit → Add Note** (`Ctrl+Shift+N`) to store passwordless **Secure Notes** (Group, Title, optional URL, Notes) with a dedicated note icon. Double-clicking a Note opens it directly for viewing/editing.
 - Right-click any standard entry or note to convert between **Entry** and **Note** (converting an entry to a note warns which fields will be cleared and optionally appends non-secret fields to Notes).
+- Use **Edit → Pin Entry** (`Ctrl+Shift+P`) or the entry context menu to pin frequently used entries (such as TOTP accounts). Pinned items appear in a virtual **Pinned** folder at the top of the tree, sorted first in List view, inside a collapsible **Pinned** quick-access strip with live TOTP countdowns and one-click copy buttons, and in the **System Tray → Pinned Entries** submenu. You can mask live TOTP codes in the strip under **Options → Display → Mask live TOTP codes in Pinned strip**.
 - **Aliases** share the password of a base entry; **Shortcuts** mirror a base entry in another group.
 - Tree icons highlight entries nearing password expiration (amber badge) and expired passwords (red badge).
 

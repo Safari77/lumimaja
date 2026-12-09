@@ -584,6 +584,16 @@ void CItemData::SetNote(bool bOnOff)
   SetEntryFlags(flags);
 }
 
+void CItemData::SetPinned(bool bOnOff)
+{
+  unsigned char flags = GetEntryFlags();
+  if (bOnOff)
+    flags = static_cast<unsigned char>(flags | EF_PINNED);
+  else
+    flags = static_cast<unsigned char>(flags & static_cast<unsigned char>(~EF_PINNED));
+  SetEntryFlags(flags);
+}
+
 std::vector<CItemData::FieldType> CItemData::GetNonNoteFieldsSet() const
 {
   std::vector<FieldType> fields;
@@ -1202,6 +1212,10 @@ string CItemData::GetXML(unsigned id, const FieldBits &bsExport,
 
   if (IsNote()) {
     oss << "\t\t<note>1</note>" << endl;
+  }
+
+  if (IsPinned()) {
+    oss << "\t\t<pinned>1</pinned>" << endl;
   }
 
   oss << "\t</entry>" << endl << endl;

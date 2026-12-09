@@ -198,6 +198,7 @@ void COptions::Init()
   m_usrbudirTxt = NULL;
   m_buDirBN = NULL;
   m_showpasswordintreeCB = NULL;
+  m_maskPinnedTotpCB = nullptr;
   m_preexpirywarnCB = NULL;
   m_preexpirywarndaysSB = NULL;
   m_notesNormalFontLBL = NULL;
@@ -368,6 +369,10 @@ void COptions::CreateControls()
   wxCheckBox* itemCheckBox38 = new wxCheckBox( itemPanel29, ID_CHECKBOX38, _("Put Groups first in Tree View"), wxDefaultPosition, wxDefaultSize, 0 );
   itemCheckBox38->SetValue(false);
   itemBoxSizer30->Add(itemCheckBox38, 0, wxALIGN_LEFT|wxALL, 5);
+
+  m_maskPinnedTotpCB = new wxCheckBox( itemPanel29, ID_MASK_PINNED_TOTP, _("Mask live TOTP codes in Pinned strip"), wxDefaultPosition, wxDefaultSize, 0 );
+  m_maskPinnedTotpCB->SetValue(false);
+  itemBoxSizer30->Add(m_maskPinnedTotpCB, 0, wxALIGN_LEFT|wxALL, 5);
 
   wxBoxSizer* itemBoxSizer39 = new wxBoxSizer(wxHORIZONTAL);
   itemBoxSizer30->Add(itemBoxSizer39, 0, wxGROW|wxALL, 0);
@@ -919,6 +924,9 @@ void COptions::PrefsToPropSheet()
   m_notesshowinedit = prefs->GetPref(PWSprefs::ShowNotesDefault);
   m_wordwrapnotes = prefs->GetPref(PWSprefs::NotesWordWrap);
   m_putgroups1st = prefs->GetPref(PWSprefs::ExplorerTypeTree);
+  if (m_maskPinnedTotpCB != nullptr) {
+    m_maskPinnedTotpCB->SetValue(prefs->GetPref(PWSprefs::MaskPinnedTotp));
+  }
   m_preexpirywarn = prefs->GetPref(PWSprefs::PreExpiryWarn);
   m_preexpirywarndaysSB->SetValue(prefs->GetPref(PWSprefs::PreExpiryWarnDays));
   m_preexpirywarndaysSB->Enable(m_preexpirywarn);
@@ -1093,6 +1101,9 @@ void COptions::PropSheetToPrefs()
                  m_shownotesastipsinviews);
   prefs->SetPref(PWSprefs::NotesWordWrap, m_wordwrapnotes);
   prefs->SetPref(PWSprefs::ExplorerTypeTree, m_putgroups1st);
+  if (m_maskPinnedTotpCB != nullptr) {
+    prefs->SetPref(PWSprefs::MaskPinnedTotp, m_maskPinnedTotpCB->GetValue());
+  }
   prefs->SetPref(PWSprefs::PreExpiryWarn, m_preexpirywarn);
   if (m_preexpirywarn)
     prefs->SetPref(PWSprefs::PreExpiryWarnDays,

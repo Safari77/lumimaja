@@ -269,6 +269,7 @@ xmlns:xs="http://www.w3.org/2001/XMLSchema" version="3.18">
               <xs:element name="kbshortcut" type="kbshortcutType" minOccurs="0" maxOccurs="1" />
               <xs:element name="twofactorkey" type="stringType" minOccurs="0" maxOccurs="1" />
               <xs:element name="note" type="boolType" minOccurs="0" maxOccurs="1" />
+              <xs:element name="pinned" type="boolType" minOccurs="0" maxOccurs="1" />
             </xs:all>
             <xs:attribute name="id" type="xs:int" use="optional" />
             <xs:attribute name="normal" type="xs:boolean" use="optional" />

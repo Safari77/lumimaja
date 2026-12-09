@@ -46,6 +46,7 @@
 #include "../../os/sleep.h"
 #include "../../os/utf8conv.h"
 #include "./TimedTaskChain.h"
+#include "./SystemTrayMenuId.h"
 #include <wx/tokenzr.h>
 #include <array>
 
@@ -141,6 +142,147 @@ void PasswordSafeFrame::OnAddNoteClick( wxCommandEvent& /* evt */ )
     const CItemData &item = addDbox.GetItem();
     m_core.Execute(AddEntryCommand::Create(&m_core, item));
     SetChanged(Data);
+  }
+}
+
+void PasswordSafeFrame::OnTogglePinEntry( wxCommandEvent& /* evt */ )
+{
+  if (m_core.IsReadOnly()) {
+    return;
+  }
+
+  CItemData *item = GetSelectedEntry();
+  if (item == NULL) {
+    return;
+  }
+
+  uuid_array_t uuid;
+  item->GetUUID(uuid);
+  SetEntryPinned(CUUID(uuid), !item->IsPinned());
+}
+
+void PasswordSafeFrame::SetEntryPinned(const CUUID &uuid, bool pinned)
+{
+  if (m_core.IsReadOnly()) {
+    return;
+  }
+
+  ItemListIter iter = m_core.Find(uuid);
+  if (iter == m_core.GetEntryEndIter()) {
+    return;
+  }
+
+  const CItemData &origItem = m_core.GetEntry(iter);
+  if (origItem.IsPinned() == pinned) {
+    return;
+  }
+
+  CItemData updated(origItem);
+  updated.SetPinned(pinned);
+  updated.SetRMTime();
+
+  m_core.Execute(EditEntryCommand::Create(&m_core, origItem, updated));
+  GUIRefreshEntry(updated);
+  SetChanged(Data);
+}
+
+void PasswordSafeFrame::GetPinnedEntryUUIDs(std::vector<CUUID> &uuids) const
+{
+  uuids.clear();
+  std::vector<const CItemData *> pinned;
+  for (ItemListConstIter iter = m_core.GetEntryIter();
+       iter != m_core.GetEntryEndIter(); ++iter) {
+    if (iter->second.IsPinned()) {
+      pinned.push_back(&iter->second);
+    }
+  }
+  std::sort(pinned.begin(), pinned.end(),
+            [](const CItemData *a, const CItemData *b) {
+              const wxString ta = towxstring(a->GetTitle());
+              const wxString tb = towxstring(b->GetTitle());
+              const int cmp = ta.CmpNoCase(tb);
+              if (cmp != 0) {
+                return cmp < 0;
+              }
+              return towxstring(a->GetGroup()).CmpNoCase(towxstring(b->GetGroup())) < 0;
+            });
+  uuids.reserve(pinned.size());
+  for (const CItemData *item : pinned) {
+    uuid_array_t rawUuid;
+    item->GetUUID(rawUuid);
+    uuids.emplace_back(rawUuid);
+  }
+}
+
+const CItemData *PasswordSafeFrame::FindEntryByUUID(const CUUID &uuid) const
+{
+  ItemListConstIter iter = m_core.Find(uuid);
+  if (iter == m_core.GetEntryEndIter()) {
+    return NULL;
+  }
+  return &iter->second;
+}
+
+bool PasswordSafeFrame::HasEffectiveTotp(const CItemData &item) const
+{
+  if (item.IsNote()) {
+    return false;
+  }
+  if (!item.IsTwoFactorKeyEmpty()) {
+    return true;
+  }
+  if (item.IsShortcut() || item.IsAlias()) {
+    const CItemData *base = m_core.GetBaseEntry(&item);
+    return base != NULL && !base->IsNote() && !base->IsTwoFactorKeyEmpty();
+  }
+  return false;
+}
+
+void PasswordSafeFrame::ExecutePinnedTrayAction(const CUUID &uuid, int pinOp)
+{
+  ItemListIter iter = m_core.Find(uuid);
+  if (iter == m_core.GetEntryEndIter()) {
+    return;
+  }
+  CItemData &item = m_core.GetEntry(iter);
+  CItemData *effective = &item;
+  if (item.IsShortcut() || item.IsAlias()) {
+    CItemData *base = m_core.GetBaseEntry(&item);
+    if (base != NULL) {
+      effective = base;
+    }
+  }
+
+  switch (static_cast<PinTrayOperation>(pinOp)) {
+    case PIN_COPYTOTP: {
+      CItemData *totpTarget = &item;
+      if (totpTarget->IsTwoFactorKeyEmpty() && (totpTarget->IsShortcut() || totpTarget->IsAlias())) {
+        totpTarget = effective;
+      }
+      DoCopyTotp(*totpTarget);
+      break;
+    }
+    case PIN_COPYPASSWORD:
+      DoCopyPassword(*effective);
+      break;
+    case PIN_COPYUSERNAME:
+      DoCopyUsername(item);
+      break;
+    case PIN_COPYNOTES:
+      DoCopyNotes(item);
+      break;
+    case PIN_AUTOTYPE:
+      DoAutotype(item);
+      break;
+    case PIN_OPEN:
+      UnlockSafe(true, false);
+      DoEdit(item);
+      break;
+    case PIN_UNPIN:
+      SetEntryPinned(uuid, false);
+      break;
+    default:
+      break;
   }
 }
 
@@ -278,6 +420,9 @@ void PasswordSafeFrame::OnDeleteClick( wxCommandEvent& /* evt */ )
   // If tree view, check if group selected
   if (m_tree->IsShown()) {
     wxTreeItemId sel = m_tree->GetSelection();
+    if (m_tree->IsPinnedGroup(sel)) {
+      return;
+    }
     num_children = static_cast<int>(m_tree->GetChildrenCount(sel));
     if (num_children > 0) // ALWAYS confirm group delete
       dontaskquestion = false;

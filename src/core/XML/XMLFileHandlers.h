@@ -49,6 +49,7 @@ struct pw_entry {
   StringX twofactorkey;
   unsigned char ucprotected;
   bool bnote;
+  bool bpinned;
   PWPolicy pwp;
   int entrytype;
   bool bforce_normal_entry;

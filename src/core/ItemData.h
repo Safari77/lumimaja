@@ -217,6 +217,7 @@ public:
   unsigned char GetEntryFlags() const;
   StringX GetEntryFlagsString() const;
   bool IsNote() const { return (GetEntryFlags() & EF_NOTE) != 0; }
+  bool IsPinned() const { return (GetEntryFlags() & EF_PINNED) != 0; }
   std::vector<FieldType> GetNonNoteFieldsSet() const;
   bool ConvertToNote(bool appendNonSecretToNotes = false);
 
@@ -281,6 +282,7 @@ public:
   void SetEntryFlags(unsigned char ucflags);
   void SetEntryFlags(const StringX &value);
   void SetNote(bool bOnOff);
+  void SetPinned(bool bOnOff);
 
   void SetFieldValue(FieldType ft, const StringX &value);
 

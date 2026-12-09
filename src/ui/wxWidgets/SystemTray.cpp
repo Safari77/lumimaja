@@ -39,6 +39,7 @@ BEGIN_EVENT_TABLE( SystemTray, wxTaskBarIcon )
   EVT_MENU( wxID_CLOSE,         SystemTray::OnSysTrayMenuItem )
   EVT_MENU( ID_SYSTRAY_CLEAR_RUE,  SystemTray::OnSysTrayMenuItem )
   EVT_MENU_RANGE(MIN_RUE_COMMAND_ID, MAX_RUE_COMMAND_ID, SystemTray::OnSysTrayMenuItem )
+  EVT_MENU_RANGE(MIN_PIN_COMMAND_ID, MAX_PIN_COMMAND_ID, SystemTray::OnSysTrayMenuItem )
   EVT_TASKBAR_LEFT_DCLICK( SystemTray::OnTaskBarLeftDoubleClick )
 END_EVENT_TABLE()
 
@@ -138,7 +139,18 @@ wxMenu* SystemTray::CreatePopupMenu()
     menu->AppendSeparator();
     menu->Append(wxID_CLOSE, _("&Close"))
         ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::FileClose, IconProvider::kMenuIconPx));
+    if (m_status == TRAY_UNLOCKED) {
+      wxMenu *pinnedMenu = GetPinnedEntriesMenu();
+      if (pinnedMenu != nullptr) {
+        wxMenuItem *pinnedItem = menu->AppendSubMenu(pinnedMenu, _("&Pinned Entries"));
+        pinnedItem->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::Pin, IconProvider::kMenuIconPx));
+      }
+    } else {
+      m_pinnedUUIDs.clear();
+    }
     menu->AppendSubMenu(GetRecentHistory(), _("&Recent Entries History"));
+  } else {
+    m_pinnedUUIDs.clear();
   }
 
   menu->AppendSeparator();
@@ -157,6 +169,68 @@ wxMenu* SystemTray::CreatePopupMenu()
   if (!m_frame->IsShown())
     menu->Enable(wxID_ICONIZE_FRAME, false);
 
+  return menu;
+}
+
+wxMenu* SystemTray::GetPinnedEntriesMenu()
+{
+  m_pinnedUUIDs.clear();
+  m_frame->GetPinnedEntryUUIDs(m_pinnedUUIDs);
+  if (m_pinnedUUIDs.empty()) {
+    return nullptr;
+  }
+
+  wxMenu* menu = new wxMenu;
+  const size_t limit = std::min<size_t>(m_pinnedUUIDs.size(), 256);
+  for (size_t idx = 0; idx < limit; ++idx) {
+    const CItemData* pci = m_frame->FindEntryByUUID(m_pinnedUUIDs[idx]);
+    if (pci == nullptr) {
+      continue;
+    }
+    wxString label = towxstring(pci->GetTitle());
+    if (!pci->IsNote() && !pci->IsUserEmpty()) {
+      label << wxT(" [") << towxstring(pci->GetUser()) << wxT("]");
+    }
+    menu->AppendSubMenu(SetupPinnedEntryMenu(pci, idx), label);
+  }
+  return menu;
+}
+
+wxMenu* SystemTray::SetupPinnedEntryMenu(const CItemData* pci, size_t idx)
+{
+  wxASSERT(pci);
+
+  wxMenu* menu = new wxMenu;
+
+  if (!pci->IsNote()) {
+    if (m_frame->HasEffectiveTotp(*pci)) {
+      menu->Append(MakePinCommandId(PIN_COPYTOTP, idx), _("Copy &TOTP Auth Code"));
+    }
+    menu->Append(MakePinCommandId(PIN_COPYPASSWORD, idx), _("&Copy Password to clipboard"))
+        ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::CopyPassword, IconProvider::kMenuIconPx));
+    if (!pci->IsUserEmpty()) {
+      menu->Append(MakePinCommandId(PIN_COPYUSERNAME, idx), _("Copy &Username to clipboard"))
+          ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::CopyUser, IconProvider::kMenuIconPx));
+    }
+    if (!pci->IsNotesEmpty()) {
+      menu->Append(MakePinCommandId(PIN_COPYNOTES, idx), _("Copy &Notes to clipboard"))
+          ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::CopyNotes, IconProvider::kMenuIconPx));
+    }
+    menu->Append(MakePinCommandId(PIN_AUTOTYPE, idx), _("Perform Auto&Type"))
+        ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::Autotype, IconProvider::kMenuIconPx));
+    menu->AppendSeparator();
+    menu->Append(MakePinCommandId(PIN_OPEN, idx), _("&Open Entry..."))
+        ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::EntryEdit, IconProvider::kMenuIconPx));
+  } else {
+    if (!pci->IsNotesEmpty()) {
+      menu->Append(MakePinCommandId(PIN_COPYNOTES, idx), _("Copy &Notes to clipboard"))
+          ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::CopyNotes, IconProvider::kMenuIconPx));
+    }
+    menu->Append(MakePinCommandId(PIN_OPEN, idx), _("&Open Note..."))
+        ->SetBitmap(IconProvider::GetIcon(IconProvider::IconId::EntryEdit, IconProvider::kMenuIconPx));
+  }
+
+  menu->Append(MakePinCommandId(PIN_UNPIN, idx), _("Un&pin"));
   return menu;
 }
 
@@ -236,7 +310,12 @@ void SystemTray::OnSysTrayMenuItem(wxCommandEvent& evt)
   EventHandlerDisabler ehd(this);
 
   const int id = evt.GetId();
-  if (IsRUECommand(id)) {
+  if (IsPinTrayCommand(id)) {
+    const size_t idx = GetPinTrayIndex(id);
+    if (idx < m_pinnedUUIDs.size()) {
+      m_frame->ExecutePinnedTrayAction(m_pinnedUUIDs[idx], GetPinTrayOperation(id));
+    }
+  } else if (IsRUECommand(id)) {
     RUEOperation opn = GetRUEOperation(id);
     if (opn == RUE_DELETERUEENTRY) {
       m_frame->DeleteRUEntry(GetRUEIndex(id));

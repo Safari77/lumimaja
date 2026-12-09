@@ -64,6 +64,7 @@ enum {
   SBASE_II,        // 10
   SHORTCUT_II,     // 11
   NOTE_II,         // 12
+  PINNED_GROUP_II, // 13
 };
 
 // We use/need this ID to re-post to AddPendingEvent the wxTreeEvent from END_LABEL notification.
@@ -200,6 +201,7 @@ void PWSTreeCtrl::RefreshImages()
       IconProvider::IconId::TreeShortcutBase,        // 10: SBASE_II
       IconProvider::IconId::TreeShortcut,            // 11: SHORTCUT_II
       IconProvider::IconId::TreeNote,                // 12: NOTE_II
+      IconProvider::IconId::TreePinned,              // 13: PINNED_GROUP_II
   };
 
   wxVector<wxBitmapBundle> images;
@@ -214,7 +216,7 @@ void PWSTreeCtrl::RefreshImages()
 bool PWSTreeCtrl::ItemIsGroup(const wxTreeItemId& item) const
 {
   int image = GetItemImage(item);
-  return image == NODE_II || GetRootItem() == item;
+  return image == NODE_II || image == PINNED_GROUP_II || GetRootItem() == item;
 }
 
 // XXX taken from Windows PWSTreeCtrl.cpp
@@ -258,10 +260,12 @@ bool PWSTreeCtrl::ExistsInTree(wxTreeItemId node,
   wxTreeItemId ti = GetFirstChild(node, cookie);
 
   while (ti) {
-    const wxString itemText = GetItemText(ti);
-    if (itemText == s.c_str()) {
-      si = ti;
-      return true;
+    if (!IsPinnedGroup(ti)) {
+      const wxString itemText = GetItemText(ti);
+      if (itemText == s.c_str()) {
+        si = ti;
+        return true;
+      }
     }
     ti = GetNextSibling(ti);
   }
@@ -335,7 +339,7 @@ wxString PWSTreeCtrl::GetPath(const wxTreeItemId &node) const
 
 wxString PWSTreeCtrl::GetItemGroup(const wxTreeItemId& item) const
 {
-  if (!item.IsOk() || item == GetRootItem())
+  if (!item.IsOk() || item == GetRootItem() || IsPinnedGroup(item))
     return wxEmptyString;
   else if (ItemIsGroup(item)) {
     const wxString path = GetPath(item);
@@ -368,6 +372,7 @@ void PWSTreeCtrl::UpdateItem(const CItemData &item)
       // add new group
       AddItem(item);
     }
+    SyncPinnedMirror(item);
     Update();
   }
 }
@@ -382,12 +387,70 @@ void PWSTreeCtrl::UpdateItemField(const CItemData &item, CItemData::FieldType ft
   }
   //these are the only items ever shown in the tree
   else if (ft == CItemData::TITLE || ft == CItemData::START ||
+       ft == CItemData::ENTRYFLAGS ||
        (ft == CItemData::USER && prefs->GetPref(PWSprefs::ShowUsernameInTree)) ||
        (ft == CItemData::PASSWORD && prefs->GetPref(PWSprefs::ShowPasswordInTree))) {
-    wxRect rc;
     wxTreeItemId ti = Find(item);
     if (ti.IsOk()) {
       SetItemText(ti, ItemDisplayString(item));
+      SetItemImage(ti, item);
+    }
+    SyncPinnedMirror(item);
+  }
+}
+
+void PWSTreeCtrl::SyncPinnedMirror(const CItemData &item)
+{
+  uuid_array_t uuid;
+  item.GetUUID(uuid);
+  const CUUID cuuid(uuid);
+
+  if (!item.IsPinned()) {
+    RemovePinnedMirror(cuuid);
+    return;
+  }
+
+  wxTreeItemId root = GetRootItem();
+  if (!root.IsOk()) {
+    root = AddRoot(wxString());
+  }
+
+  bool createdGroup = false;
+  if (!m_pinnedGroupId.IsOk()) {
+    m_pinnedGroupId = PrependItem(root, _("Pinned"), PINNED_GROUP_II);
+    createdGroup = true;
+  }
+
+  const wxString disp = ItemDisplayString(item);
+  UUIDTIMapT::iterator piter = m_pinned_map.find(cuuid);
+  if (piter != m_pinned_map.end() && piter->second.IsOk()) {
+    SetItemText(piter->second, disp);
+    SetItemImage(piter->second, item);
+  } else {
+    wxTreeItemData *pdata = new PWTreeItemData(item);
+    wxTreeItemId pnode = AppendItem(m_pinnedGroupId, disp, -1, -1, pdata);
+    SetItemImage(pnode, item);
+    m_pinned_map[cuuid] = pnode;
+  }
+  SortChildren(m_pinnedGroupId);
+  if (createdGroup) {
+    SortChildren(root);
+    Expand(m_pinnedGroupId);
+  }
+}
+
+void PWSTreeCtrl::RemovePinnedMirror(const CUUID &uuid)
+{
+  UUIDTIMapT::iterator piter = m_pinned_map.find(uuid);
+  if (piter != m_pinned_map.end()) {
+    const wxTreeItemId pnode = piter->second;
+    m_pinned_map.erase(piter);
+    if (pnode.IsOk()) {
+      Delete(pnode);
+    }
+    if (m_pinnedGroupId.IsOk() && GetChildrenCount(m_pinnedGroupId) == 0) {
+      Delete(m_pinnedGroupId);
+      m_pinnedGroupId = wxTreeItemId();
     }
   }
 }
@@ -403,6 +466,9 @@ void PWSTreeCtrl::AddItem(const CItemData &item)
   uuid_array_t uuid;
   item.GetUUID(uuid);
   m_item_map.insert(std::make_pair(CUUID(uuid), titem));
+  if (item.IsPinned()) {
+    SyncPinnedMirror(item);
+  }
 }
 
 CItemData *PWSTreeCtrl::GetItem(const wxTreeItemId &id) const
@@ -425,6 +491,11 @@ CItemData *PWSTreeCtrl::GetItem(const wxTreeItemId &id) const
 //overriden from base for case-insensitive sort
 int PWSTreeCtrl::OnCompareItems(const wxTreeItemId& item1, const wxTreeItemId& item2)
 {
+  if (IsPinnedGroup(item1) && !IsPinnedGroup(item2))
+    return -1;
+  if (IsPinnedGroup(item2) && !IsPinnedGroup(item1))
+    return 1;
+
   const bool groupsFirst = PWSprefs::GetInstance()->GetPref(PWSprefs::ExplorerTypeTree),
              item1isGroup = ItemIsGroup(item1),
              item2isGroup = ItemIsGroup(item2);
@@ -488,6 +559,7 @@ wxTreeItemId PWSTreeCtrl::Find(const wxString &path, wxTreeItemId subtree) const
 
 bool PWSTreeCtrl::Remove(const CUUID &uuid)
 {
+  RemovePinnedMirror(uuid);
   wxTreeItemId id = Find(uuid);
   if (id.IsOk()) {
     m_item_map.erase(uuid);
@@ -566,6 +638,9 @@ void PWSTreeCtrl::OnTreectrlItemActivated( wxTreeEvent& evt )
 
 void PWSTreeCtrl::OnContextMenu( wxTreeEvent& evt )
 {
+  if (IsPinnedGroup(evt.GetItem())) {
+    return;
+  }
   dynamic_cast<PasswordSafeFrame*>(GetParent())->OnContextMenu(GetItem(evt.GetItem()));
 }
 
@@ -632,7 +707,7 @@ void PWSTreeCtrl::OnAddGroup(wxCommandEvent& /*evt*/)
 {
   wxCHECK_RET(IsShown(), wxT("Group can only be added while in tree view"));
   wxTreeItemId parentId = GetSelection();
-  wxString newItemPath = (!parentId || parentId == GetRootItem() || !ItemIsGroup(parentId))? wxString(_("New Group")): GetItemGroup(parentId) + wxT(".") + _("New Group");
+  wxString newItemPath = (!parentId || parentId == GetRootItem() || !ItemIsGroup(parentId) || IsPinnedGroup(parentId))? wxString(_("New Group")): GetItemGroup(parentId) + wxT(".") + _("New Group");
   wxTreeItemId newItem = AddGroup(tostringx(newItemPath));
   wxCHECK_RET(newItem.IsOk(), _("Could not add empty group item to tree"));
   // mark it as a new group that is still under construction.  wxWidgets would delete it
@@ -646,7 +721,7 @@ void PWSTreeCtrl::OnAddGroup(wxCommandEvent& /*evt*/)
 void PWSTreeCtrl::OnRenameGroup(wxCommandEvent& /* evt */)
 {
   wxTreeItemId sel = GetSelection();
-  if (sel.IsOk()) {
+  if (sel.IsOk() && !IsPinnedGroup(sel)) {
     wxCHECK_RET(ItemIsGroup(sel), _("Renaming of non-Group items is not implemented"));
     SetItemData(sel, new PWTreeItemData(GetItemGroup(sel)));
     EditTreeLabel(this, sel);

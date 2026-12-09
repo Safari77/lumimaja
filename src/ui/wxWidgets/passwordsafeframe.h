@@ -44,6 +44,7 @@ class GUIInfo;
 struct SelectionCriteria;
 class PWSDragBar;
 class PasswordSafeSearch;
+class PinnedStripPanel;
 
 /*!
  * Control identifiers
@@ -110,6 +111,7 @@ enum {
   ID_EDITMENU_FIND_NEXT  = 10220,
   ID_EDITMENU_FIND_PREVIOUS,
   ID_ADDNOTE,
+  ID_PIN_ENTRY,
   ID_CONVERT_TO_NOTE,
   ID_CONVERT_TO_ENTRY,
   ID_PASSWORDQRCODE,
@@ -207,6 +209,9 @@ public:
 
   /// wxEVT_COMMAND_MENU_SELECTED event handler for ID_ADDNOTE
   void OnAddNoteClick( wxCommandEvent& evt);
+
+  /// wxEVT_COMMAND_MENU_SELECTED event handler for ID_PIN_ENTRY
+  void OnTogglePinEntry( wxCommandEvent& evt);
 
   /// wxEVT_COMMAND_MENU_SELECTED event handler for ID_CONVERT_TO_NOTE
   void OnConvertToNote( wxCommandEvent& evt);
@@ -442,6 +447,15 @@ public:
   bool IsSearchFilterActive() const { return m_searchFilterActive; }
   void FocusActiveView();
 
+  void SetEntryPinned(const pws_os::CUUID &uuid, bool pinned);
+  void GetPinnedEntryUUIDs(std::vector<pws_os::CUUID> &uuids) const;
+  const CItemData *FindEntryByUUID(const pws_os::CUUID &uuid) const;
+  bool HasEffectiveTotp(const CItemData &item) const;
+  void ExecutePinnedTrayAction(const pws_os::CUUID &uuid, int pinOp);
+  void RefreshPinnedStrip();
+
+  friend class PinnedStripPanel;
+
   ////@begin PasswordSafeFrame member variables
   PWSGrid* m_grid;
   PWSTreeCtrl* m_tree;
@@ -523,6 +537,7 @@ public:
   PWScore &m_core;
   enum {TREE, GRID} m_currentView;
   PasswordSafeSearch* m_search;
+  PinnedStripPanel* m_pinnedStrip;
   bool m_searchFilterActive;
   std::set<pws_os::CUUID> m_searchFilterUUIDs;
   SystemTray* m_sysTray;

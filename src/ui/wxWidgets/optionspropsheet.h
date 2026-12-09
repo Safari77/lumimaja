@@ -109,6 +109,7 @@ class wxBookCtrlEvent;
 #define ID_SPINCTRL_CLRCLP_SECS 10196
 #define ID_APPEARANCE_MODE 10197
 #define ID_ICON_SCALE 10198
+#define ID_MASK_PINNED_TOTP 10199
 #define ID_PANEL6 10137
 #define ID_CHECKBOX30 10182
 #define ID_SPINCTRL13 10183
@@ -351,6 +352,7 @@ public:
   wxTextCtrl* m_usrbudirTxt;
   wxButton* m_buDirBN;
   wxCheckBox* m_showpasswordintreeCB;
+  wxCheckBox* m_maskPinnedTotpCB;
   wxCheckBox* m_preexpirywarnCB;
   wxSpinCtrl* m_preexpirywarndaysSB;
   wxStaticText* m_notesNormalFontLBL;

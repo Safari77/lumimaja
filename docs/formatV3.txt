@@ -490,7 +490,7 @@ without breaking backwards compatability.
 
 [23] Entry Flags is a 1-byte bitfield introduced in format version 0x030F:
   0x01 - Secure Note entry (Password field is optional and omitted when empty)
-  0x02 - Pinned entry (reserved for quick-access pinning)
+  0x02 - Pinned entry (displayed in Pinned quick-access strip, tree, and tray)
 When all bits are zero, the field is omitted on write.
 
 4. Extensibility

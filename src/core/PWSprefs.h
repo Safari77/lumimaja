@@ -125,6 +125,7 @@ public:
     VKPlaySound, // Windows only
     NotesMonospace,
     ClearClipboardAfterTimeout,
+    MaskPinnedTotp,
     NumBoolPrefs};
 
   enum IntPrefs {Column1Width, Column2Width, Column3Width, Column4Width,

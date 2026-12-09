@@ -130,6 +130,7 @@ const PWSprefs::boolPref PWSprefs::m_bool_prefs[NumBoolPrefs] = {
   {_T("VKPlaySound"), false, ptApplication},                //application
   {_T("NotesMonospace"), false, ptApplication},             //application
   {_T("ClearClipboardAfterTimeout"), true, ptApplication},  //application
+  {_T("MaskPinnedTotp"), false, ptApplication},             //application
 };
 
 // Default value = -1 means set at runtime

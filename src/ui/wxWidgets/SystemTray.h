@@ -13,8 +13,10 @@
 #ifndef _SYSTEMTRAY_H_
 #define _SYSTEMTRAY_H_
 
+#include <vector>
 #include <wx/bmpbndl.h>
 #include <wx/taskbar.h>
+#include "../../os/UUID.h"
 
 class PasswordSafeFrame;
 
@@ -46,11 +48,14 @@ class SystemTray : public wxTaskBarIcon
   private:
     wxMenu* GetRecentHistory();
     wxMenu* SetupRecentEntryMenu(const CItemData* pci, size_t idx);
+    wxMenu* GetPinnedEntriesMenu();
+    wxMenu* SetupPinnedEntryMenu(const CItemData* pci, size_t idx);
 
     wxBitmapBundle iconClosedBlack, iconClosedBlue, iconClosedYellow, iconClosedWhite;
     wxBitmapBundle iconUnlocked, iconLocked;
     PasswordSafeFrame* m_frame;
     TrayStatus m_status;
+    std::vector<pws_os::CUUID> m_pinnedUUIDs;
 
     DECLARE_EVENT_TABLE()
 };

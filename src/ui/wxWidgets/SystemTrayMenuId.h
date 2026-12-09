@@ -72,6 +72,9 @@
  * listed above
  */
 
+#ifndef _SYSTEMTRAYMENUID_H_
+#define _SYSTEMTRAYMENUID_H_
+
 #include "../../os/typedefs.h"
 
 enum { MIN_RUE_COMMAND_ID = 256, MAX_RUE_COMMAND_ID = 4095 };
@@ -143,3 +146,45 @@ inline int GetFrameCommandId(RUEOperation opn) {
   }
   return frameCommands[opn-1];
 }
+
+// Dynamic command-id range for Pinned Entries submenu in the system tray.
+// Kept strictly outside wxID_LOWEST..wxID_HIGHEST (4999..5999) and < 10000.
+enum { MIN_PIN_COMMAND_ID = 6144, MAX_PIN_COMMAND_ID = 8191 };
+
+inline bool IsPinTrayCommand(int id) {
+  return id >= MIN_PIN_COMMAND_ID && id <= MAX_PIN_COMMAND_ID;
+}
+
+typedef enum {
+  PIN_COPYTOTP = 1,
+  PIN_COPYPASSWORD,
+  PIN_COPYUSERNAME,
+  PIN_COPYNOTES,
+  PIN_AUTOTYPE,
+  PIN_OPEN,
+  PIN_UNPIN
+} PinTrayOperation;
+
+inline int MakePinCommandId(PinTrayOperation opn, size_t index) {
+  wxASSERT(index < 256);
+  const int id = MIN_PIN_COMMAND_ID + ((static_cast<int>(opn) - 1) << 8) +
+                 static_cast<int>(index & 0xFF);
+  wxASSERT(IsPinTrayCommand(id));
+  return id;
+}
+
+inline size_t GetPinTrayIndex(int id) {
+  wxASSERT(IsPinTrayCommand(id));
+  return static_cast<size_t>((id - MIN_PIN_COMMAND_ID) & 0xFF);
+}
+
+inline PinTrayOperation GetPinTrayOperation(int id) {
+  wxASSERT(IsPinTrayCommand(id));
+  const int opn = ((id - MIN_PIN_COMMAND_ID) >> 8) + 1;
+  if (opn < PIN_COPYTOTP || opn > PIN_UNPIN) {
+    return PIN_OPEN;
+  }
+  return static_cast<PinTrayOperation>(opn);
+}
+
+#endif // _SYSTEMTRAYMENUID_H_

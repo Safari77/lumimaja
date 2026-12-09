@@ -165,8 +165,18 @@ void PWSGrid::OnPasswordListModified()
   for (iter = m_core.GetEntryIter();
        iter != m_core.GetEntryEndIter();
        iter++) {
-    AddItem(iter->second, row);
-    row++;
+    if (iter->second.IsPinned()) {
+      AddItem(iter->second, row);
+      row++;
+    }
+  }
+  for (iter = m_core.GetEntryIter();
+       iter != m_core.GetEntryEndIter();
+       iter++) {
+    if (!iter->second.IsPinned()) {
+      AddItem(iter->second, row);
+      row++;
+    }
   }
 }
 

@@ -128,6 +128,7 @@ bool XMLFileHandlers::ProcessStartElement(const int icurrent_element)
       m_cur_entry->twofactorkey = _T("");
       m_cur_entry->ucprotected = 0;
       m_cur_entry->bnote = false;
+      m_cur_entry->bpinned = false;
       m_cur_entry->entrytype = NORMAL;
       m_cur_entry->bforce_normal_entry = false;
       break;
@@ -403,6 +404,10 @@ void XMLFileHandlers::ProcessEndElement(const int icurrent_element)
     case XLE_NOTE:
       if (m_sxElemContent == _T("1") || m_sxElemContent == _T("true"))
         m_cur_entry->bnote = true;
+      break;
+    case XLE_PINNED:
+      if (m_sxElemContent == _T("1") || m_sxElemContent == _T("true"))
+        m_cur_entry->bpinned = true;
       break;
     case XLE_STATUS:
       i = _ttoi(m_sxElemContent.c_str());
@@ -740,6 +745,9 @@ void XMLFileHandlers::AddXMLEntries()
 
     if (cur_entry->bnote)
       ci_temp.SetNote(true);
+
+    if (cur_entry->bpinned)
+      ci_temp.SetPinned(true);
 
     if (cur_entry->policyname.empty()) {
       // Not using a named password policy

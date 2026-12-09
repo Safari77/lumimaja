@@ -66,6 +66,7 @@
 
 // main toolbar images
 #include "./PwsToolbarButtons.h"
+#include "./PinnedStripPanel.h"
 #include "./pwsmenushortcuts.h"
 
 #ifdef __WXMSW__
@@ -116,6 +117,8 @@ BEGIN_EVENT_TABLE( PasswordSafeFrame, wxFrame )
   EVT_MENU( wxID_ADD, PasswordSafeFrame::OnAddClick )
 
   EVT_MENU( ID_ADDNOTE, PasswordSafeFrame::OnAddNoteClick )
+
+  EVT_MENU( ID_PIN_ENTRY, PasswordSafeFrame::OnTogglePinEntry )
 
   EVT_MENU( ID_CONVERT_TO_NOTE, PasswordSafeFrame::OnConvertToNote )
 
@@ -244,6 +247,7 @@ BEGIN_EVENT_TABLE( PasswordSafeFrame, wxFrame )
   EVT_UPDATE_UI(ID_COPYTOTP,        PasswordSafeFrame::OnUpdateUI )
   EVT_UPDATE_UI(ID_AUTOTYPE,        PasswordSafeFrame::OnUpdateUI )
   EVT_UPDATE_UI(ID_ADDNOTE,         PasswordSafeFrame::OnUpdateUI )
+  EVT_UPDATE_UI(ID_PIN_ENTRY,       PasswordSafeFrame::OnUpdateUI )
   EVT_UPDATE_UI(ID_CONVERT_TO_NOTE, PasswordSafeFrame::OnUpdateUI )
   EVT_UPDATE_UI(ID_CONVERT_TO_ENTRY,PasswordSafeFrame::OnUpdateUI )
   EVT_UPDATE_UI(ID_EDIT,            PasswordSafeFrame::OnUpdateUI )
@@ -260,7 +264,7 @@ static void DisplayFileWriteError(int rc, const StringX &fname);
  */
 
 PasswordSafeFrame::PasswordSafeFrame(PWScore &core)
-: m_core(core), m_currentView(GRID), m_search(0), m_searchFilterActive(false), m_sysTray(new SystemTray(this)), m_exitFromMenu(false),
+: m_core(core), m_currentView(GRID), m_search(0), m_pinnedStrip(0), m_searchFilterActive(false), m_sysTray(new SystemTray(this)), m_exitFromMenu(false),
   m_RUEList(core), m_guiInfo(new GUIInfo), m_bTSUpdated(false), m_savedDBPrefs(wxEmptyString)
 {
     Init();
@@ -270,7 +274,7 @@ PasswordSafeFrame::PasswordSafeFrame(wxWindow* parent, PWScore &core,
                                      wxWindowID id, const wxString& caption,
                                      const wxPoint& pos, const wxSize& size,
                                      long style)
-  : m_core(core), m_currentView(GRID), m_search(0), m_searchFilterActive(false), m_sysTray(new SystemTray(this)), m_exitFromMenu(false),
+  : m_core(core), m_currentView(GRID), m_search(0), m_pinnedStrip(0), m_searchFilterActive(false), m_sysTray(new SystemTray(this)), m_exitFromMenu(false),
     m_RUEList(core), m_guiInfo(new GUIInfo), m_bTSUpdated(false), m_savedDBPrefs(wxEmptyString)
 {
     Init();
@@ -419,6 +423,7 @@ void PasswordSafeFrame::CreateMenubar()
   itemMenu28->Append(ID_RENAME, _("Rename Entry\tF2"), _T(""), wxITEM_NORMAL);
   itemMenu28->Append(wxID_FIND, _("&Find Entry...\tCtrl+F"), _T(""), wxITEM_NORMAL);
   itemMenu28->Append(ID_DUPLICATEENTRY, _("&Duplicate Entry\tCtrl+D"), _T(""), wxITEM_NORMAL);
+  itemMenu28->Append(ID_PIN_ENTRY, _("&Pin Entry\tCtrl+Shift+P"), _T(""), wxITEM_NORMAL);
   itemMenu28->AppendSeparator();
   itemMenu28->Append(ID_ADDGROUP, _("Add Group"), _T(""), wxITEM_NORMAL);
   itemMenu28->AppendSeparator();
@@ -507,6 +512,8 @@ void PasswordSafeFrame::CreateControls()
   scmgr->ReadApplyUserShortcuts();
 
   wxBoxSizer* mainsizer = new wxBoxSizer(wxVERTICAL); //to add the search bar later to the bottom
+  m_pinnedStrip = new PinnedStripPanel(this, this, m_core);
+  mainsizer->Add(m_pinnedStrip, 0, wxEXPAND);
   wxBoxSizer* itemBoxSizer83 = new wxBoxSizer(wxHORIZONTAL);
   mainsizer->Add(itemBoxSizer83, 1, wxEXPAND);
   SetSizer(mainsizer);
@@ -721,10 +728,25 @@ void PasswordSafeFrame::ShowGrid(bool show)
     if (font.IsOk())
       m_grid->SetDefaultCellFont(font);
     ItemListConstIter iter;
-    int i;
-    for (iter = m_core.GetEntryIter(), i = 0;
+    int i = 0;
+    for (iter = m_core.GetEntryIter();
          iter != m_core.GetEntryEndIter();
          iter++) {
+      if (!iter->second.IsPinned()) {
+        continue;
+      }
+      if (m_searchFilterActive &&
+          m_searchFilterUUIDs.find(iter->first) == m_searchFilterUUIDs.end()) {
+        continue;
+      }
+      m_grid->AddItem(iter->second, i++);
+    }
+    for (iter = m_core.GetEntryIter();
+         iter != m_core.GetEntryEndIter();
+         iter++) {
+      if (iter->second.IsPinned()) {
+        continue;
+      }
       if (m_searchFilterActive &&
           m_searchFilterUUIDs.find(iter->first) == m_searchFilterUUIDs.end()) {
         continue;
@@ -806,6 +828,9 @@ void PasswordSafeFrame::OnSysColourChanged(wxSysColourChangedEvent& evt)
   }
   if (m_tree != nullptr) {
     m_tree->RefreshImages();
+  }
+  if (m_pinnedStrip != nullptr) {
+    m_pinnedStrip->RefreshThemeAndIcons();
   }
   if (m_sysTray != nullptr) {
     m_sysTray->RefreshIcons();
@@ -1088,6 +1113,9 @@ void PasswordSafeFrame::ClearData()
   m_searchFilterUUIDs.clear();
   if (m_search != NULL) {
     m_search->Reset();
+  }
+  if (m_pinnedStrip != nullptr) {
+    m_pinnedStrip->ClearAndHide();
   }
   m_grid->Clear();
   m_tree->Clear();
@@ -1776,6 +1804,9 @@ static void FlattenTree(wxTreeItemId id, PWSTreeCtrl* tree, OrderedItemList& oli
   wxTreeItemIdValue cookie;
   for (wxTreeItemId childId = tree->GetFirstChild(id, cookie); childId.IsOk();
                           childId = tree->GetNextChild(id, cookie)) {
+    if (tree->IsPinnedGroup(childId)) {
+      continue;
+    }
     CItemData* item = tree->GetItem(childId);
     if (item)
       olist.push_back(*item);
@@ -1819,6 +1850,7 @@ void PasswordSafeFrame::OnContextMenu(const CItemData* item)
       noteEditMenu.AppendSeparator();
     }
     noteEditMenu.Append(ID_EDIT,             _("Edit/&View Note..."));
+    noteEditMenu.Append(ID_PIN_ENTRY,        item->IsPinned() ? _("Un&pin Note") : _("&Pin Note"));
     noteEditMenu.Append(ID_DUPLICATEENTRY,   _("&Duplicate Note"));
     noteEditMenu.Append(ID_CONVERT_TO_ENTRY, _("Convert Note to &Entry..."));
     noteEditMenu.Append(wxID_DELETE,         _("Delete Note"));
@@ -1848,6 +1880,7 @@ void PasswordSafeFrame::OnContextMenu(const CItemData* item)
     itemEditMenu.Append(ID_AUTOTYPE,       _("Perform Auto &Type"));
     itemEditMenu.AppendSeparator();
     itemEditMenu.Append(ID_EDIT,           _("Edit/&View Entry..."));
+    itemEditMenu.Append(ID_PIN_ENTRY,      item->IsPinned() ? _("Un&pin Entry") : _("&Pin Entry"));
     itemEditMenu.Append(ID_DUPLICATEENTRY, _("&Duplicate Entry"));
     itemEditMenu.Append(ID_CONVERT_TO_NOTE,_("Convert Entry to &Note..."));
     itemEditMenu.Append(wxID_DELETE,       _("Delete Entry"));
@@ -1948,10 +1981,11 @@ void PasswordSafeFrame::OnUpdateUI(wxUpdateUIEvent& evt)
       break;
 
     case ID_RENAME:
-      // only allowed if a GROUP item is selected in tree view
+      // only allowed if a non-virtual GROUP item is selected in tree view
       evt.Enable(m_currentView == TREE && m_tree->GetSelection().IsOk() &&
                  m_tree->GetSelection() != m_tree->GetRootItem() &&
-                 m_tree->ItemIsGroup(m_tree->GetSelection()));
+                 m_tree->ItemIsGroup(m_tree->GetSelection()) &&
+                 !m_tree->IsPinnedGroup(m_tree->GetSelection()));
       break;
 
     case ID_BROWSEURL:
@@ -2012,6 +2046,17 @@ void PasswordSafeFrame::OnUpdateUI(wxUpdateUIEvent& evt)
     case ID_ADDNOTE:
       evt.Enable(!m_core.IsReadOnly());
       break;
+
+    case ID_PIN_ENTRY:
+    {
+      const CItemData* item = GetSelectedEntry();
+      evt.Enable(!m_core.IsReadOnly() && item != NULL);
+      if (item != NULL) {
+        evt.SetText(item->IsPinned() ? _("Un&pin Entry\tCtrl+Shift+P")
+                                     : _("&Pin Entry\tCtrl+Shift+P"));
+      }
+      break;
+    }
 
     case ID_CONVERT_TO_NOTE:
     {
@@ -2141,7 +2186,16 @@ void PasswordSafeFrame::RefreshViews()
   else
     ShowGrid();
 
+  RefreshPinnedStrip();
+
   if (!m_searchFilterActive) m_guiInfo->Restore(this);
+}
+
+void PasswordSafeFrame::RefreshPinnedStrip()
+{
+  if (m_pinnedStrip != nullptr) {
+    m_pinnedStrip->Rebuild();
+  }
 }
 
 void PasswordSafeFrame::UpdateGUI(UpdateGUICommand::GUI_Action ga,
@@ -2183,8 +2237,13 @@ void PasswordSafeFrame::UpdateGUI(UpdateGUICommand::GUI_Action ga,
         m_search->ReapplyFilter();
       } else {
         m_tree->AddItem(*pci);
-        m_grid->AddItem(*pci);
+        if (m_currentView == GRID && pci->IsPinned()) {
+          ShowGrid();
+        } else {
+          m_grid->AddItem(*pci);
+        }
       }
+      RefreshPinnedStrip();
       break;
     case UpdateGUICommand::GUI_DELETE_ENTRY:
       if (m_searchFilterActive && m_search != NULL) {
@@ -2193,6 +2252,7 @@ void PasswordSafeFrame::UpdateGUI(UpdateGUICommand::GUI_Action ga,
         m_grid->Remove(entry_uuid);
         m_tree->Remove(entry_uuid);
       }
+      RefreshPinnedStrip();
       break;
     case UpdateGUICommand::GUI_REFRESH_TREE:
       // Caused by Database preference changed about showing username and/or
@@ -2272,8 +2332,9 @@ void PasswordSafeFrame::GUIRefreshEntry(const CItemData& item)
     else { m_grid->Remove(uuid); }
   } else {
     if (m_currentView == TREE) { m_tree->UpdateItem(item); }
-    else { m_grid->UpdateItem(item); }
+    else { ShowGrid(); }
   }
+  RefreshPinnedStrip();
 }
 
 void PasswordSafeFrame::UpdateWizard(const stringT &)

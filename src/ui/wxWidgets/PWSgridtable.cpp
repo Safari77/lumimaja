@@ -137,7 +137,11 @@ wxString PWSGridTable::GetValue(int row, int col)
     const CItemData *pItem = m_pwsgrid->GetItem(row);
     if (pItem != NULL) {
       if (PWSGridCellData[col].ft != CItemData::POLICY) {
-        return towxstring(pItem->GetFieldValue(PWSGridCellData[col].ft));
+        wxString val = towxstring(pItem->GetFieldValue(PWSGridCellData[col].ft));
+        if (PWSGridCellData[col].ft == CItemData::TITLE && pItem->IsPinned()) {
+          val.Prepend(wxT("\u2605 "));
+        }
+        return val;
       } else {
         PWPolicy pwp;
         pItem->GetPWPolicy(pwp);

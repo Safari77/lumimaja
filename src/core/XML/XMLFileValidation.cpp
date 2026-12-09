@@ -86,6 +86,7 @@ const XMLFileValidation::st_file_elements XMLFileValidation::m_file_elements[] =
   {_T("kbshortcut"), {0, XLE_KBSHORTCUT}},
   {_T("twofactorkey"), {0, XLE_TWOFACTORKEY}},
   {_T("note"), {0, XLE_NOTE}},
+  {_T("pinned"), {0, XLE_PINNED}},
   {_T("status"), {0, XLE_STATUS}},
   {_T("max"), {0, XLE_MAX}},
   {_T("num"), {0, XLE_NUM}},

@@ -106,7 +106,7 @@ public:
 ////@begin PWSTreeCtrl member function declarations
 
 ////@end PWSTreeCtrl member function declarations
-  void Clear() {DeleteAllItems(); m_item_map.clear();} // consistent name w/PWSgrid
+  void Clear() { DeleteAllItems(); m_item_map.clear(); m_pinned_map.clear(); m_pinnedGroupId = wxTreeItemId(); } // consistent name w/PWSgrid
   void AddItem(const CItemData &item);
   void UpdateItem(const CItemData &item);
   void UpdateItemField(const CItemData &item, CItemData::FieldType ft);
@@ -119,6 +119,8 @@ public:
   void SortChildrenRecursively(const wxTreeItemId& item);
   wxString GetItemGroup(const wxTreeItemId& item) const;
   bool ItemIsGroup(const wxTreeItemId& item) const ;
+  bool IsPinnedGroup(const wxTreeItemId& item) const { return item.IsOk() && m_pinnedGroupId.IsOk() && item == m_pinnedGroupId; }
+  wxTreeItemId GetPinnedGroup() const { return m_pinnedGroupId; }
   void AddEmptyGroup(const StringX& group) { AddGroup(group); }
 
  private:
@@ -130,12 +132,16 @@ public:
   wxString ItemDisplayString(const CItemData &item) const;
   wxString GetPath(const wxTreeItemId &node) const;
   void SetItemImage(const wxTreeItemId &node, const CItemData &item);
+  void SyncPinnedMirror(const CItemData &item);
+  void RemovePinnedMirror(const pws_os::CUUID &uuid);
   void FinishAddingGroup(wxTreeEvent& evt, wxTreeItemId groupItem);
   void FinishRenamingGroup(wxTreeEvent& evt, wxTreeItemId groupItem, const wxString& oldPath);
 ////@begin PWSTreeCtrl member variables
 ////@end PWSTreeCtrl member variables
   PWScore &m_core;
   UUIDTIMapT m_item_map; // given a uuid, find the tree item pronto!
+  UUIDTIMapT m_pinned_map; // mirrored entries inside the virtual Pinned folder
+  wxTreeItemId m_pinnedGroupId; // virtual top-level Pinned folder when non-empty
 };
 
 #endif

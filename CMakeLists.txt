@@ -275,6 +275,7 @@ set(LUMIMAJA_SVG_ICON_NAMES
   mail
   note-plus
   pencil
+  pin
   plus-circle
   save
   search
@@ -294,6 +295,7 @@ set(LUMIMAJA_SVG_ICON_NAMES
   tree-entry-warn
   tree-folder
   tree-note
+  tree-pinned
   tree-sbase
   tree-sbase-exp
   tree-sbase-warn
@@ -465,6 +467,7 @@ set(LUMIMAJA_UI_SRCS
   src/ui/wxWidgets/PassphraseGenDlg.cpp
   src/ui/wxWidgets/PasswordPolicy.cpp
   src/ui/wxWidgets/PasswordSafeSearch.cpp
+  src/ui/wxWidgets/PinnedStripPanel.cpp
   src/ui/wxWidgets/PwsSync.cpp
   src/ui/wxWidgets/RUEList.cpp
   src/ui/wxWidgets/SafeCombinationCtrl.cpp
@@ -569,6 +572,10 @@ if(BUILD_TESTING)
   )
   lumimaja_add_test(notes_tests src/test/notes_tests.cpp)
   target_compile_definitions(notes_tests PRIVATE
+    LUMIMAJA_XSD_PATH="${CMAKE_CURRENT_SOURCE_DIR}/xml/lumimaja.xsd"
+  )
+  lumimaja_add_test(pinned_tests src/test/pinned_tests.cpp)
+  target_compile_definitions(pinned_tests PRIVATE
     LUMIMAJA_XSD_PATH="${CMAKE_CURRENT_SOURCE_DIR}/xml/lumimaja.xsd"
   )
   lumimaja_add_test(passphrase_tests src/test/passphrase_tests.cpp)
