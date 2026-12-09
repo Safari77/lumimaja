@@ -24,6 +24,8 @@
 #include "SafeCombinationCtrl.h"
 ////@end includes
 
+#include "IconProvider.h"
+#include "pwsafeapp.h"
 #include "safecombinationprompt.h"
 #include "os/file.h"
 #include "./wxutils.h"
@@ -37,8 +39,6 @@
 #include "graphics/Yubikey-button.xpm"
 ////@end XPM images
 #endif
-
-#include "./graphics/cpane.xpm"
 
 
 /*!
@@ -157,8 +157,8 @@ void CSafeCombinationPrompt::CreateControls()
   wxBoxSizer* itemBoxSizer3 = new wxBoxSizer(wxHORIZONTAL);
   itemBoxSizer2->Add(itemBoxSizer3, 0, wxALIGN_CENTER_HORIZONTAL|wxALL, 5);
 
-  wxStaticBitmap* itemStaticBitmap4 = new wxStaticBitmap( itemDialog1, wxID_STATIC, itemDialog1->GetBitmapResource(wxT("./graphics/cpane.xpm")), wxDefaultPosition, itemDialog1->ConvertDialogToPixels(wxSize(49, 46)), 0 );
-  itemBoxSizer3->Add(itemStaticBitmap4, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  wxStaticBitmap* itemStaticBitmap4 = new wxStaticBitmap( itemDialog1, wxID_STATIC, IconProvider::GetAppLogoBundle(wxSize(72, 72)), wxDefaultPosition, wxDefaultSize, 0 );
+  itemBoxSizer3->Add(itemStaticBitmap4, 0, wxALIGN_CENTER_VERTICAL|wxALL, 10);
 
   wxBoxSizer* itemBoxSizer5 = new wxBoxSizer(wxVERTICAL);
   itemBoxSizer3->Add(itemBoxSizer5, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
@@ -215,6 +215,7 @@ void CSafeCombinationPrompt::CreateControls()
   if (passwdCtrl) {
     passwdCtrl->SetFocus();
   }
+  SetIcons(wxGetApp().GetAppIcons());
 }
 
 
@@ -235,17 +236,14 @@ wxBitmap CSafeCombinationPrompt::GetBitmapResource( const wxString& name )
 {
   // Bitmap retrieval
 ////@begin CSafeCombinationPrompt bitmap retrieval
-  if (name == _T("./graphics/cpane.xpm"))
-  {
-    wxBitmap bitmap(cpane_xpm);
-    return bitmap;
-  }
 #ifndef NO_YUBI
-  else if (name == _T("graphics/Yubikey-button.xpm"))
+  if (name == _T("graphics/Yubikey-button.xpm"))
   {
     wxBitmap bitmap(Yubikey_button_xpm);
     return bitmap;
   }
+#else
+  wxUnusedVar(name);
 #endif
   return wxNullBitmap;
 ////@end CSafeCombinationPrompt bitmap retrieval

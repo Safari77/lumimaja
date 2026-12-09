@@ -26,6 +26,7 @@
 ////@end includes
 
 #include "about.h"
+#include "IconProvider.h"
 #include "ThemeManager.h"
 #include "version.h"
 #include "passwordsafeframe.h"
@@ -36,7 +37,6 @@
 #endif
 
 ////@begin XPM images
-#include "graphics/cpane.xpm"
 ////@end XPM images
 
 
@@ -132,8 +132,8 @@ void CAbout::CreateControls()
   wxBoxSizer* mainSizer = new wxBoxSizer(wxHORIZONTAL);
   aboutDialog->SetSizer(mainSizer);
 
-  wxStaticBitmap* logoBitmap = new wxStaticBitmap(aboutDialog, wxID_STATIC, aboutDialog->GetBitmapResource(L"./graphics/cpane.xpm"), wxDefaultPosition, wxDefaultSize, 0);
-  mainSizer->Add(logoBitmap, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  wxStaticBitmap* logoBitmap = new wxStaticBitmap(aboutDialog, wxID_STATIC, IconProvider::GetAppLogoBundle(wxSize(96, 96)), wxDefaultPosition, wxDefaultSize, 0);
+  mainSizer->Add(logoBitmap, 0, wxALIGN_CENTER_VERTICAL|wxALL, 10);
 
   wxBoxSizer* rightSizer = new wxBoxSizer(wxVERTICAL);
   mainSizer->Add(rightSizer, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
@@ -182,14 +182,8 @@ bool CAbout::ShowToolTips()
  * Get bitmap resources
  */
 
-wxBitmap CAbout::GetBitmapResource( const wxString& name )
+wxBitmap CAbout::GetBitmapResource( const wxString& WXUNUSED(name) )
 {
-  // Bitmap retrieval
-  if (name == L"./graphics/cpane.xpm")
-  {
-    wxBitmap bitmap(cpane_xpm);
-    return bitmap;
-  }
   return wxNullBitmap;
 }
 

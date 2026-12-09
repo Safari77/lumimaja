@@ -35,10 +35,8 @@ Lumimaja is a Linux desktop password manager written in C++17 using wxWidgets 3.
 
 All in-application GUI icons are **compiled-in XPM C arrays** under `src/ui/wxWidgets/graphics/`:
 
-- **Application & window icons:**
-  - `src/ui/wxWidgets/graphics/pwsafe16.xpm`, `pwsafe32.xpm`, `pwsafe48.xpm` — Included in `src/ui/wxWidgets/pwsafeapp.cpp` to populate `PwsafeApp::m_appIcons` (`GetAppIcons()`), applied to top-level windows via `SetIcons(wxGetApp().GetAppIcons())` (`src/ui/wxWidgets/passwordsafeframe.cpp`, `src/ui/wxWidgets/safecombinationentry.cpp`). `PwsafeApp::OnInit()` also calls `SetClassName(wxT("lumimaja"))` to match `StartupWMClass=lumimaja` / Wayland `app_id` for Linux Alt-Tab and taskbar icons.
-  - `src/ui/wxWidgets/graphics/cpane.xpm` — Dialog logo bitmap in `about.cpp`, `safecombinationentry.cpp`, and `safecombinationprompt.cpp` (and legacy fallback in `passwordsafeframe.cpp`).
-  - `src/ui/wxWidgets/graphics/psafetxt.xpm` — Banner bitmap in `src/ui/wxWidgets/safecombinationentry.cpp`.
+- **Application & window icons (HiDPI PNG):**
+  - `install/graphics/lumimaja.png` (256x256 RGBA PNG) — Embedded at build time via `cmake/GenBinaryResource.cmake` into `build/generated/lumimaja_logo_png.inc` and served through `src/ui/wxWidgets/IconProvider.{h,cpp}` (`GetAppIconBundle()` populates `PwsafeApp::m_appIcons` at 16–256 px for `passwordsafeframe.cpp`, `safecombinationentry.cpp`, and `safecombinationprompt.cpp`; `GetAppLogoBundle()` provides DPI-scaled `wxBitmapBundle` logos for `safecombinationentry.cpp`, `safecombinationprompt.cpp`, and `about.cpp`). `PwsafeApp::OnInit()` also calls `SetClassName(wxT("lumimaja"))` to match `StartupWMClass=lumimaja` / Wayland `app_id` for Linux Alt-Tab and taskbar icons.
 - **Main toolbar icons (`new/` modern and `classic/`):**
   - `src/ui/wxWidgets/graphics/toolbar/{new,classic}/*.xpm` — Mapped in `src/ui/wxWidgets/PwsToolbarButtons.h` (also referenced by `ManagePwdPolicies.cpp` and `SystemTray.cpp`).
 - **Dragbar icons (`new/` and `classic/`):**

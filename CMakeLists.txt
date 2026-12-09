@@ -227,6 +227,32 @@ lumimaja_add_wordlist(LUMIMAJA_GENERATED_WORDLISTS
   "Generating Latin Diceware wordlist table from src/core/diceware_latin.txt"
 )
 
+function(lumimaja_add_binary_resource OUT_LIST INPUT_REL OUTPUT_NAME ARRAY_NAME COMMENT_TEXT)
+  set(_input "${CMAKE_CURRENT_SOURCE_DIR}/${INPUT_REL}")
+  set(_output "${CMAKE_CURRENT_BINARY_DIR}/generated/${OUTPUT_NAME}")
+  add_custom_command(
+    OUTPUT "${_output}"
+    COMMAND "${CMAKE_COMMAND}"
+            "-DINPUT=${_input}"
+            "-DOUTPUT=${_output}"
+            "-DARRAY_NAME=${ARRAY_NAME}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenBinaryResource.cmake"
+    DEPENDS "${_input}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenBinaryResource.cmake"
+    COMMENT "${COMMENT_TEXT}"
+    VERBATIM
+  )
+  set(_list "${${OUT_LIST}}")
+  list(APPEND _list "${_output}")
+  set(${OUT_LIST} "${_list}" PARENT_SCOPE)
+endfunction()
+
+set(LUMIMAJA_GENERATED_UI_ASSETS)
+lumimaja_add_binary_resource(LUMIMAJA_GENERATED_UI_ASSETS
+  install/graphics/lumimaja.png lumimaja_logo_png.inc kLumimajaLogoPng
+  "Embedding application logo from install/graphics/lumimaja.png"
+)
+
 # ---------------------------------------------------------------------------
 # Core OBJECT library (avoids gcc-ar LTO segfault on static archives)
 # ---------------------------------------------------------------------------
@@ -339,6 +365,7 @@ set(LUMIMAJA_UI_SRCS
   src/ui/wxWidgets/DbSelectionPanel.cpp
   src/ui/wxWidgets/ExportTextWarningDlg.cpp
   src/ui/wxWidgets/ExternalKeyboardButton.cpp
+  src/ui/wxWidgets/IconProvider.cpp
   src/ui/wxWidgets/ImportTextDlg.cpp
   src/ui/wxWidgets/ImportXmlDlg.cpp
   src/ui/wxWidgets/ManagePwdPolicies.cpp
@@ -400,7 +427,8 @@ if(NOT NO_QR)
   )
 endif()
 
-add_executable(lumimaja ${LUMIMAJA_UI_SRCS})
+add_executable(lumimaja ${LUMIMAJA_UI_SRCS} ${LUMIMAJA_GENERATED_UI_ASSETS})
+target_include_directories(lumimaja PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(lumimaja PRIVATE lumimaja_core PkgConfig::GTK3)
 if(YKPERS_FOUND)
   target_link_libraries(lumimaja PRIVATE PkgConfig::YKPERS)
@@ -415,7 +443,7 @@ endif()
 install(TARGETS lumimaja RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES
   "${CMAKE_CURRENT_SOURCE_DIR}/install/graphics/lumimaja.png"
-  DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/48x48/apps"
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps"
 )
 install(FILES
   "${CMAKE_CURRENT_SOURCE_DIR}/install/desktop/lumimaja.desktop"

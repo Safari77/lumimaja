@@ -74,7 +74,6 @@
 
 ////@begin XPM images
 ////@end XPM images
-#include "./graphics/cpane.xpm"
 
 using pws_os::CUUID;
 
@@ -286,7 +285,6 @@ bool PasswordSafeFrame::Create( wxWindow* parent, wxWindowID id, const wxString&
 
   CreateMenubar();
   CreateControls();
-  SetIcon(GetIconResource(wxT("../graphics/wxWidgets/cpane.xpm")));
   Centre();
 ////@end PasswordSafeFrame creation
   SetIcons(wxGetApp().GetAppIcons());
@@ -647,15 +645,10 @@ wxBitmap PasswordSafeFrame::GetBitmapResource( const wxString& WXUNUSED(name) )
  * Get icon resources
  */
 
-wxIcon PasswordSafeFrame::GetIconResource( const wxString& name )
+wxIcon PasswordSafeFrame::GetIconResource( const wxString& WXUNUSED(name) )
 {
     // Icon retrieval
 ////@begin PasswordSafeFrame icon retrieval
-  if (name == _T("../graphics/wxWidgets/cpane.xpm"))
-  {
-    wxIcon icon(cpane_xpm);
-    return icon;
-  }
   return wxNullIcon;
 ////@end PasswordSafeFrame icon retrieval
 }

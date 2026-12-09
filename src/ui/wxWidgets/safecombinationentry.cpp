@@ -40,8 +40,7 @@
 ////@end XPM images
 #endif
 
-#include "./graphics/cpane.xpm"
-#include "./graphics/psafetxt.xpm"
+#include "IconProvider.h"
 #include "pwsafeapp.h"
 #include <wx/filename.h>
 
@@ -182,8 +181,8 @@ void CSafeCombinationEntry::CreateControls()
   wxBoxSizer* itemBoxSizer2 = new wxBoxSizer(wxHORIZONTAL);
   itemDialog1->SetSizer(itemBoxSizer2);
 
-  wxStaticBitmap* itemStaticBitmap3 = new wxStaticBitmap( itemDialog1, wxID_STATIC, itemDialog1->GetBitmapResource(wxT("graphics/cpane.xpm")), wxDefaultPosition, itemDialog1->ConvertDialogToPixels(wxSize(49, 46)), 0 );
-  itemBoxSizer2->Add(itemStaticBitmap3, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  wxStaticBitmap* itemStaticBitmap3 = new wxStaticBitmap( itemDialog1, wxID_STATIC, IconProvider::GetAppLogoBundle(wxSize(96, 96)), wxDefaultPosition, wxDefaultSize, 0 );
+  itemBoxSizer2->Add(itemStaticBitmap3, 0, wxALIGN_CENTER_VERTICAL|wxALL, 10);
 
   wxBoxSizer* itemBoxSizer4 = new wxBoxSizer(wxVERTICAL);
   itemBoxSizer2->Add(itemBoxSizer4, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
@@ -191,8 +190,12 @@ void CSafeCombinationEntry::CreateControls()
   wxBoxSizer* itemBoxSizer5 = new wxBoxSizer(wxHORIZONTAL);
   itemBoxSizer4->Add(itemBoxSizer5, 0, wxALIGN_CENTER_HORIZONTAL|wxALL, 5);
 
-  wxStaticBitmap* itemStaticBitmap6 = new wxStaticBitmap( itemDialog1, wxID_STATIC, itemDialog1->GetBitmapResource(wxT("graphics/psafetxt.xpm")), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer5->Add(itemStaticBitmap6, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  wxStaticText* appTitle = new wxStaticText( itemDialog1, wxID_STATIC, _("Lumimaja"), wxDefaultPosition, wxDefaultSize, 0 );
+  wxFont titleFont = appTitle->GetFont();
+  titleFont.SetPointSize(titleFont.GetPointSize() + 6);
+  titleFont.SetWeight(wxFONTWEIGHT_BOLD);
+  appTitle->SetFont(titleFont);
+  itemBoxSizer5->Add(appTitle, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
   m_version = new wxStaticText( itemDialog1, wxID_STATIC, _("VX.YY"), wxDefaultPosition, wxDefaultSize, 0 );
   itemBoxSizer5->Add(m_version, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
@@ -307,22 +310,14 @@ wxBitmap CSafeCombinationEntry::GetBitmapResource( const wxString& name )
 {
   // Bitmap retrieval
 ////@begin CSafeCombinationEntry bitmap retrieval
-  if (name == _T("graphics/cpane.xpm"))
-  {
-    wxBitmap bitmap(cpane_xpm);
-    return bitmap;
-  }
-  else if (name == _T("graphics/psafetxt.xpm"))
-  {
-    wxBitmap bitmap(psafetxt_xpm);
-    return bitmap;
-  }
 #ifndef NO_YUBI
-  else if (name == _T("graphics/Yubikey-button.xpm"))
+  if (name == _T("graphics/Yubikey-button.xpm"))
   {
     wxBitmap bitmap(Yubikey_button_xpm);
     return bitmap;
   }
+#else
+  wxUnusedVar(name);
 #endif
   return wxNullBitmap;
 ////@end CSafeCombinationEntry bitmap retrieval

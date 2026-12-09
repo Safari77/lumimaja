@@ -64,6 +64,7 @@ using namespace std;
 #include <wx/snglinst.h>
 #include "../../core/PWSLog.h"
 #include "./pwsmenushortcuts.h"
+#include "IconProvider.h"
 #include "ThemeManager.h"
 
 
@@ -77,10 +78,6 @@ using namespace std;
 #include <wx/richmsgdlg.h>
 #endif
 ////@begin XPM images
-#include "./graphics/pwsafe16.xpm"
-#include "./graphics/pwsafe32.xpm"
-#include "./graphics/pwsafe48.xpm"
-
 ////@end XPM images
 
 #if wxCHECK_VERSION(2,9,0)
@@ -550,9 +547,7 @@ bool PwsafeApp::OnInit()
     }
   }
 
-  m_appIcons.AddIcon(pwsafe16);
-  m_appIcons.AddIcon(pwsafe32);
-  m_appIcons.AddIcon(pwsafe48);
+  m_appIcons = IconProvider::GetAppIconBundle();
 
 
   if (!m_helpController){ // helpController (re)created  on language activation
