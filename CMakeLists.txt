@@ -411,6 +411,25 @@ if(LUMIMAJA_IPO_SUPPORTED)
 endif()
 
 install(TARGETS lumimaja RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(FILES
+  "${CMAKE_CURRENT_SOURCE_DIR}/install/graphics/lumimaja.png"
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/48x48/apps"
+)
+install(FILES
+  "${CMAKE_CURRENT_SOURCE_DIR}/install/desktop/lumimaja.desktop"
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/applications"
+)
+install(CODE "
+  if(NOT DEFINED ENV{DESTDIR} OR \"\$ENV{DESTDIR}\" STREQUAL \"\")
+    find_program(_gtk_update_icon_cache gtk-update-icon-cache)
+    if(_gtk_update_icon_cache)
+      execute_process(
+        COMMAND \"\${_gtk_update_icon_cache}\" -q -t -f \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/icons/hicolor\"
+        RESULT_VARIABLE _icon_cache_rc
+      )
+    endif()
+  endif()
+")
 
 # ---------------------------------------------------------------------------
 # Unit tests

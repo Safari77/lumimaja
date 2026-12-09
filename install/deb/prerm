@@ -1,5 +1,5 @@
 #!/bin/bash
-xdg-desktop-menu uninstall --mode system pwsafe.desktop
+xdg-desktop-menu uninstall --mode system lumimaja.desktop
 xdg-icon-resource uninstall --size 48 --mode system \
-                  pwsafe.png
+                  lumimaja.png
 exit 0

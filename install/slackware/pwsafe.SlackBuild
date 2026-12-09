@@ -131,9 +131,9 @@ cp $XMLSRCDIR/* $PKG/$XMLDIR
 mkdir -p $PKG/usr/src/slackbuild
 cp -a $MYDIR/$PRGNAM.SlackBuild $PKG/usr/src/slackbuild/
 mkdir -p $PKG/$PIXMAPDIR
-cp $MYDIR/../graphics/pwsafe.png $PKG/$PIXMAPDIR
+cp $MYDIR/../graphics/lumimaja.png $PKG/$PIXMAPDIR
 mkdir -p $PKG/$APPDIR
-cp $MYDIR/../desktop/pwsafe.desktop $PKG/$APPDIR
+cp $MYDIR/../desktop/lumimaja.desktop $PKG/$APPDIR
 #prepare package
 cd $PKG
 # remove debugging symbols

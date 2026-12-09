@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Lumimaja
+Comment=Manage passwords
+Exec=lumimaja %f
+Icon=lumimaja
+Terminal=false
+Type=Application
+StartupNotify=true
+StartupWMClass=lumimaja
+Categories=GTK;Utility;Security;

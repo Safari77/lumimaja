@@ -5,9 +5,12 @@ new random IV (TwoFish CBC mode), but all the records are written in one go
 (simplified code a lot).
 
 To build release version:
-  rm -rf build && mkdir build && cd build && cmake -DCMAKE_BUILD_TYPE=Release .. && make -j $(nproc)
+  cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
+To install binary, desktop entry, and icon (for desktop launcher & Alt-Tab icon):
+  cmake --install build --prefix ~/.local
+  (or sudo cmake --install build --prefix /usr/local for system-wide install)
 To build debug version:
-  rm -rf build && mkdir build && cd build && cmake -DCMAKE_BUILD_TYPE=Debug .. && make -j $(nproc)
+  cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build -j
 To change compiler:
   cmake -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ ..
   To use clang-analyzer, also do "scan-build --use-cc=clang --use-c++=clang++ make -j4"

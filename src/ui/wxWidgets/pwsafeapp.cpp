@@ -432,6 +432,7 @@ bool PwsafeApp::OnInit()
   wxFileSystem::AddHandler(new wxArchiveFSHandler);
 
   SetAppName(pwsafeAppName); // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks)
+  SetClassName(wxT("lumimaja"));
   m_core.SetApplicationNameAndVersion(tostdstring(pwsafeAppName),
                                       DWORD((MINORVERSION << 16) | MAJORVERSION));
   PWSprefs::SetReporter(&aReporter);

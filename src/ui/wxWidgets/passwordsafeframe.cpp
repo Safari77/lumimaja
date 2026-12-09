@@ -291,6 +291,7 @@ bool PasswordSafeFrame::Create( wxWindow* parent, wxWindowID id, const wxString&
   SetIcon(GetIconResource(wxT("../graphics/wxWidgets/cpane.xpm")));
   Centre();
 ////@end PasswordSafeFrame creation
+  SetIcons(wxGetApp().GetAppIcons());
   m_search = new PasswordSafeSearch(this);
   CreateMainToolbar();
   CreateDragBar();
