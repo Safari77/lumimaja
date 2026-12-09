@@ -206,6 +206,7 @@ void PWSTreeCtrl::RefreshImages()
     images.push_back(IconProvider::GetIcon(id, IconProvider::kTreeIconPx));
   }
   SetImages(images);
+  Refresh();
 }
 
 bool PWSTreeCtrl::ItemIsGroup(const wxTreeItemId& item) const

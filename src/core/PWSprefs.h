@@ -138,6 +138,7 @@ public:
     AddEditDlgWidth, AddEditDlgHeight,
     ClearClipboardTimeoutSeconds,
     AppearanceMode,
+    IconScale,
     NumIntPrefs};
 
   enum StringPrefs {CurrentBackup, CurrentFile, LastView, DefaultUsername,
@@ -178,6 +179,13 @@ public:
     AppearanceLight = 1,
     AppearanceDark = 2,
     maxAppearanceMode = 2
+  };
+
+  // for IconScale percentage (Options > Display > Appearance)
+  enum {
+    minIconScale = 75,
+    defaultIconScale = 100,
+    maxIconScale = 300
   };
 
   // For Password Policy

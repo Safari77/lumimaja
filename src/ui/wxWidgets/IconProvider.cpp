@@ -14,6 +14,7 @@
 
 #include "IconProvider.h"
 #include "ThemeManager.h"
+#include "core/PWSprefs.h"
 
 #include <algorithm>
 #include <array>
@@ -279,8 +280,33 @@ wxIconBundle GetAppIconBundle() {
   return bundle;
 }
 
-wxBitmapBundle GetIcon(IconId id, const wxSize &logicalSize, IconTone tone) {
-  if (logicalSize.x <= 0 || logicalSize.y <= 0) {
+int GetIconScalePercent() {
+  const int raw = static_cast<int>(
+      PWSprefs::GetInstance()->GetPref(PWSprefs::IconScale));
+  return std::clamp<int>(raw, PWSprefs::minIconScale, PWSprefs::maxIconScale);
+}
+
+int GetScaledPx(int basePx) {
+  if (basePx <= 0) {
+    return 0;
+  }
+  const double scaled =
+      static_cast<double>(basePx) * static_cast<double>(GetIconScalePercent()) / 100.0;
+  return std::max(1, static_cast<int>(std::lround(scaled)));
+}
+
+wxSize GetScaledSize(const wxSize &baseSize) {
+  return wxSize(GetScaledPx(baseSize.x), GetScaledPx(baseSize.y));
+}
+
+wxSize GetScaledSize(int basePx) {
+  const int px = GetScaledPx(basePx);
+  return wxSize(px, px);
+}
+
+wxBitmapBundle GetIcon(IconId id, const wxSize &baseLogicalSize, IconTone tone) {
+  const wxSize scaledSize = GetScaledSize(baseLogicalSize);
+  if (scaledSize.x <= 0 || scaledSize.y <= 0) {
     return wxBitmapBundle();
   }
 #ifdef wxHAS_SVG
@@ -288,7 +314,7 @@ wxBitmapBundle GetIcon(IconId id, const wxSize &logicalSize, IconTone tone) {
   if (svg.empty()) {
     return wxBitmapBundle();
   }
-  return wxBitmapBundle::FromSVG(svg.c_str(), logicalSize);
+  return wxBitmapBundle::FromSVG(svg.c_str(), scaledSize);
 #else
   (void)id;
   (void)tone;
@@ -296,8 +322,8 @@ wxBitmapBundle GetIcon(IconId id, const wxSize &logicalSize, IconTone tone) {
 #endif
 }
 
-wxBitmapBundle GetIcon(IconId id, int logicalPx, IconTone tone) {
-  return GetIcon(id, wxSize(logicalPx, logicalPx), tone);
+wxBitmapBundle GetIcon(IconId id, int baseLogicalPx, IconTone tone) {
+  return GetIcon(id, wxSize(baseLogicalPx, baseLogicalPx), tone);
 }
 
 } // namespace IconProvider

@@ -529,7 +529,7 @@ void PasswordSafeFrame::CreateControls()
 void PasswordSafeFrame::CreateMainToolbar()
 {
   wxToolBar* toolbar = CreateToolBar(wxBORDER_NONE | wxTB_TOP | wxTB_HORIZONTAL, wxID_ANY, wxT("Main Toolbar"));
-  toolbar->SetToolBitmapSize(wxSize(IconProvider::kToolbarIconPx, IconProvider::kToolbarIconPx));
+  toolbar->SetToolBitmapSize(IconProvider::GetScaledSize(IconProvider::kToolbarIconPx));
 
   RefreshToolbarButtons();
 
@@ -554,6 +554,7 @@ void PasswordSafeFrame::ReCreateMainToolbar()
     wxToolBar* toolbar = GetToolBar();
     wxCHECK_RET(toolbar, wxT("Couldn't find toolbar"));
     toolbar->ClearTools();
+    toolbar->SetToolBitmapSize(IconProvider::GetScaledSize(IconProvider::kToolbarIconPx));
     RefreshToolbarButtons();
     toolbar->Realize();
 }
@@ -581,6 +582,16 @@ void PasswordSafeFrame::RefreshToolbarButtons()
     return;
   }
 
+  const wxSize iconSize = IconProvider::GetScaledSize(IconProvider::kToolbarIconPx);
+  const bool hadTools = (tb->GetToolsCount() > 0);
+  const bool sizeChanged = (tb->GetToolBitmapSize() != iconSize);
+  if (sizeChanged) {
+    tb->SetToolBitmapSize(iconSize);
+    if (hadTools) {
+      tb->ClearTools();
+    }
+  }
+
   if (tb->GetToolsCount() == 0) {
     for (size_t idx = 0; idx < NumberOf(PwsToolbarButtons); ++idx) {
       if (PwsToolbarButtons[idx].id == ID_SEPARATOR) {
@@ -592,6 +603,10 @@ void PasswordSafeFrame::RefreshToolbarButtons()
                                           IconProvider::IconTone::Disabled),
                     wxITEM_NORMAL, wxGetTranslation(PwsToolbarButtons[idx].tooltip));
       }
+    }
+    if (hadTools && sizeChanged) {
+      tb->Realize();
+      Layout();
     }
   } else {
     for (size_t idx = 0; idx < NumberOf(PwsToolbarButtons); ++idx) {

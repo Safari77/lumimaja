@@ -385,12 +385,28 @@ void PasswordSafeSearch::RefreshButtons(void)
       {ID_FIND_CLEAR,            IconProvider::IconId::FindClear},
   };
 
+  const wxSize iconSize = IconProvider::GetScaledSize(IconProvider::kFindBarIconPx);
+  const bool sizeChanged = (m_toolbar->GetToolBitmapSize() != iconSize);
+  if (sizeChanged) {
+    m_toolbar->SetToolBitmapSize(iconSize);
+  }
+
   for (const auto &btn : kSearchBarButtons) {
     m_toolbar->SetToolNormalBitmap(
         btn.id, IconProvider::GetIcon(btn.icon, IconProvider::kFindBarIconPx));
     m_toolbar->SetToolDisabledBitmap(
         btn.id, IconProvider::GetIcon(btn.icon, IconProvider::kFindBarIconPx,
                                       IconProvider::IconTone::Disabled));
+  }
+  if (sizeChanged) {
+    m_toolbar->Realize();
+    m_toolbar->InvalidateBestSize();
+    if (wxWindow* parent = m_toolbar->GetParent(); parent != nullptr) {
+      parent->Layout();
+    }
+    if (m_parentFrame != nullptr) {
+      m_parentFrame->Layout();
+    }
   }
   m_toolbar->Refresh();
 }
@@ -429,7 +445,7 @@ void PasswordSafeSearch::CreateSearchBar()
   wxBoxSizer *panelSizer = new wxBoxSizer(wxVERTICAL);
   panel->SetSizer(panelSizer);
   m_toolbar = new wxToolBar(panel, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE | wxTB_BOTTOM | wxTB_HORIZONTAL,  wxT("SearchBar"));
-  m_toolbar->SetToolBitmapSize(wxSize(IconProvider::kFindBarIconPx, IconProvider::kFindBarIconPx));
+  m_toolbar->SetToolBitmapSize(IconProvider::GetScaledSize(IconProvider::kFindBarIconPx));
   panelSizer->Add(m_toolbar, wxSizerFlags().Proportion(1).Expand());
 
   const auto iconNormal = [](IconProvider::IconId id) {

@@ -50,6 +50,7 @@ ExternalKeyboardButton::ExternalKeyboardButton( wxWindow* parent,
     SetBitmapDisabled(IconProvider::GetIcon(IconProvider::IconId::VirtualKeyboard,
                                             IconProvider::kToolbarIconPx,
                                             IconProvider::IconTone::Disabled));
+    InvalidateBestSize();
     evt.Skip();
   });
   //Create an event table entry in this class for the button's id

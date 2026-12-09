@@ -172,6 +172,8 @@ const PWSprefs::intPref PWSprefs::m_int_prefs[NumIntPrefs] = {
   {_T("ClearClipboardTimeoutSeconds"), 20, ptApplication, 5, 300},    // application
   {_T("AppearanceMode"), AppearanceSystem, ptApplication,
                          minAppearanceMode, maxAppearanceMode},       // application
+  {_T("IconScale"), defaultIconScale, ptApplication,
+                    minIconScale, maxIconScale},                      // application
 };
 
 const PWSprefs::stringPref PWSprefs::m_string_prefs[NumStringPrefs] = {

@@ -301,13 +301,32 @@ void CDragBar::OnUpdateUI(wxUpdateUIEvent& evt)
 
 void CDragBar::SetToolBitmaps(int id, const wxBitmapBundle& bmp, const wxBitmapBundle& bmpDisabled /*= wxBitmapBundle()*/)
 {
+  bool resized = false;
+  const wxSize newSize = bmp.GetDefaultSize();
+  if (newSize.GetWidth() > 0 && newSize.GetHeight() > 0 &&
+      (newSize.GetWidth() != m_bmpWidth || newSize.GetHeight() != m_bmpHeight)) {
+    m_bmpWidth = newSize.GetWidth();
+    m_bmpHeight = newSize.GetHeight();
+    resized = true;
+  }
+
   for (size_t idx = 0; idx < m_items.size(); ++idx) {
     if (m_items[idx].id == id) {
       m_items[idx].bmp = bmp;
       m_items[idx].bmpDisabled = bmpDisabled;
-      RefreshRect( wxRect( wxPoint(GetToolX(idx), GetToolY(idx)), wxSize(m_bmpWidth, m_bmpHeight)), true );
+      if (!resized) {
+        RefreshRect( wxRect( wxPoint(GetToolX(idx), GetToolY(idx)), wxSize(m_bmpWidth, m_bmpHeight)), true );
+      }
       break;
     }
+  }
+
+  if (resized) {
+    InvalidateBestSize();
+    if (wxWindow* parent = GetParent(); parent != nullptr) {
+      parent->Layout();
+    }
+    Refresh(true);
   }
 }
 

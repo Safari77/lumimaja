@@ -113,17 +113,30 @@ wxBitmapBundle GetAppLogoBundle(const wxSize &logicalSize);
 wxIconBundle GetAppIconBundle();
 
 /**
- * Returns a HiDPI-aware vector wxBitmapBundle for the requested UI icon,
- * automatically tinted for the active light/dark theme and enabled/disabled
- * tone.
+ * Returns the configured UI icon scale percentage (75..300, default 100)
+ * from PWSprefs::IconScale.
  */
-wxBitmapBundle GetIcon(IconId id, const wxSize &logicalSize,
+int GetIconScalePercent();
+
+/**
+ * Scales a base logical DIP dimension by the configured IconScale percentage.
+ */
+int GetScaledPx(int basePx);
+wxSize GetScaledSize(const wxSize &baseSize);
+wxSize GetScaledSize(int basePx);
+
+/**
+ * Returns a HiDPI-aware vector wxBitmapBundle for the requested UI icon,
+ * scaled by the configured IconScale preference and automatically tinted for
+ * the active light/dark theme and enabled/disabled tone.
+ */
+wxBitmapBundle GetIcon(IconId id, const wxSize &baseLogicalSize,
                        IconTone tone = IconTone::Normal);
 
 /**
- * Convenience overload for square icons sized in logical DIPs.
+ * Convenience overload for square icons sized in base logical DIPs.
  */
-wxBitmapBundle GetIcon(IconId id, int logicalPx = kToolbarIconPx,
+wxBitmapBundle GetIcon(IconId id, int baseLogicalPx = kToolbarIconPx,
                        IconTone tone = IconTone::Normal);
 
 } // namespace IconProvider

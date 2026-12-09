@@ -40,7 +40,9 @@
 #include "pwsafeapp.h" // for set/get hashMemKiB / hashPasses
 #include "../../core/PWSfileV3.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdlib>
 #include "pwsclip.h"
 #include "ThemeManager.h"
 
@@ -202,7 +204,10 @@ void COptions::Init()
   m_notesMonoFontLBL = NULL;
   m_notesNormalFontResetBN = NULL;
   m_notesMonoFontResetBN = NULL;
-  m_appearanceRB = nullptr;
+  m_appearanceSystemRB = nullptr;
+  m_appearanceLightRB = nullptr;
+  m_appearanceDarkRB = nullptr;
+  m_iconScaleCH = nullptr;
   m_DCACB = NULL;
   m_SDCACB = NULL;
   m_defusernameTXT = NULL;
@@ -384,15 +389,43 @@ void COptions::CreateControls()
   itemRadioBox43->SetSelection(0);
   itemBoxSizer30->Add(itemRadioBox43, 0, wxGROW|wxALL, 5);
 
-  wxArrayString appearanceStrings;
-  appearanceStrings.Add(_("Automatic (System)"));
-  appearanceStrings.Add(_("Light"));
-  appearanceStrings.Add(_("Dark"));
-  m_appearanceRB = new wxRadioBox(itemPanel29, ID_APPEARANCE_MODE, _("Appearance"),
-                                  wxDefaultPosition, wxDefaultSize,
-                                  appearanceStrings, 3, wxRA_SPECIFY_COLS);
-  m_appearanceRB->SetSelection(PWSprefs::AppearanceSystem);
-  itemBoxSizer30->Add(m_appearanceRB, 0, wxGROW|wxALL, 5);
+  wxStaticBox* appearanceBox = new wxStaticBox(itemPanel29, wxID_ANY, _("Appearance"));
+  wxStaticBoxSizer* appearanceSizer = new wxStaticBoxSizer(appearanceBox, wxVERTICAL);
+  itemBoxSizer30->Add(appearanceSizer, 0, wxGROW|wxALL, 5);
+
+  wxFlexGridSizer* appearanceGrid = new wxFlexGridSizer(2, 2, 6, 10);
+  appearanceGrid->AddGrowableCol(1, 1);
+  appearanceSizer->Add(appearanceGrid, 0, wxGROW|wxALL, 5);
+
+  appearanceGrid->Add(new wxStaticText(itemPanel29, wxID_STATIC, _("Theme:")),
+                      0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 0);
+  wxBoxSizer* themeRow = new wxBoxSizer(wxHORIZONTAL);
+  m_appearanceSystemRB = new wxRadioButton(itemPanel29, ID_APPEARANCE_MODE, _("Automatic (System)"),
+                                           wxDefaultPosition, wxDefaultSize, wxRB_GROUP);
+  m_appearanceLightRB = new wxRadioButton(itemPanel29, wxID_ANY, _("Light"));
+  m_appearanceDarkRB = new wxRadioButton(itemPanel29, wxID_ANY, _("Dark"));
+  m_appearanceSystemRB->SetValue(true);
+  themeRow->Add(m_appearanceSystemRB, 0, wxALIGN_CENTER_VERTICAL|wxRIGHT, 12);
+  themeRow->Add(m_appearanceLightRB, 0, wxALIGN_CENTER_VERTICAL|wxRIGHT, 12);
+  themeRow->Add(m_appearanceDarkRB, 0, wxALIGN_CENTER_VERTICAL, 0);
+  appearanceGrid->Add(themeRow, 1, wxEXPAND|wxALIGN_CENTER_VERTICAL, 0);
+
+  appearanceGrid->Add(new wxStaticText(itemPanel29, wxID_STATIC, _("Icon scale:")),
+                      0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 0);
+  wxArrayString iconScaleStrings;
+  iconScaleStrings.Add(_("75%"));
+  iconScaleStrings.Add(_("100%"));
+  iconScaleStrings.Add(_("125%"));
+  iconScaleStrings.Add(_("150%"));
+  iconScaleStrings.Add(_("175%"));
+  iconScaleStrings.Add(_("200%"));
+  iconScaleStrings.Add(_("250%"));
+  iconScaleStrings.Add(_("300%"));
+  m_iconScaleCH = new wxChoice(itemPanel29, ID_ICON_SCALE, wxDefaultPosition, wxDefaultSize,
+                               iconScaleStrings);
+  m_iconScaleCH->SetSelection(1); // 100%
+  m_iconScaleCH->SetToolTip(_("Scale factor for toolbar, search bar, dragbar, tree, tray, and button icons"));
+  appearanceGrid->Add(m_iconScaleCH, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 0);
 
   wxStaticBox* notesFontsBox = new wxStaticBox(itemPanel29, wxID_ANY, _("Notes Fonts"));
   wxStaticBoxSizer* notesFontsSizer = new wxStaticBoxSizer(notesFontsBox, wxVERTICAL);
@@ -890,11 +923,29 @@ void COptions::PrefsToPropSheet()
   m_preexpirywarndaysSB->SetValue(prefs->GetPref(PWSprefs::PreExpiryWarnDays));
   m_preexpirywarndaysSB->Enable(m_preexpirywarn);
   m_inittreeview = prefs->GetPref(PWSprefs::TreeDisplayStatusAtOpen);
-  if (m_appearanceRB != nullptr) {
+  if (m_appearanceSystemRB != nullptr && m_appearanceLightRB != nullptr && m_appearanceDarkRB != nullptr) {
     const int mode = std::clamp<int>(
         static_cast<int>(prefs->GetPref(PWSprefs::AppearanceMode)),
         PWSprefs::minAppearanceMode, PWSprefs::maxAppearanceMode);
-    m_appearanceRB->SetSelection(mode);
+    m_appearanceSystemRB->SetValue(mode == PWSprefs::AppearanceSystem);
+    m_appearanceLightRB->SetValue(mode == PWSprefs::AppearanceLight);
+    m_appearanceDarkRB->SetValue(mode == PWSprefs::AppearanceDark);
+  }
+  if (m_iconScaleCH != nullptr) {
+    static constexpr std::array<int, 8> kIconScalePresets = {{75, 100, 125, 150, 175, 200, 250, 300}};
+    const int scale = std::clamp<int>(
+        static_cast<int>(prefs->GetPref(PWSprefs::IconScale)),
+        PWSprefs::minIconScale, PWSprefs::maxIconScale);
+    int bestIdx = 1; // 100%
+    int bestDiff = std::abs(kIconScalePresets[1] - scale);
+    for (size_t i = 0; i < kIconScalePresets.size(); ++i) {
+      const int diff = std::abs(kIconScalePresets[i] - scale);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestIdx = static_cast<int>(i);
+      }
+    }
+    m_iconScaleCH->SetSelection(bestIdx);
   }
   m_notesFontDesc = towxstring(prefs->GetPref(PWSprefs::NotesFont));
   m_notesMonoFontDesc = towxstring(prefs->GetPref(PWSprefs::NotesMonoFont));
@@ -1048,10 +1099,21 @@ void COptions::PropSheetToPrefs()
                    m_preexpirywarndaysSB->GetValue());
   prefs->SetPref(PWSprefs::NotesFont, tostringx(m_notesFontDesc));
   prefs->SetPref(PWSprefs::NotesMonoFont, tostringx(m_notesMonoFontDesc));
-  if (m_appearanceRB != nullptr) {
-    const int mode = std::clamp<int>(
-        m_appearanceRB->GetSelection(),
-        PWSprefs::minAppearanceMode, PWSprefs::maxAppearanceMode);
+  if (m_iconScaleCH != nullptr) {
+    static constexpr std::array<int, 8> kIconScalePresets = {{75, 100, 125, 150, 175, 200, 250, 300}};
+    const int sel = m_iconScaleCH->GetSelection();
+    const int scale = (sel >= 0 && static_cast<size_t>(sel) < kIconScalePresets.size())
+                          ? kIconScalePresets[static_cast<size_t>(sel)]
+                          : PWSprefs::defaultIconScale;
+    prefs->SetPref(PWSprefs::IconScale, static_cast<unsigned int>(scale));
+  }
+  if (m_appearanceSystemRB != nullptr && m_appearanceLightRB != nullptr && m_appearanceDarkRB != nullptr) {
+    int mode = PWSprefs::AppearanceSystem;
+    if (m_appearanceLightRB->GetValue()) {
+      mode = PWSprefs::AppearanceLight;
+    } else if (m_appearanceDarkRB->GetValue()) {
+      mode = PWSprefs::AppearanceDark;
+    }
     prefs->SetPref(PWSprefs::AppearanceMode, static_cast<unsigned int>(mode));
     ThemeManager::ApplyMode(mode);
   }
