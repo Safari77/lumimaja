@@ -127,6 +127,7 @@ bool XMLFileHandlers::ProcessStartElement(const int icurrent_element)
       m_cur_entry->kbshortcut = _T("");
       m_cur_entry->twofactorkey = _T("");
       m_cur_entry->ucprotected = 0;
+      m_cur_entry->bnote = false;
       m_cur_entry->entrytype = NORMAL;
       m_cur_entry->bforce_normal_entry = false;
       break;
@@ -399,6 +400,10 @@ void XMLFileHandlers::ProcessEndElement(const int icurrent_element)
     case XLE_TWOFACTORKEY:
       m_cur_entry->twofactorkey = m_sxElemContent;
       break;
+    case XLE_NOTE:
+      if (m_sxElemContent == _T("1") || m_sxElemContent == _T("true"))
+        m_cur_entry->bnote = true;
+      break;
     case XLE_STATUS:
       i = _ttoi(m_sxElemContent.c_str());
       Format(buffer, _T("%01x"), i);
@@ -549,15 +554,15 @@ void XMLFileHandlers::AddXMLEntries()
     StringX sxtitle(cur_entry->title);
     StringX sxMissingPolicyName;
     EmptyIfOnlyWhiteSpace(sxtitle);
-    // Title and Password are mandatory fields!
-    if (sxtitle.empty() || cur_entry->password.empty()) {
+    // Title is always mandatory; Password is mandatory for non-Note entries!
+    if (sxtitle.empty() || (!cur_entry->bnote && cur_entry->password.empty())) {
       stringT cs_error, cs_temp, cs_id, cs_tp, cs_t(_T("")), cs_p(_T(""));
       int num = 0;
       if (sxtitle.empty()) {
         num++;
         cs_t = CItemData::EngFieldName(CItemData::TITLE);
       }
-      if (cur_entry->password.empty()) {
+      if (!cur_entry->bnote && cur_entry->password.empty()) {
         num++;
         cs_p = CItemData::EngFieldName(CItemData::PASSWORD);
       }
@@ -578,6 +583,10 @@ void XMLFileHandlers::AddXMLEntries()
     }
 
     if (m_bImportPSWDsOnly) {
+      if (cur_entry->bnote) {
+        delete cur_entry;
+        continue;
+      }
       ItemListIter iter = m_pXMLcore->Find(cur_entry->group, cur_entry->title, cur_entry->username);
       if (iter == m_pXMLcore->GetEntryEndIter()) {
         stringT cs_error, cs_id, cs_temp;
@@ -728,6 +737,9 @@ void XMLFileHandlers::AddXMLEntries()
 
     if (!cur_entry->twofactorkey.empty())
       ci_temp.SetTwoFactorKey(cur_entry->twofactorkey);
+
+    if (cur_entry->bnote)
+      ci_temp.SetNote(true);
 
     if (cur_entry->policyname.empty()) {
       // Not using a named password policy

@@ -109,7 +109,9 @@ class PasswordSafeSearch;
 enum {
   ID_EDITMENU_FIND_NEXT  = 10220,
   ID_EDITMENU_FIND_PREVIOUS,
-  ID_PASSWORDSUBSET,
+  ID_ADDNOTE,
+  ID_CONVERT_TO_NOTE,
+  ID_CONVERT_TO_ENTRY,
   ID_PASSWORDQRCODE,
   ID_TOTP_QRCODE,
   ID_COPYEMAIL,
@@ -202,6 +204,15 @@ public:
 
   /// wxEVT_COMMAND_MENU_SELECTED event handler for wxID_ADD
   void OnAddClick( wxCommandEvent& evt);
+
+  /// wxEVT_COMMAND_MENU_SELECTED event handler for ID_ADDNOTE
+  void OnAddNoteClick( wxCommandEvent& evt);
+
+  /// wxEVT_COMMAND_MENU_SELECTED event handler for ID_CONVERT_TO_NOTE
+  void OnConvertToNote( wxCommandEvent& evt);
+
+  /// wxEVT_COMMAND_MENU_SELECTED event handler for ID_CONVERT_TO_ENTRY
+  void OnConvertToEntry( wxCommandEvent& evt);
 
   /// wxEVT_COMMAND_MENU_SELECTED event handler for ID_EDIT
   void OnEditClick( wxCommandEvent& evt);

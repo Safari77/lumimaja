@@ -30,9 +30,11 @@ When built with `ykpers-1` support, Lumimaja can combine your master passkey wit
 
 ## Entries, TOTP & Passphrases
 
-### Organizing Entries
+### Organizing Entries & Secure Notes
 
 - Entries can be viewed as a **Nested Tree** (grouped by dot-separated group paths such as `Work.Email`) or a **Flattened List** (**View** menu).
+- Use **Edit → Add Note** (`Ctrl+Shift+N`) to store passwordless **Secure Notes** (Group, Title, optional URL, Notes) with a dedicated note icon. Double-clicking a Note opens it directly for viewing/editing.
+- Right-click any standard entry or note to convert between **Entry** and **Note** (converting an entry to a note warns which fields will be cleared and optionally appends non-secret fields to Notes).
 - **Aliases** share the password of a base entry; **Shortcuts** mirror a base entry in another group.
 - Tree icons highlight entries nearing password expiration (amber badge) and expired passwords (red badge).
 

@@ -222,7 +222,7 @@ xmlns:xs="http://www.w3.org/2001/XMLSchema" version="3.18">
               <xs:element name="group" type="stringType" minOccurs="0" maxOccurs="1" />
               <xs:element name="title" type="stringType" minOccurs="1" maxOccurs="1" />
               <xs:element name="username" type="stringType" minOccurs="0" maxOccurs="1" />
-              <xs:element name="password" type="stringType" minOccurs="1" maxOccurs="1" />
+              <xs:element name="password" type="stringType" minOccurs="0" maxOccurs="1" />
               <xs:element name="url" type="stringType" minOccurs="0" maxOccurs="1" />
               <xs:element name="autotype" type="stringType" minOccurs="0" maxOccurs="1" />
               <xs:element name="notes" type="stringType" minOccurs="0" maxOccurs="1" />
@@ -268,6 +268,7 @@ xmlns:xs="http://www.w3.org/2001/XMLSchema" version="3.18">
               <xs:element name="symbols" type="stringType" minOccurs="0" maxOccurs="1" />
               <xs:element name="kbshortcut" type="kbshortcutType" minOccurs="0" maxOccurs="1" />
               <xs:element name="twofactorkey" type="stringType" minOccurs="0" maxOccurs="1" />
+              <xs:element name="note" type="boolType" minOccurs="0" maxOccurs="1" />
             </xs:all>
             <xs:attribute name="id" type="xs:int" use="optional" />
             <xs:attribute name="normal" type="xs:boolean" use="optional" />

@@ -316,7 +316,9 @@ void PWScore::DoReplaceEntry(const CItemData &old_ci, const CItemData &new_ci)
   // Assumes that old_uuid == new_uuid
   ASSERT(old_ci.GetUUID() == new_ci.GetUUID());
   m_pwlist[old_ci.GetUUID()] = new_ci;
-  if (old_ci.GetEntryType() != new_ci.GetEntryType() || old_ci.IsProtected() != new_ci.IsProtected())
+  if (old_ci.GetEntryType() != new_ci.GetEntryType() ||
+      old_ci.IsProtected() != new_ci.IsProtected() ||
+      old_ci.GetEntryFlags() != new_ci.GetEntryFlags())
     GUIRefreshEntry(new_ci);
 
   // Check if we need to update Expiry vector
@@ -1640,8 +1642,8 @@ bool PWScore::Validate(const size_t iMAXCHARS, CReport *pRpt, st_ValidateResults
       }
     }
 
-    // Test if Password is present as it is mandatory! was fixed
-    if (ci.GetPassword().empty()) {
+    // Test if Password is present as it is mandatory for non-Note entries!
+    if (!ci.IsNote() && ci.GetPassword().empty()) {
       fixedItem.SetPassword(sxMissingPassword);
 
       bFixed = true;

@@ -45,7 +45,7 @@
 #include <set>
 
 // These column names must match the field names defined in core_st.cpp
-const TCHAR *EXPORTHEADER  = _T("Group/Title\tUsername\tPassword\tURL\tAutoType\tCreated Time\tPassword Modified Time\tLast Access Time\tPassword Expiry Date\tPassword Expiry Interval\tRecord Modified Time\tPassword Policy\tPassword Policy Name\tHistory\tRun Command\tDCA\tShift+DCA\te-mail\tProtected\tSymbols\tKeyboard Shortcut\tTwo Factor Key\tNotes");
+const TCHAR *EXPORTHEADER  = _T("Group/Title\tUsername\tPassword\tURL\tAutoType\tCreated Time\tPassword Modified Time\tLast Access Time\tPassword Expiry Date\tPassword Expiry Interval\tRecord Modified Time\tPassword Policy\tPassword Policy Name\tHistory\tRun Command\tDCA\tShift+DCA\te-mail\tProtected\tSymbols\tKeyboard Shortcut\tTwo Factor Key\tEntry Flags\tNotes");
 const TCHAR *KPEXPORTHEADER  = _T("Password Groups\tGroup Tree\tAccount\tLogin Name\tPassword\tWeb Site\tComments\tUUID\tIcon\tCreation Time\tLast Access\tLast Modification\tExpires\tAttachment Description\tAttachment");
 const TCHAR *KPIMPORTEDPREFIX = _T("ImportedKeePass");
 const TCHAR *GROUPTITLEUSERINCHEVRONS = _T("\xab%ls\xbb \xab%ls\xbb \xab%ls\xbb");
@@ -199,6 +199,9 @@ StringX PWScore::BuildHeader(const CItemData::FieldBits &bsFields, const bool bI
   }
   if (bittest(bsFields, CItemData::TWOFACTORKEY, bIncluded)) {
     hdr += CItemData::FieldName(CItemData::TWOFACTORKEY) + TAB;
+  }
+  if (bittest(bsFields, CItemData::ENTRYFLAGS, bIncluded)) {
+    hdr += CItemData::FieldName(CItemData::ENTRYFLAGS) + TAB;
   }
   if (bittest(bsFields, CItemData::NOTES, bIncluded)) {
     hdr += CItemData::FieldName(CItemData::NOTES);
@@ -857,7 +860,7 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
   enum Fields {GROUPTITLE, USER, PASSWORD, URL, AUTOTYPE,
                CTIME, PMTIME, ATIME, XTIME, XTIME_INT, RMTIME,
                POLICY, POLICYNAME, HISTORY, RUNCMD, DCA, SHIFTDCA, EMAIL,
-               PROTECTED, SYMBOLS, KBSHORTCUT, TWOFACTORKEY, NOTES,
+               PROTECTED, SYMBOLS, KBSHORTCUT, TWOFACTORKEY, ENTRYFLAGS, NOTES,
                NUMFIELDS};
 
   int i_Offset[NUMFIELDS];
@@ -914,7 +917,7 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
         HDR_MAP_ENTRY(XTIME)      HDR_MAP_ENTRY(XTIME_INT)          HDR_MAP_ENTRY(RMTIME)    HDR_MAP_ENTRY(POLICY)
         HDR_MAP_ENTRY(POLICYNAME) HDR_MAP_ENTRY2(HISTORY, PWHIST)   HDR_MAP_ENTRY(RUNCMD)    HDR_MAP_ENTRY(DCA)
         HDR_MAP_ENTRY(SHIFTDCA)   HDR_MAP_ENTRY(EMAIL)              HDR_MAP_ENTRY(PROTECTED) HDR_MAP_ENTRY(SYMBOLS)
-        HDR_MAP_ENTRY(KBSHORTCUT) HDR_MAP_ENTRY(TWOFACTORKEY)       HDR_MAP_ENTRY(NOTES)
+        HDR_MAP_ENTRY(KBSHORTCUT) HDR_MAP_ENTRY(TWOFACTORKEY)       HDR_MAP_ENTRY(ENTRYFLAGS) HDR_MAP_ENTRY(NOTES)
 
 #undef HDR_MAP_ENTRY
 #undef HDR_MAP_ENTRY2
@@ -1124,8 +1127,18 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
       }
     } // loop over tokens
 
-    if (static_cast<size_t>(i_Offset[PASSWORD]) >= tokens.size() ||
-        tokens[i_Offset[PASSWORD]].empty()) {
+    bool bIsNoteRow = false;
+    if (i_Offset[ENTRYFLAGS] >= 0 &&
+        tokens.size() > static_cast<size_t>(i_Offset[ENTRYFLAGS])) {
+      CItemData flagProbe;
+      flagProbe.SetEntryFlags(tokens[i_Offset[ENTRYFLAGS]].c_str());
+      bIsNoteRow = flagProbe.IsNote();
+    }
+
+    if (!bIsNoteRow &&
+        (i_Offset[PASSWORD] < 0 ||
+         static_cast<size_t>(i_Offset[PASSWORD]) >= tokens.size() ||
+         tokens[i_Offset[PASSWORD]].empty())) {
       Format(cs_error, IDSC_IMPORTNOPASSWORD, numlines);
       rpt.WriteLine(cs_error);
       numSkipped++;
@@ -1133,6 +1146,9 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
     }
 
     if (bImportPSWDsOnly) {
+      if (bIsNoteRow) {
+        continue;
+      }
       StringX sxgroup(_T("")), sxtitle, sxuser;
       const stringT &grouptitle = tokens[i_Offset[GROUPTITLE]];
       size_t lastdot = grouptitle.find_last_of(TCHAR('.'));
@@ -1186,8 +1202,12 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
     ci_temp.CreateUUID();
     if (i_Offset[USER] >= 0 && tokens.size() > static_cast<size_t>(i_Offset[USER]))
       ci_temp.SetUser(tokens[i_Offset[USER]].c_str());
-    StringX csPassword = tokens[i_Offset[PASSWORD]].c_str();
-    ci_temp.SetPassword(csPassword);
+    StringX csPassword;
+    if (i_Offset[PASSWORD] >= 0 && tokens.size() > static_cast<size_t>(i_Offset[PASSWORD])) {
+      csPassword = tokens[i_Offset[PASSWORD]].c_str();
+      if (!csPassword.empty())
+        ci_temp.SetPassword(csPassword);
+    }
 
     // The group and title field are concatenated.
     // If the title field has periods, then they have been changed to the delimiter
@@ -1320,6 +1340,8 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
       ci_temp.SetKBShortcut(tokens[i_Offset[KBSHORTCUT]].c_str());
     if (i_Offset[TWOFACTORKEY] >= 0 && tokens.size() > static_cast<size_t>(i_Offset[TWOFACTORKEY]))
       ci_temp.SetTwoFactorKey(tokens[i_Offset[TWOFACTORKEY]].c_str());
+    if (i_Offset[ENTRYFLAGS] >= 0 && tokens.size() > static_cast<size_t>(i_Offset[ENTRYFLAGS]))
+      ci_temp.SetEntryFlags(tokens[i_Offset[ENTRYFLAGS]].c_str());
 
     // The notes field begins and ends with a double-quote, with
     // replacement of delimiter by CR-LF.
@@ -1342,7 +1364,7 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
       }
     }
 
-    if (Replace(csPassword, _T(':'), _T(';')) <= 2) {
+    if (csPassword.length() >= 4 && Replace(csPassword, _T(':'), _T(';')) <= 2) {
       if (csPassword.substr(0, 2) == _T("[[") &&
           csPassword.substr(csPassword.length() - 2) == _T("]]")) {
         Possible_Aliases.push_back(ci_temp.GetUUID());

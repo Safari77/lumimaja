@@ -134,6 +134,8 @@ public:
   AddEditPropSheet(wxWindow* parent, PWScore &core,
                    AddOrEdit type, const CItemData *item = NULL,  UIInterFace* ui = 0,
                    const wxString& selectedGroup = wxEmptyString,
+                   bool isNote = false,
+                   bool convertingNoteToEntry = false,
                    wxWindowID id = SYMBOL_ADDEDITPROPSHEET_IDNAME,
                    const wxString& caption = SYMBOL_AUTOPROPSHEET_TITLE,
                    const wxPoint& pos = SYMBOL_ADDEDITPROPSHEET_POSITION,
@@ -360,6 +362,8 @@ private:
   wxString m_selectedGroup;  //Group title in tree view user right-clicked on to add an item
 
   AddOrEdit m_type;
+  bool m_isNote;
+  bool m_convertingNoteToEntry;
   CItemData m_item;
   void ItemFieldsToPropSheet();
   void SetupDCAComboBoxes(wxComboBox *pcbox, short &iDCA, bool isShift);

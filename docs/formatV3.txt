@@ -320,6 +320,7 @@ Shift Double-Click Action   0x17        2 bytes       Y              [15]
 Password Policy Name        0x18        Text          Y              [19]
 Entry keyboard shortcut     0x19        4 bytes       Y              [20]
 Two Factor Key (Base32)     0x1b        Text          Y
+Entry Flags (bitfield)      0x1c        1 byte        Y              [23]
 End of Entry                0xff        [empty]       Y              [22]
 
 [1] Per-record UUID to assist in sync, merge, etc. Representation is
@@ -486,6 +487,11 @@ Note: A 'base' entry can not have both aliases and shortcuts.
 
 [22] An explicit end of entry field is useful for supporting new fields
 without breaking backwards compatability.
+
+[23] Entry Flags is a 1-byte bitfield introduced in format version 0x030F:
+  0x01 - Secure Note entry (Password field is optional and omitted when empty)
+  0x02 - Pinned entry (reserved for quick-access pinning)
+When all bits are zero, the field is omitted on write.
 
 4. Extensibility
 

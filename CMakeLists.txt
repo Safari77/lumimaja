@@ -273,6 +273,7 @@ set(LUMIMAJA_SVG_ICON_NAMES
   lock
   log-out
   mail
+  note-plus
   pencil
   plus-circle
   save
@@ -292,6 +293,7 @@ set(LUMIMAJA_SVG_ICON_NAMES
   tree-entry-exp
   tree-entry-warn
   tree-folder
+  tree-note
   tree-sbase
   tree-sbase-exp
   tree-sbase-warn
@@ -563,6 +565,10 @@ if(BUILD_TESTING)
   lumimaja_add_test(argon2_tests src/test/argon2_tests.cpp)
   lumimaja_add_test(totp_tests src/test/totp_tests.cpp)
   target_compile_definitions(totp_tests PRIVATE
+    LUMIMAJA_XSD_PATH="${CMAKE_CURRENT_SOURCE_DIR}/xml/lumimaja.xsd"
+  )
+  lumimaja_add_test(notes_tests src/test/notes_tests.cpp)
+  target_compile_definitions(notes_tests PRIVATE
     LUMIMAJA_XSD_PATH="${CMAKE_CURRENT_SOURCE_DIR}/xml/lumimaja.xsd"
   )
   lumimaja_add_test(passphrase_tests src/test/passphrase_tests.cpp)

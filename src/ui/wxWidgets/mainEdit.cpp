@@ -122,6 +122,148 @@ void PasswordSafeFrame::OnAddClick( wxCommandEvent& /* evt */ )
   }
 }
 
+void PasswordSafeFrame::OnAddNoteClick( wxCommandEvent& /* evt */ )
+{
+  if (m_core.IsReadOnly()) {
+    return;
+  }
+
+  wxString selectedGroup = wxEmptyString;
+  if (IsTreeView()) {
+    const wxTreeItemId selection = m_tree->GetSelection();
+    if (selection.IsOk() && m_tree->ItemIsGroup(selection)) {
+      selectedGroup = m_tree->GetItemGroup(selection);
+    }
+  }
+
+  AddEditPropSheet addDbox(this, m_core, AddEditPropSheet::ADD, NULL, this, selectedGroup, true);
+  if (addDbox.ShowModal() == wxID_OK) {
+    const CItemData &item = addDbox.GetItem();
+    m_core.Execute(AddEntryCommand::Create(&m_core, item));
+    SetChanged(Data);
+  }
+}
+
+void PasswordSafeFrame::OnConvertToNote( wxCommandEvent& /* evt */ )
+{
+  if (m_core.IsReadOnly()) {
+    return;
+  }
+
+  CItemData *item = GetSelectedEntry();
+  if (item == NULL || item->IsNote()) {
+    return;
+  }
+
+  if (item->IsDependent() || item->IsBase()) {
+    wxMessageBox(
+        _("Aliases, shortcuts, and base entries that have aliases or shortcuts cannot be converted to a Secure Note."),
+        _("Cannot Convert to Note"), wxOK | wxICON_WARNING, this);
+    return;
+  }
+
+  const std::vector<CItemData::FieldType> lostFields = item->GetNonNoteFieldsSet();
+  bool hasAppendableFields = false;
+  wxString fieldList;
+  for (const CItemData::FieldType ft : lostFields) {
+    if (ft == CItemData::USER || ft == CItemData::EMAIL ||
+        ft == CItemData::AUTOTYPE || ft == CItemData::RUNCMD) {
+      hasAppendableFields = true;
+    }
+    fieldList << wxT("  \u2022 ") << towxstring(CItemData::FieldName(ft)) << wxT("\n");
+  }
+
+  wxDialog dlg(this, wxID_ANY, _("Convert Entry to Secure Note"),
+               wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER);
+  wxBoxSizer *topSizer = new wxBoxSizer(wxVERTICAL);
+
+  wxString headerMsg;
+  if (!lostFields.empty()) {
+    headerMsg = _("Converting this entry to a Secure Note will permanently clear the following fields:");
+  } else {
+    headerMsg = _("Convert this entry to a Secure Note?");
+  }
+  wxStaticText *headerLbl = new wxStaticText(&dlg, wxID_ANY, headerMsg);
+  headerLbl->Wrap(420);
+  topSizer->Add(headerLbl, 0, wxALL | wxEXPAND, 12);
+
+  if (!lostFields.empty()) {
+    wxTextCtrl *fieldsBox = new wxTextCtrl(
+        &dlg, wxID_ANY, fieldList, wxDefaultPosition, wxSize(420, 140),
+        wxTE_MULTILINE | wxTE_READONLY | wxBORDER_SUNKEN);
+    topSizer->Add(fieldsBox, 1, wxLEFT | wxRIGHT | wxBOTTOM | wxEXPAND, 12);
+  }
+
+  wxCheckBox *appendCheck = NULL;
+  if (hasAppendableFields) {
+    appendCheck = new wxCheckBox(
+        &dlg, wxID_ANY,
+        _("Append dropped non-secret fields (Username, Email, AutoType, Run Command) to Notes"));
+    appendCheck->SetValue(false);
+    topSizer->Add(appendCheck, 0, wxLEFT | wxRIGHT | wxBOTTOM | wxEXPAND, 12);
+  }
+
+  wxSizer *btnSizer = dlg.CreateStdDialogButtonSizer(wxOK | wxCANCEL);
+  if (btnSizer != NULL) {
+    wxWindow *okBtn = dlg.FindWindow(wxID_OK);
+    if (okBtn != NULL) {
+      okBtn->SetLabel(_("Convert"));
+    }
+    topSizer->Add(btnSizer, 0, wxALL | wxEXPAND, 10);
+  }
+
+  dlg.SetSizerAndFit(topSizer);
+  dlg.CentreOnParent();
+
+  if (dlg.ShowModal() != wxID_OK) {
+    return;
+  }
+
+  const bool appendNonSecret = (appendCheck != NULL && appendCheck->GetValue());
+  uuid_array_t uuid;
+  item->GetUUID(uuid);
+  ItemListIter iter = m_core.Find(uuid);
+  if (iter == m_core.GetEntryEndIter()) {
+    return;
+  }
+
+  const CItemData &origItem = m_core.GetEntry(iter);
+  CItemData updated(origItem);
+  if (!updated.ConvertToNote(appendNonSecret)) {
+    return;
+  }
+
+  m_core.Execute(EditEntryCommand::Create(&m_core, origItem, updated));
+  GUIRefreshEntry(updated);
+  SetChanged(Data);
+}
+
+void PasswordSafeFrame::OnConvertToEntry( wxCommandEvent& /* evt */ )
+{
+  if (m_core.IsReadOnly()) {
+    return;
+  }
+
+  CItemData *item = GetSelectedEntry();
+  if (item == NULL || !item->IsNote()) {
+    return;
+  }
+
+  CItemData itemCopy(*item);
+  AddEditPropSheet editDbox(this, m_core, AddEditPropSheet::EDIT, &itemCopy, this,
+                            wxEmptyString, false, true);
+  if (editDbox.ShowModal() == wxID_OK) {
+    uuid_array_t uuid;
+    itemCopy.GetUUID(uuid);
+    ItemListIter iter = m_core.Find(uuid);
+    if (iter != m_core.GetEntryEndIter()) {
+      CItemData &updatedItem = m_core.GetEntry(iter);
+      UpdateAccessTime(updatedItem);
+      SetChanged(Data);
+    }
+  }
+}
+
 /*!
  * wxEVT_COMMAND_MENU_SELECTED event handler for wxID_DELETE
  */
@@ -279,6 +421,9 @@ void PasswordSafeFrame::OnCopypasswordClick(wxCommandEvent& evt)
 
 void PasswordSafeFrame::DoCopyPassword(CItemData &item)
 {
+  if (item.IsNote()) {
+    return;
+  }
   PWSclipboard::GetInstance()->SetData(item.GetPassword());
   UpdateAccessTime(item);
 }
@@ -303,6 +448,9 @@ void PasswordSafeFrame::OnCopyTotpClick(wxCommandEvent& evt)
 
 void PasswordSafeFrame::DoCopyTotp(CItemData &item)
 {
+  if (item.IsNote()) {
+    return;
+  }
   StringX code;
   const PWSTotp::TOTP_Result rc = PWSTotp::GetNextTotpAuthCodeString(item, code);
   if (rc == PWSTotp::Success) {
@@ -348,6 +496,9 @@ void PasswordSafeFrame::OnCopyusernameClick(wxCommandEvent& evt)
 
 void PasswordSafeFrame::DoCopyUsername(CItemData &item)
 {
+  if (item.IsNote()) {
+    return;
+  }
   PWSclipboard::GetInstance()->SetData(item.GetUser());
   UpdateAccessTime(item);
 }
@@ -403,7 +554,7 @@ void PasswordSafeFrame::OnCopyEmailClick(wxCommandEvent& evt)
 void PasswordSafeFrame::OnCreateShortcut(wxCommandEvent& WXUNUSED(event))
 {
   CItemData* item = GetSelectedEntry();
-  if (item && !item->IsDependent()) {
+  if (item && !item->IsDependent() && !item->IsNote()) {
     CreateShortcutDlg dlg(this, m_core, item);
     int rc = dlg.ShowModal();
     if (rc == wxID_OK) {
@@ -520,6 +671,9 @@ void PasswordSafeFrame::DoCopyEmail(CItemData &item)
  */
 void PasswordSafeFrame::DoAutotype(CItemData &ci)
 {
+  if (ci.IsNote()) {
+    return;
+  }
   std::vector<size_t> vactionverboffsets;
   const StringX sxautotype = PWSAuxParse::GetAutoTypeString(ci, m_core,
                                                             vactionverboffsets);
@@ -888,7 +1042,7 @@ void PasswordSafeFrame::OnPasswordQRCode(wxCommandEvent& evt)
   if ( /* constexpr */ HasQRCode() ) {
     CItemData rueItem;
     CItemData* item = IsRUEEvent(evt)? (m_RUEList.GetPWEntry(GetEventRUEIndex(evt), rueItem)? &rueItem: NULL) : GetSelectedEntry(); 
-    if (item != NULL) {
+    if (item != NULL && !item->IsNote()) {
 #ifndef NO_QR
     PWSQRCodeDlg dlg(this, item->GetPassword(),
               towxstring(CItemData::FieldName(CItemData::PASSWORD)) + _T(" of ") +

@@ -115,6 +115,12 @@ BEGIN_EVENT_TABLE( PasswordSafeFrame, wxFrame )
 
   EVT_MENU( wxID_ADD, PasswordSafeFrame::OnAddClick )
 
+  EVT_MENU( ID_ADDNOTE, PasswordSafeFrame::OnAddNoteClick )
+
+  EVT_MENU( ID_CONVERT_TO_NOTE, PasswordSafeFrame::OnConvertToNote )
+
+  EVT_MENU( ID_CONVERT_TO_ENTRY, PasswordSafeFrame::OnConvertToEntry )
+
   EVT_MENU( ID_EDIT, PasswordSafeFrame::OnEditClick )
 
   EVT_MENU( wxID_DELETE, PasswordSafeFrame::OnDeleteClick )
@@ -237,8 +243,10 @@ BEGIN_EVENT_TABLE( PasswordSafeFrame, wxFrame )
   EVT_UPDATE_UI(ID_COPYPASSWORD,    PasswordSafeFrame::OnUpdateUI )
   EVT_UPDATE_UI(ID_COPYTOTP,        PasswordSafeFrame::OnUpdateUI )
   EVT_UPDATE_UI(ID_AUTOTYPE,        PasswordSafeFrame::OnUpdateUI )
+  EVT_UPDATE_UI(ID_ADDNOTE,         PasswordSafeFrame::OnUpdateUI )
+  EVT_UPDATE_UI(ID_CONVERT_TO_NOTE, PasswordSafeFrame::OnUpdateUI )
+  EVT_UPDATE_UI(ID_CONVERT_TO_ENTRY,PasswordSafeFrame::OnUpdateUI )
   EVT_UPDATE_UI(ID_EDIT,            PasswordSafeFrame::OnUpdateUI )
-  EVT_UPDATE_UI(ID_PASSWORDSUBSET,  PasswordSafeFrame::OnUpdateUI )
   EVT_UPDATE_UI(wxID_UNDO,          PasswordSafeFrame::OnUpdateUI )
   EVT_UPDATE_UI(wxID_REDO,          PasswordSafeFrame::OnUpdateUI )
   EVT_UPDATE_UI(ID_SYNCHRONIZE,     PasswordSafeFrame::OnUpdateUI )
@@ -405,6 +413,7 @@ void PasswordSafeFrame::CreateMenubar()
   wxGetApp().recentDatabases().AddFilesToMenu(itemMenu3);  //must add existing history entries manually.
   wxMenu* itemMenu28 = new wxMenu;
   itemMenu28->Append(wxID_ADD, _("&Add Entry...\tCtrl+A"), _T(""), wxITEM_NORMAL);
+  itemMenu28->Append(ID_ADDNOTE, _("Add &Note...\tCtrl+Shift+N"), _T(""), wxITEM_NORMAL);
   itemMenu28->Append(ID_EDIT, _("Edit/&View Entry...\tCtrl+Enter"), _T(""), wxITEM_NORMAL);
   itemMenu28->Append(wxID_DELETE, _("&Delete Entry\tDel"), _T(""), wxITEM_NORMAL);
   itemMenu28->Append(ID_RENAME, _("Rename Entry\tF2"), _T(""), wxITEM_NORMAL);
@@ -1695,6 +1704,11 @@ void PasswordSafeFrame::UpdateAccessTime(CItemData &ci)
 
 void PasswordSafeFrame::DispatchDblClickAction(CItemData &item)
 {
+  if (item.IsNote()) {
+    DoEdit(item);
+    return;
+  }
+
   /**
    * If entry has a double-click action, use it.
    * (Unless the entry's a shortcut, in which case we ask the base)
@@ -1784,17 +1798,40 @@ void PasswordSafeFrame::OnContextMenu(const CItemData* item)
   if (item == NULL) {
     wxMenu groupEditMenu;
     groupEditMenu.Append(wxID_ADD, _("Add &Entry"));
+    groupEditMenu.Append(ID_ADDNOTE, _("Add &Note"));
     groupEditMenu.Append(ID_ADDGROUP, _("Add &Group"));
     groupEditMenu.Append(ID_RENAME, _("&Rename Group"));
     groupEditMenu.Append(wxID_DELETE, _("&Delete Group"));
     if (m_currentView == TREE)
       m_tree->PopupMenu(&groupEditMenu);
+  } else if (item->IsNote()) {
+    wxMenu noteEditMenu;
+    if (!item->IsNotesEmpty()) {
+      noteEditMenu.Append(ID_COPYNOTESFLD, _("Copy &Notes to Clipboard"));
+    }
+    if (!item->IsURLEmpty()) {
+      noteEditMenu.Append(ID_COPYURL, _("Copy UR&L to Clipboard"));
+      if (!item->IsURLEmail()) {
+        noteEditMenu.Append(ID_BROWSEURL, _("&Browse to URL"));
+      }
+    }
+    if (noteEditMenu.GetMenuItemCount() > 0) {
+      noteEditMenu.AppendSeparator();
+    }
+    noteEditMenu.Append(ID_EDIT,             _("Edit/&View Note..."));
+    noteEditMenu.Append(ID_DUPLICATEENTRY,   _("&Duplicate Note"));
+    noteEditMenu.Append(ID_CONVERT_TO_ENTRY, _("Convert Note to &Entry..."));
+    noteEditMenu.Append(wxID_DELETE,         _("Delete Note"));
+
+    if (m_currentView == TREE)
+      m_tree->PopupMenu(&noteEditMenu);
+    else
+      m_grid->PopupMenu(&noteEditMenu);
   } else {
     wxMenu itemEditMenu;
     itemEditMenu.Append(ID_COPYUSERNAME,   _("Copy &Username to Clipboard"));
     itemEditMenu.Append(ID_COPYPASSWORD,   _("&Copy Password to Clipboard"));
     itemEditMenu.Append(ID_COPYTOTP,       _("Copy TOTP &Auth Code to Clipboard"));
-    itemEditMenu.Append(ID_PASSWORDSUBSET, _("Display subset of Password"));
     if (HasQRCode()) {
       itemEditMenu.Append(ID_PASSWORDQRCODE, _("Display Password as &QR code"));
       itemEditMenu.Append(ID_TOTP_QRCODE,    _("Display TOTP as QR code"));
@@ -1812,6 +1849,7 @@ void PasswordSafeFrame::OnContextMenu(const CItemData* item)
     itemEditMenu.AppendSeparator();
     itemEditMenu.Append(ID_EDIT,           _("Edit/&View Entry..."));
     itemEditMenu.Append(ID_DUPLICATEENTRY, _("&Duplicate Entry"));
+    itemEditMenu.Append(ID_CONVERT_TO_NOTE,_("Convert Entry to &Note..."));
     itemEditMenu.Append(wxID_DELETE,       _("Delete Entry"));
     itemEditMenu.Append(ID_CREATESHORTCUT, _("Create &Shortcut"));
     itemEditMenu.Append(ID_GOTOBASEENTRY,  _("&Go to Base entry"));
@@ -1819,12 +1857,18 @@ void PasswordSafeFrame::OnContextMenu(const CItemData* item)
 
     switch (item->GetEntryType()) {
       case CItemData::ET_NORMAL:
+        itemEditMenu.Delete(ID_GOTOBASEENTRY);
+        itemEditMenu.Delete(ID_EDITBASEENTRY);
+        break;
+
       case CItemData::ET_SHORTCUTBASE:
+        itemEditMenu.Delete(ID_CONVERT_TO_NOTE);
         itemEditMenu.Delete(ID_GOTOBASEENTRY);
         itemEditMenu.Delete(ID_EDITBASEENTRY);
         break;
 
       case CItemData::ET_ALIASBASE:
+        itemEditMenu.Delete(ID_CONVERT_TO_NOTE);
         itemEditMenu.Delete(ID_CREATESHORTCUT);
         itemEditMenu.Delete(ID_GOTOBASEENTRY);
         itemEditMenu.Delete(ID_EDITBASEENTRY);
@@ -1832,6 +1876,7 @@ void PasswordSafeFrame::OnContextMenu(const CItemData* item)
 
       case CItemData::ET_ALIAS:
       case CItemData::ET_SHORTCUT:
+        itemEditMenu.Delete(ID_CONVERT_TO_NOTE);
         itemEditMenu.Delete(ID_CREATESHORTCUT);
         break;
 
@@ -1910,24 +1955,29 @@ void PasswordSafeFrame::OnUpdateUI(wxUpdateUIEvent& evt)
       break;
 
     case ID_BROWSEURL:
-    case ID_BROWSEURLPLUS:
     case ID_COPYURL:
     {
       CItemData* item = GetBaseOfSelectedEntry();
       evt.Enable( item && !item->IsURLEmpty() && !item->IsURLEmail() );
       break;
     }
+    case ID_BROWSEURLPLUS:
+    {
+      CItemData* item = GetBaseOfSelectedEntry();
+      evt.Enable( item && !item->IsNote() && !item->IsURLEmpty() && !item->IsURLEmail() );
+      break;
+    }
     case ID_SENDEMAIL:
     case ID_COPYEMAIL:
     {
       CItemData* item = GetBaseOfSelectedEntry();
-      evt.Enable( item && !item->IsEmailEmpty() );
+      evt.Enable( item && !item->IsNote() && !item->IsEmailEmpty() );
       break;
     }
     case ID_COPYUSERNAME:
     {
       CItemData* item = GetBaseOfSelectedEntry();
-      evt.Enable(item && !item->IsUserEmpty());
+      evt.Enable(item && !item->IsNote() && !item->IsUserEmpty());
       break;
     }
     case ID_COPYNOTESFLD:
@@ -1940,13 +1990,13 @@ void PasswordSafeFrame::OnUpdateUI(wxUpdateUIEvent& evt)
     case ID_COPYRUNCOMMAND:
     {
       CItemData* item = GetBaseOfSelectedEntry();
-      evt.Enable(item && !item->IsRunCommandEmpty());
+      evt.Enable(item && !item->IsNote() && !item->IsRunCommandEmpty());
       break;
     }
     case ID_CREATESHORTCUT:
     {
       CItemData* item = GetSelectedEntry();
-      evt.Enable(item && (item->IsNormal() || item->IsShortcutBase()));
+      evt.Enable(item && !item->IsNote() && (item->IsNormal() || item->IsShortcutBase()));
       break;
     }
     case ID_COPYTOTP:
@@ -1956,15 +2006,38 @@ void PasswordSafeFrame::OnUpdateUI(wxUpdateUIEvent& evt)
       if (item != NULL && item->IsTwoFactorKeyEmpty() && (item->IsShortcut() || item->IsAlias())) {
         item = GetBaseOfSelectedEntry();
       }
-      evt.Enable(item != NULL && !item->IsTwoFactorKeyEmpty());
+      evt.Enable(item != NULL && !item->IsNote() && !item->IsTwoFactorKeyEmpty());
       break;
     }
-    case ID_DUPLICATEENTRY:
+    case ID_ADDNOTE:
+      evt.Enable(!m_core.IsReadOnly());
+      break;
+
+    case ID_CONVERT_TO_NOTE:
+    {
+      const CItemData* item = GetSelectedEntry();
+      evt.Enable(!m_core.IsReadOnly() && item != NULL && item->IsNormal() && !item->IsNote());
+      break;
+    }
+
+    case ID_CONVERT_TO_ENTRY:
+    {
+      const CItemData* item = GetSelectedEntry();
+      evt.Enable(!m_core.IsReadOnly() && item != NULL && item->IsNote());
+      break;
+    }
+
     case ID_COPYPASSWORD:
     case ID_AUTOTYPE:
-    case ID_EDIT:
-    case ID_PASSWORDSUBSET:
     case ID_PASSWORDQRCODE:
+    {
+      const CItemData* item = GetSelectedEntry();
+      evt.Enable(item != NULL && !item->IsNote());
+      break;
+    }
+
+    case ID_DUPLICATEENTRY:
+    case ID_EDIT:
       // not allowed if a group is selected in tree view
       evt.Enable(m_currentView == GRID || GetSelectedEntry() != NULL );
       break;

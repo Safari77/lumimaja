@@ -63,6 +63,7 @@ enum {
   SBASE_WARN_II,   // 9
   SBASE_II,        // 10
   SHORTCUT_II,     // 11
+  NOTE_II,         // 12
 };
 
 // We use/need this ID to re-post to AddPendingEvent the wxTreeEvent from END_LABEL notification.
@@ -198,6 +199,7 @@ void PWSTreeCtrl::RefreshImages()
       IconProvider::IconId::TreeShortcutBaseWarn,    // 9: SBASE_WARN_II
       IconProvider::IconId::TreeShortcutBase,        // 10: SBASE_II
       IconProvider::IconId::TreeShortcut,            // 11: SHORTCUT_II
+      IconProvider::IconId::TreeNote,                // 12: NOTE_II
   };
 
   wxVector<wxBitmapBundle> images;
@@ -515,14 +517,18 @@ void PWSTreeCtrl::SetItemImage(const wxTreeItemId &node,
 {
   // XXX TBD: modify to display warning and expired states
   int i = NORMAL_II;
-  switch (item.GetEntryType()) {
-  case CItemData::ET_NORMAL:       i = NORMAL_II;   break;
-  case CItemData::ET_ALIASBASE:    i = ABASE_II;    break;
-  case CItemData::ET_ALIAS:        i = ALIAS_II;    break;
-  case CItemData::ET_SHORTCUTBASE: i = SBASE_II;    break;
-  case CItemData::ET_SHORTCUT:     i = SHORTCUT_II; break;
-  case CItemData::ET_INVALID:      ASSERT(0); break;
-  default: ASSERT(0);
+  if (item.IsNote()) {
+    i = NOTE_II;
+  } else {
+    switch (item.GetEntryType()) {
+    case CItemData::ET_NORMAL:       i = NORMAL_II;   break;
+    case CItemData::ET_ALIASBASE:    i = ABASE_II;    break;
+    case CItemData::ET_ALIAS:        i = ALIAS_II;    break;
+    case CItemData::ET_SHORTCUTBASE: i = SBASE_II;    break;
+    case CItemData::ET_SHORTCUT:     i = SHORTCUT_II; break;
+    case CItemData::ET_INVALID:      ASSERT(0); break;
+    default: ASSERT(0);
+    }
   }
   wxTreeCtrl::SetItemImage(node, i);
 }

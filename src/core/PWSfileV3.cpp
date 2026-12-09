@@ -499,7 +499,7 @@ int PWSfileV3::ReadRecord(CItemData &item)
   return item.Read(this);
 }
 
-const uint16 VersionNum = 0x030E;
+const uint16 VersionNum = 0x030F;
 
 int PWSfileV3::WriteHeader()
 {
@@ -818,14 +818,13 @@ int PWSfileV3::ReadHeader()
         return FAILURE;
       }
       if (utf8[1] !=
-          static_cast<unsigned char>((VersionNum & 0xff00) >> 8)) {
-        //major version mismatch
+          static_cast<unsigned char>((VersionNum & 0xff00) >> 8) ||
+          utf8[0] > static_cast<unsigned char>(VersionNum & 0x00ff)) {
+        // major version mismatch or unsupported newer minor format version
         delete[] utf8;
         Close();
         return PWScore::UNSUPPORTED_VERSION;
       }
-      // for now we assume that minor version changes will
-      // be backward-compatible
       m_hdr.m_nCurrentMajorVersion = static_cast<unsigned short>(utf8[1]);
       m_hdr.m_nCurrentMinorVersion = static_cast<unsigned short>(utf8[0]);
       break;

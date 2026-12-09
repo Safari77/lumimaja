@@ -99,32 +99,63 @@ END_EVENT_TABLE()
 AddEditPropSheet::AddEditPropSheet(wxWindow* parent, PWScore &core,
                                    AddOrEdit type, const CItemData *item, UIInterFace* ui,
                                    const wxString& selectedGroup,
+                                   bool isNote,
+                                   bool convertingNoteToEntry,
                                    wxWindowID id, const wxString& caption,
                                    const wxPoint& pos, const wxSize& size,
                                    long style)
-: m_core(core), m_ui(ui), m_selectedGroup(selectedGroup), m_type(type)
+: m_core(core), m_ui(ui), m_selectedGroup(selectedGroup), m_type(type),
+  m_isNote(false), m_convertingNoteToEntry(false)
 {
-  if (item != NULL)
+  if (item != NULL) {
     m_item = *item; // copy existing item to display values
-  else
-    m_item.CreateUUID(); // We're adding a new entry
+    m_convertingNoteToEntry = (m_item.IsNote() && convertingNoteToEntry);
+    m_isNote = m_item.IsNote() && !m_convertingNoteToEntry;
+  } else {
+    m_item.CreateUUID(); // We're adding a new entry or note
+    m_isNote = isNote;
+    if (m_isNote) {
+      m_item.SetNote(true);
+    }
+  }
   Init();
   wxString dlgTitle;
   if (caption == SYMBOL_AUTOPROPSHEET_TITLE) {
-    switch(m_type) {
-      case ADD:
-        dlgTitle = SYMBOL_ADDPROPSHEET_TITLE;
-        break;
-      case EDIT:
-        dlgTitle = SYMBOL_EDITPROPSHEET_TITLE;
-        break;
-      case VIEW:
-        dlgTitle = SYMBOL_VIEWPROPSHEET_TITLE;
-        break;
-      default:
-        dlgTitle = caption;
-        break;
+    if (m_convertingNoteToEntry) {
+      dlgTitle = _("Convert Note to Entry");
+    } else if (m_isNote) {
+      switch(m_type) {
+        case ADD:
+          dlgTitle = _("Add Note");
+          break;
+        case EDIT:
+          dlgTitle = _("Edit Note");
+          break;
+        case VIEW:
+          dlgTitle = _("View Note");
+          break;
+        default:
+          dlgTitle = caption;
+          break;
+      }
+    } else {
+      switch(m_type) {
+        case ADD:
+          dlgTitle = SYMBOL_ADDPROPSHEET_TITLE;
+          break;
+        case EDIT:
+          dlgTitle = SYMBOL_EDITPROPSHEET_TITLE;
+          break;
+        case VIEW:
+          dlgTitle = SYMBOL_VIEWPROPSHEET_TITLE;
+          break;
+        default:
+          dlgTitle = caption;
+          break;
+      }
     }
+  } else {
+    dlgTitle = caption;
   }
   Create(parent, id, dlgTitle, pos, size, style);
 }
@@ -251,7 +282,15 @@ void AddEditPropSheet::CreateControls()
   wxBoxSizer* itemBoxSizer3 = new wxBoxSizer(wxVERTICAL);
   m_BasicPanel->SetSizer(itemBoxSizer3);
 
-  wxStaticText* itemStaticText4 = new wxStaticText( m_BasicPanel, wxID_STATIC, _("To add a new entry, simply fill in the fields below. At least a title and a\npassword are required. If you have set a default username, it will appear in the\nusername field."), wxDefaultPosition, wxDefaultSize, 0 );
+  wxString introText;
+  if (m_convertingNoteToEntry) {
+    introText = _("Set a password (and any optional fields) below to convert this note into a\nstandard entry.");
+  } else if (m_isNote) {
+    introText = _("To add or edit a secure note, fill in a title and your notes below.\nA title is required; no password is needed.");
+  } else {
+    introText = _("To add a new entry, simply fill in the fields below. At least a title and a\npassword are required. If you have set a default username, it will appear in the\nusername field.");
+  }
+  wxStaticText* itemStaticText4 = new wxStaticText( m_BasicPanel, wxID_STATIC, introText, wxDefaultPosition, wxDefaultSize, 0 );
   itemBoxSizer3->Add(itemStaticText4, 0, wxALIGN_CENTER_HORIZONTAL|wxALL, 5);
 
   m_BasicFGSizer = new wxFlexGridSizer(0, 3, 0, 0);
@@ -275,43 +314,45 @@ void AddEditPropSheet::CreateControls()
 
   m_BasicFGSizer->Add(10, 13, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxStaticText* itemStaticText12 = new wxStaticText( m_BasicPanel, wxID_STATIC, _("Username:"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_BasicFGSizer->Add(itemStaticText12, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  if (!m_isNote) {
+    wxStaticText* itemStaticText12 = new wxStaticText( m_BasicPanel, wxID_STATIC, _("Username:"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_BasicFGSizer->Add(itemStaticText12, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_UsernameCtrl = new wxTextCtrl( m_BasicPanel, ID_TEXTCTRL1, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
-  m_BasicFGSizer->Add(m_UsernameCtrl , 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    m_UsernameCtrl = new wxTextCtrl( m_BasicPanel, ID_TEXTCTRL1, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+    m_BasicFGSizer->Add(m_UsernameCtrl , 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_BasicFGSizer->Add(10, 13, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    m_BasicFGSizer->Add(10, 13, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxStaticText* itemStaticText15 = new wxStaticText( m_BasicPanel, wxID_STATIC, _("Password:"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_BasicFGSizer->Add(itemStaticText15, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxStaticText* itemStaticText15 = new wxStaticText( m_BasicPanel, wxID_STATIC, _("Password:"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_BasicFGSizer->Add(itemStaticText15, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_PasswordCtrl = new wxTextCtrl( m_BasicPanel, ID_TEXTCTRL2, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
-  m_BasicFGSizer->Add(m_PasswordCtrl, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    m_PasswordCtrl = new wxTextCtrl( m_BasicPanel, ID_TEXTCTRL2, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+    m_BasicFGSizer->Add(m_PasswordCtrl, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxBoxSizer* itemBoxSizer17 = new wxBoxSizer(wxHORIZONTAL);
-  m_BasicFGSizer->Add(itemBoxSizer17, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 0);
-  itemBoxSizer17->Add(10, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxBoxSizer* itemBoxSizer17 = new wxBoxSizer(wxHORIZONTAL);
+    m_BasicFGSizer->Add(itemBoxSizer17, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    itemBoxSizer17->Add(10, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_ShowHideCtrl = new wxButton( m_BasicPanel, ID_BUTTON2, _("&Hide"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer17->Add(m_ShowHideCtrl, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    m_ShowHideCtrl = new wxButton( m_BasicPanel, ID_BUTTON2, _("&Hide"), wxDefaultPosition, wxDefaultSize, 0 );
+    itemBoxSizer17->Add(m_ShowHideCtrl, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
-  itemBoxSizer17->Add(10, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    itemBoxSizer17->Add(10, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxButton* itemButton21 = new wxButton( m_BasicPanel, ID_BUTTON3, _("&Generate"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer17->Add(itemButton21, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    wxButton* itemButton21 = new wxButton( m_BasicPanel, ID_BUTTON3, _("&Generate"), wxDefaultPosition, wxDefaultSize, 0 );
+    itemBoxSizer17->Add(itemButton21, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
-  wxStaticText* itemStaticText22 = new wxStaticText( m_BasicPanel, wxID_STATIC, _("Confirm:"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_BasicFGSizer->Add(itemStaticText22, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxStaticText* itemStaticText22 = new wxStaticText( m_BasicPanel, wxID_STATIC, _("Confirm:"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_BasicFGSizer->Add(itemStaticText22, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_Password2Ctrl = new wxTextCtrl( m_BasicPanel, ID_TEXTCTRL3, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxTE_PASSWORD );
-  m_BasicFGSizer->Add(m_Password2Ctrl, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    m_Password2Ctrl = new wxTextCtrl( m_BasicPanel, ID_TEXTCTRL3, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxTE_PASSWORD );
+    m_BasicFGSizer->Add(m_Password2Ctrl, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxBoxSizer* itemBoxSizerPassphrase = new wxBoxSizer(wxHORIZONTAL);
-  m_BasicFGSizer->Add(itemBoxSizerPassphrase, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
-  itemBoxSizerPassphrase->Add(10, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
-  m_PassphraseBtn = new wxButton( m_BasicPanel, ID_PASSPHRASE_BTN, _("&Passphrase..."), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizerPassphrase->Add(m_PassphraseBtn, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    wxBoxSizer* itemBoxSizerPassphrase = new wxBoxSizer(wxHORIZONTAL);
+    m_BasicFGSizer->Add(itemBoxSizerPassphrase, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    itemBoxSizerPassphrase->Add(10, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    m_PassphraseBtn = new wxButton( m_BasicPanel, ID_PASSPHRASE_BTN, _("&Passphrase..."), wxDefaultPosition, wxDefaultSize, 0 );
+    itemBoxSizerPassphrase->Add(m_PassphraseBtn, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
+  }
 
   wxStaticText* itemStaticText25 = new wxStaticText( m_BasicPanel, wxID_STATIC, _("URL:"), wxDefaultPosition, wxDefaultSize, 0 );
   m_BasicFGSizer->Add(itemStaticText25, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
@@ -326,51 +367,54 @@ void AddEditPropSheet::CreateControls()
   wxButton* itemButton29 = new wxButton( m_BasicPanel, ID_GO_BTN, _("Go"), wxDefaultPosition, wxDefaultSize, 0 );
   itemBoxSizer27->Add(itemButton29, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
-  wxStaticText* itemStaticText30 = new wxStaticText( m_BasicPanel, wxID_STATIC, _("email:"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_BasicFGSizer->Add(itemStaticText30, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  wxTextCtrl* itemTextCtrl31 = NULL;
+  if (!m_isNote) {
+    wxStaticText* itemStaticText30 = new wxStaticText( m_BasicPanel, wxID_STATIC, _("email:"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_BasicFGSizer->Add(itemStaticText30, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxTextCtrl* itemTextCtrl31 = new wxTextCtrl( m_BasicPanel, ID_TEXTCTRL20, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
-  m_BasicFGSizer->Add(itemTextCtrl31, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    itemTextCtrl31 = new wxTextCtrl( m_BasicPanel, ID_TEXTCTRL20, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+    m_BasicFGSizer->Add(itemTextCtrl31, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxBoxSizer* itemBoxSizer32 = new wxBoxSizer(wxHORIZONTAL);
-  m_BasicFGSizer->Add(itemBoxSizer32, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
-  itemBoxSizer32->Add(10, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxBoxSizer* itemBoxSizer32 = new wxBoxSizer(wxHORIZONTAL);
+    m_BasicFGSizer->Add(itemBoxSizer32, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    itemBoxSizer32->Add(10, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxButton* itemButton34 = new wxButton( m_BasicPanel, ID_SEND_BTN, _("Send"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer32->Add(itemButton34, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    wxButton* itemButton34 = new wxButton( m_BasicPanel, ID_SEND_BTN, _("Send"), wxDefaultPosition, wxDefaultSize, 0 );
+    itemBoxSizer32->Add(itemButton34, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
-  wxStaticText* itemStaticTextTotpKey = new wxStaticText( m_BasicPanel, wxID_STATIC, _("TOTP Key (Base32):"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_BasicFGSizer->Add(itemStaticTextTotpKey, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxStaticText* itemStaticTextTotpKey = new wxStaticText( m_BasicPanel, wxID_STATIC, _("TOTP Key (Base32):"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_BasicFGSizer->Add(itemStaticTextTotpKey, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_TwoFactorKeyCtrl = new wxTextCtrl( m_BasicPanel, ID_TEXTCTRL_TOTP, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
-  m_BasicFGSizer->Add(m_TwoFactorKeyCtrl, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    m_TwoFactorKeyCtrl = new wxTextCtrl( m_BasicPanel, ID_TEXTCTRL_TOTP, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+    m_BasicFGSizer->Add(m_TwoFactorKeyCtrl, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxBoxSizer* itemBoxSizerTotpKey = new wxBoxSizer(wxHORIZONTAL);
-  m_BasicFGSizer->Add(itemBoxSizerTotpKey, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
-  itemBoxSizerTotpKey->Add(10, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxBoxSizer* itemBoxSizerTotpKey = new wxBoxSizer(wxHORIZONTAL);
+    m_BasicFGSizer->Add(itemBoxSizerTotpKey, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    itemBoxSizerTotpKey->Add(10, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_ViewTotpBtn = new wxButton( m_BasicPanel, ID_VIEW_TOTP_BTN, _("View"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_ViewTotpBtn->Enable(false);
-  itemBoxSizerTotpKey->Add(m_ViewTotpBtn, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    m_ViewTotpBtn = new wxButton( m_BasicPanel, ID_VIEW_TOTP_BTN, _("View"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_ViewTotpBtn->Enable(false);
+    itemBoxSizerTotpKey->Add(m_ViewTotpBtn, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
-  wxStaticText* itemStaticTextTotpCode = new wxStaticText( m_BasicPanel, wxID_STATIC, _("TOTP Code:"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_BasicFGSizer->Add(itemStaticTextTotpCode, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxStaticText* itemStaticTextTotpCode = new wxStaticText( m_BasicPanel, wxID_STATIC, _("TOTP Code:"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_BasicFGSizer->Add(itemStaticTextTotpCode, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_TotpCodeLabel = new wxStaticText( m_BasicPanel, wxID_STATIC, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
-  m_BasicFGSizer->Add(m_TotpCodeLabel, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    m_TotpCodeLabel = new wxStaticText( m_BasicPanel, wxID_STATIC, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+    m_BasicFGSizer->Add(m_TotpCodeLabel, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxBoxSizer* itemBoxSizerTotpCode = new wxBoxSizer(wxHORIZONTAL);
-  m_BasicFGSizer->Add(itemBoxSizerTotpCode, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
-  itemBoxSizerTotpCode->Add(10, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxBoxSizer* itemBoxSizerTotpCode = new wxBoxSizer(wxHORIZONTAL);
+    m_BasicFGSizer->Add(itemBoxSizerTotpCode, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    itemBoxSizerTotpCode->Add(10, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_CopyTotpBtn = new wxButton( m_BasicPanel, ID_COPY_TOTP_BTN, _("Copy TOTP"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_CopyTotpBtn->Enable(false);
-  itemBoxSizerTotpCode->Add(m_CopyTotpBtn, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
-  if (HasQRCode()) {
-    itemBoxSizerTotpCode->Add(6, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
-    m_TotpQrBtn = new wxButton( m_BasicPanel, ID_TOTP_QR_BTN, _("QR Code"), wxDefaultPosition, wxDefaultSize, 0 );
-    m_TotpQrBtn->Enable(false);
-    itemBoxSizerTotpCode->Add(m_TotpQrBtn, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    m_CopyTotpBtn = new wxButton( m_BasicPanel, ID_COPY_TOTP_BTN, _("Copy TOTP"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_CopyTotpBtn->Enable(false);
+    itemBoxSizerTotpCode->Add(m_CopyTotpBtn, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    if (HasQRCode()) {
+      itemBoxSizerTotpCode->Add(6, 13, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
+      m_TotpQrBtn = new wxButton( m_BasicPanel, ID_TOTP_QR_BTN, _("QR Code"), wxDefaultPosition, wxDefaultSize, 0 );
+      m_TotpQrBtn->Enable(false);
+      itemBoxSizerTotpCode->Add(m_TotpQrBtn, 0, wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    }
   }
 
   wxBoxSizer* itemBoxSizer35 = new wxBoxSizer(wxHORIZONTAL);
@@ -384,147 +428,156 @@ void AddEditPropSheet::CreateControls()
   m_NotesMonoBtn->SetValue(m_isNotesMono);
   notesLeftSizer->Add(m_NotesMonoBtn, 0, wxALIGN_LEFT, 0);
 
-  m_noteTX = new wxTextCtrl( m_BasicPanel, ID_TEXTCTRL7, wxEmptyString, wxDefaultPosition, wxSize(-1, m_BasicPanel->ConvertDialogToPixels(wxSize(-1, 50)).y), wxTE_MULTILINE );
+  const int notesInitH = m_isNote ? 120 : 50;
+  m_noteTX = new wxTextCtrl( m_BasicPanel, ID_TEXTCTRL7, wxEmptyString, wxDefaultPosition, wxSize(-1, m_BasicPanel->ConvertDialogToPixels(wxSize(-1, notesInitH)).y), wxTE_MULTILINE );
   m_defaultNotesFont = m_noteTX->GetFont();
   ApplyNotesFont();
   itemBoxSizer35->Add(m_noteTX, 5, wxGROW|wxALL, 3);
 
   GetBookCtrl()->AddPage(m_BasicPanel, _("Basic"));
 
-  wxPanel* itemPanel38 = new wxPanel( GetBookCtrl(), ID_PANEL_ADDITIONAL, wxDefaultPosition, wxDefaultSize, wxSUNKEN_BORDER|wxTAB_TRAVERSAL );
-  wxBoxSizer* itemBoxSizer39 = new wxBoxSizer(wxVERTICAL);
-  itemPanel38->SetSizer(itemBoxSizer39);
+  wxTextCtrl* itemTextCtrl42 = NULL;
+  wxTextCtrl* itemTextCtrl44 = NULL;
+  wxCheckBox* itemCheckBox51 = NULL;
+  if (!m_isNote) {
+    wxPanel* itemPanel38 = new wxPanel( GetBookCtrl(), ID_PANEL_ADDITIONAL, wxDefaultPosition, wxDefaultSize, wxSUNKEN_BORDER|wxTAB_TRAVERSAL );
+    wxBoxSizer* itemBoxSizer39 = new wxBoxSizer(wxVERTICAL);
+    itemPanel38->SetSizer(itemBoxSizer39);
 
-  wxFlexGridSizer* itemFlexGridSizer40 = new wxFlexGridSizer(0, 2, 0, 0);
-  itemBoxSizer39->Add(itemFlexGridSizer40, 0, wxGROW|wxALL, 5);
-  wxStaticText* itemStaticText41 = new wxStaticText( itemPanel38, wxID_STATIC, _("Autotype:"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemFlexGridSizer40->Add(itemStaticText41, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxFlexGridSizer* itemFlexGridSizer40 = new wxFlexGridSizer(0, 2, 0, 0);
+    itemBoxSizer39->Add(itemFlexGridSizer40, 0, wxGROW|wxALL, 5);
+    wxStaticText* itemStaticText41 = new wxStaticText( itemPanel38, wxID_STATIC, _("Autotype:"), wxDefaultPosition, wxDefaultSize, 0 );
+    itemFlexGridSizer40->Add(itemStaticText41, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxTextCtrl* itemTextCtrl42 = new wxTextCtrl( itemPanel38, ID_TEXTCTRL6, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
-  itemFlexGridSizer40->Add(itemTextCtrl42, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    itemTextCtrl42 = new wxTextCtrl( itemPanel38, ID_TEXTCTRL6, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+    itemFlexGridSizer40->Add(itemTextCtrl42, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxStaticText* itemStaticText43 = new wxStaticText( itemPanel38, wxID_STATIC, _("Run Cmd:"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemFlexGridSizer40->Add(itemStaticText43, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxStaticText* itemStaticText43 = new wxStaticText( itemPanel38, wxID_STATIC, _("Run Cmd:"), wxDefaultPosition, wxDefaultSize, 0 );
+    itemFlexGridSizer40->Add(itemStaticText43, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxTextCtrl* itemTextCtrl44 = new wxTextCtrl( itemPanel38, ID_TEXTCTRL8, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
-  itemFlexGridSizer40->Add(itemTextCtrl44, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    itemTextCtrl44 = new wxTextCtrl( itemPanel38, ID_TEXTCTRL8, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+    itemFlexGridSizer40->Add(itemTextCtrl44, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxStaticText* itemStaticText45 = new wxStaticText( itemPanel38, wxID_STATIC, _("Double-Click\nAction:"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemFlexGridSizer40->Add(itemStaticText45, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxStaticText* itemStaticText45 = new wxStaticText( itemPanel38, wxID_STATIC, _("Double-Click\nAction:"), wxDefaultPosition, wxDefaultSize, 0 );
+    itemFlexGridSizer40->Add(itemStaticText45, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxArrayString m_DCAcomboBoxStrings;
-  m_DCAcomboBoxStrings.Add(_("Auto Type"));
-  m_DCAcomboBoxStrings.Add(_("Browse"));
-  m_DCAcomboBoxStrings.Add(_("Browse + Auto Type"));
-  m_DCAcomboBoxStrings.Add(_("Copy Notes"));
-  m_DCAcomboBoxStrings.Add(_("Copy Password"));
-  m_DCAcomboBoxStrings.Add(_("Copy Password + Minimize"));
-  m_DCAcomboBoxStrings.Add(_("Copy Username"));
-  m_DCAcomboBoxStrings.Add(_("Edit/View Entry"));
-  m_DCAcomboBoxStrings.Add(_("Execute Run command"));
-  m_DCAcomboBox = new wxComboBox( itemPanel38, ID_COMBOBOX, wxEmptyString, wxDefaultPosition, wxDefaultSize, m_DCAcomboBoxStrings, wxCB_READONLY );
-  itemFlexGridSizer40->Add(m_DCAcomboBox, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxArrayString m_DCAcomboBoxStrings;
+    m_DCAcomboBoxStrings.Add(_("Auto Type"));
+    m_DCAcomboBoxStrings.Add(_("Browse"));
+    m_DCAcomboBoxStrings.Add(_("Browse + Auto Type"));
+    m_DCAcomboBoxStrings.Add(_("Copy Notes"));
+    m_DCAcomboBoxStrings.Add(_("Copy Password"));
+    m_DCAcomboBoxStrings.Add(_("Copy Password + Minimize"));
+    m_DCAcomboBoxStrings.Add(_("Copy Username"));
+    m_DCAcomboBoxStrings.Add(_("Edit/View Entry"));
+    m_DCAcomboBoxStrings.Add(_("Execute Run command"));
+    m_DCAcomboBox = new wxComboBox( itemPanel38, ID_COMBOBOX, wxEmptyString, wxDefaultPosition, wxDefaultSize, m_DCAcomboBoxStrings, wxCB_READONLY );
+    itemFlexGridSizer40->Add(m_DCAcomboBox, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxStaticText* itemStaticText47 = new wxStaticText( itemPanel38, wxID_STATIC, _("Shift-Double-Click\nAction:"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemFlexGridSizer40->Add(itemStaticText47, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxStaticText* itemStaticText47 = new wxStaticText( itemPanel38, wxID_STATIC, _("Shift-Double-Click\nAction:"), wxDefaultPosition, wxDefaultSize, 0 );
+    itemFlexGridSizer40->Add(itemStaticText47, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxArrayString m_SDCAcomboBoxStrings;
-  m_SDCAcomboBoxStrings.Add(_("Auto Type"));
-  m_SDCAcomboBoxStrings.Add(_("Browse"));
-  m_SDCAcomboBoxStrings.Add(_("Browse + Auto Type"));
-  m_SDCAcomboBoxStrings.Add(_("Copy Notes"));
-  m_SDCAcomboBoxStrings.Add(_("Copy Password"));
-  m_SDCAcomboBoxStrings.Add(_("Copy Password + Minimize"));
-  m_SDCAcomboBoxStrings.Add(_("Copy Username"));
-  m_SDCAcomboBoxStrings.Add(_("Edit/View Entry"));
-  m_SDCAcomboBoxStrings.Add(_("Execute Run command"));
-  m_SDCAcomboBox = new wxComboBox( itemPanel38, ID_COMBOBOX2, wxEmptyString, wxDefaultPosition, wxDefaultSize, m_SDCAcomboBoxStrings, wxCB_READONLY );
-  itemFlexGridSizer40->Add(m_SDCAcomboBox, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxArrayString m_SDCAcomboBoxStrings;
+    m_SDCAcomboBoxStrings.Add(_("Auto Type"));
+    m_SDCAcomboBoxStrings.Add(_("Browse"));
+    m_SDCAcomboBoxStrings.Add(_("Browse + Auto Type"));
+    m_SDCAcomboBoxStrings.Add(_("Copy Notes"));
+    m_SDCAcomboBoxStrings.Add(_("Copy Password"));
+    m_SDCAcomboBoxStrings.Add(_("Copy Password + Minimize"));
+    m_SDCAcomboBoxStrings.Add(_("Copy Username"));
+    m_SDCAcomboBoxStrings.Add(_("Edit/View Entry"));
+    m_SDCAcomboBoxStrings.Add(_("Execute Run command"));
+    m_SDCAcomboBox = new wxComboBox( itemPanel38, ID_COMBOBOX2, wxEmptyString, wxDefaultPosition, wxDefaultSize, m_SDCAcomboBoxStrings, wxCB_READONLY );
+    itemFlexGridSizer40->Add(m_SDCAcomboBox, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxStaticBox* itemStaticBoxSizer49Static = new wxStaticBox(itemPanel38, wxID_ANY, _("Password History"));
-  wxStaticBoxSizer* itemStaticBoxSizer49 = new wxStaticBoxSizer(itemStaticBoxSizer49Static, wxVERTICAL);
-  itemBoxSizer39->Add(itemStaticBoxSizer49, 0, wxGROW|wxALL, 5);
-  wxBoxSizer* itemBoxSizer50 = new wxBoxSizer(wxHORIZONTAL);
-  itemStaticBoxSizer49->Add(itemBoxSizer50, 0, wxGROW|wxALL, 5);
-  wxCheckBox* itemCheckBox51 = new wxCheckBox( itemPanel38, ID_CHECKBOX1, _("Keep"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemCheckBox51->SetValue(false);
-  itemBoxSizer50->Add(itemCheckBox51, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxStaticBox* itemStaticBoxSizer49Static = new wxStaticBox(itemPanel38, wxID_ANY, _("Password History"));
+    wxStaticBoxSizer* itemStaticBoxSizer49 = new wxStaticBoxSizer(itemStaticBoxSizer49Static, wxVERTICAL);
+    itemBoxSizer39->Add(itemStaticBoxSizer49, 0, wxGROW|wxALL, 5);
+    wxBoxSizer* itemBoxSizer50 = new wxBoxSizer(wxHORIZONTAL);
+    itemStaticBoxSizer49->Add(itemBoxSizer50, 0, wxGROW|wxALL, 5);
+    itemCheckBox51 = new wxCheckBox( itemPanel38, ID_CHECKBOX1, _("Keep"), wxDefaultPosition, wxDefaultSize, 0 );
+    itemCheckBox51->SetValue(false);
+    itemBoxSizer50->Add(itemCheckBox51, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_MaxPWHistCtrl = new wxSpinCtrl( itemPanel38, ID_SPINCTRL, _T("0"), wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 0, 100, 0 );
-  itemBoxSizer50->Add(m_MaxPWHistCtrl, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    m_MaxPWHistCtrl = new wxSpinCtrl( itemPanel38, ID_SPINCTRL, _T("0"), wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 0, 100, 0 );
+    itemBoxSizer50->Add(m_MaxPWHistCtrl, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxStaticText* itemStaticText53 = new wxStaticText( itemPanel38, wxID_STATIC, _("last passwords"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer50->Add(itemStaticText53, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxStaticText* itemStaticText53 = new wxStaticText( itemPanel38, wxID_STATIC, _("last passwords"), wxDefaultPosition, wxDefaultSize, 0 );
+    itemBoxSizer50->Add(itemStaticText53, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_PWHgrid = new wxGrid( itemPanel38, ID_GRID, wxDefaultPosition, wxDefaultSize, wxSUNKEN_BORDER|wxHSCROLL|wxVSCROLL );
-  m_PWHgrid->SetDefaultColSize(150);
-  m_PWHgrid->SetDefaultRowSize(25);
-  m_PWHgrid->SetColLabelSize(25);
-  m_PWHgrid->SetRowLabelSize(0);
-  m_PWHgrid->CreateGrid(5, 2, wxGrid::wxGridSelectRows);
-  itemStaticBoxSizer49->Add(m_PWHgrid, 0, wxGROW|wxALL, 5);
+    m_PWHgrid = new wxGrid( itemPanel38, ID_GRID, wxDefaultPosition, wxDefaultSize, wxSUNKEN_BORDER|wxHSCROLL|wxVSCROLL );
+    m_PWHgrid->SetDefaultColSize(150);
+    m_PWHgrid->SetDefaultRowSize(25);
+    m_PWHgrid->SetColLabelSize(25);
+    m_PWHgrid->SetRowLabelSize(0);
+    m_PWHgrid->CreateGrid(5, 2, wxGrid::wxGridSelectRows);
+    itemStaticBoxSizer49->Add(m_PWHgrid, 0, wxGROW|wxALL, 5);
 
-  wxBoxSizer* itemBoxSizer55 = new wxBoxSizer(wxHORIZONTAL);
-  itemStaticBoxSizer49->Add(itemBoxSizer55, 0, wxGROW|wxALL, 5);
-  wxButton* itemButton56 = new wxButton( itemPanel38, ID_BUTTON1, _("Clear History"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer55->Add(itemButton56, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxBoxSizer* itemBoxSizer55 = new wxBoxSizer(wxHORIZONTAL);
+    itemStaticBoxSizer49->Add(itemBoxSizer55, 0, wxGROW|wxALL, 5);
+    wxButton* itemButton56 = new wxButton( itemPanel38, ID_BUTTON1, _("Clear History"), wxDefaultPosition, wxDefaultSize, 0 );
+    itemBoxSizer55->Add(itemButton56, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  itemBoxSizer55->Add(10, 13, 10, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    itemBoxSizer55->Add(10, 13, 10, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxButton* itemButton58 = new wxButton( itemPanel38, ID_BUTTON4, _("Copy All"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer55->Add(itemButton58, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxButton* itemButton58 = new wxButton( itemPanel38, ID_BUTTON4, _("Copy All"), wxDefaultPosition, wxDefaultSize, 0 );
+    itemBoxSizer55->Add(itemButton58, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  GetBookCtrl()->AddPage(itemPanel38, _("Additional"));
+    GetBookCtrl()->AddPage(itemPanel38, _("Additional"));
+  }
 
   wxPanel* itemPanel59 = new wxPanel( GetBookCtrl(), ID_PANEL_DTIME, wxDefaultPosition, wxDefaultSize, wxSUNKEN_BORDER|wxTAB_TRAVERSAL );
   wxBoxSizer* itemBoxSizer60 = new wxBoxSizer(wxVERTICAL);
   itemPanel59->SetSizer(itemBoxSizer60);
 
-  wxStaticBox* itemStaticBoxSizer61Static = new wxStaticBox(itemPanel59, wxID_ANY, _("Password Expiry"));
-  wxStaticBoxSizer* itemStaticBoxSizer61 = new wxStaticBoxSizer(itemStaticBoxSizer61Static, wxVERTICAL);
-  itemBoxSizer60->Add(itemStaticBoxSizer61, 0, wxGROW|wxALL, 5);
-  wxBoxSizer* itemBoxSizer62 = new wxBoxSizer(wxVERTICAL);
-  itemStaticBoxSizer61->Add(itemBoxSizer62, 0, wxGROW|wxALL, 5);
-  wxFlexGridSizer* itemFlexGridSizer63 = new wxFlexGridSizer(0, 3, 0, 0);
-  itemBoxSizer62->Add(itemFlexGridSizer63, 0, wxGROW|wxALL, 5);
-  m_OnRB = new wxRadioButton( itemPanel59, ID_RADIOBUTTON, _("On"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_OnRB->SetValue(false);
-  itemFlexGridSizer63->Add(m_OnRB, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  wxStaticText* itemStaticText76 = NULL;
+  if (!m_isNote) {
+    wxStaticBox* itemStaticBoxSizer61Static = new wxStaticBox(itemPanel59, wxID_ANY, _("Password Expiry"));
+    wxStaticBoxSizer* itemStaticBoxSizer61 = new wxStaticBoxSizer(itemStaticBoxSizer61Static, wxVERTICAL);
+    itemBoxSizer60->Add(itemStaticBoxSizer61, 0, wxGROW|wxALL, 5);
+    wxBoxSizer* itemBoxSizer62 = new wxBoxSizer(wxVERTICAL);
+    itemStaticBoxSizer61->Add(itemBoxSizer62, 0, wxGROW|wxALL, 5);
+    wxFlexGridSizer* itemFlexGridSizer63 = new wxFlexGridSizer(0, 3, 0, 0);
+    itemBoxSizer62->Add(itemFlexGridSizer63, 0, wxGROW|wxALL, 5);
+    m_OnRB = new wxRadioButton( itemPanel59, ID_RADIOBUTTON, _("On"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_OnRB->SetValue(false);
+    itemFlexGridSizer63->Add(m_OnRB, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_ExpDate = new wxDatePickerCtrl( itemPanel59, ID_DATECTRL, wxDateTime(), wxDefaultPosition, wxDefaultSize, wxDP_DEFAULT );
-  itemFlexGridSizer63->Add(m_ExpDate, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    m_ExpDate = new wxDatePickerCtrl( itemPanel59, ID_DATECTRL, wxDateTime(), wxDefaultPosition, wxDefaultSize, wxDP_DEFAULT );
+    itemFlexGridSizer63->Add(m_ExpDate, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  itemFlexGridSizer63->Add(10, 13, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    itemFlexGridSizer63->Add(10, 13, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_InRB = new wxRadioButton( itemPanel59, ID_RADIOBUTTON1, _("In"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_InRB->SetValue(false);
-  itemFlexGridSizer63->Add(m_InRB, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    m_InRB = new wxRadioButton( itemPanel59, ID_RADIOBUTTON1, _("In"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_InRB->SetValue(false);
+    itemFlexGridSizer63->Add(m_InRB, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxBoxSizer* itemBoxSizer68 = new wxBoxSizer(wxHORIZONTAL);
-  itemFlexGridSizer63->Add(itemBoxSizer68, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 0);
-  m_ExpTimeCtrl = new wxSpinCtrl( itemPanel59, ID_SPINCTRL2, _T("90"), wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 1, 3650, 90 );
-  itemBoxSizer68->Add(m_ExpTimeCtrl, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxBoxSizer* itemBoxSizer68 = new wxBoxSizer(wxHORIZONTAL);
+    itemFlexGridSizer63->Add(itemBoxSizer68, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    m_ExpTimeCtrl = new wxSpinCtrl( itemPanel59, ID_SPINCTRL2, _T("90"), wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 1, 3650, 90 );
+    itemBoxSizer68->Add(m_ExpTimeCtrl, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxStaticText* itemStaticText70 = new wxStaticText( itemPanel59, wxID_STATIC, _("days"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer68->Add(itemStaticText70, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxStaticText* itemStaticText70 = new wxStaticText( itemPanel59, wxID_STATIC, _("days"), wxDefaultPosition, wxDefaultSize, 0 );
+    itemBoxSizer68->Add(itemStaticText70, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_RecurringCtrl = new wxCheckBox( itemPanel59, ID_CHECKBOX2, _("Recurring"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_RecurringCtrl->SetValue(false);
-  itemFlexGridSizer63->Add(m_RecurringCtrl, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    m_RecurringCtrl = new wxCheckBox( itemPanel59, ID_CHECKBOX2, _("Recurring"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_RecurringCtrl->SetValue(false);
+    itemFlexGridSizer63->Add(m_RecurringCtrl, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxBoxSizer* itemBoxSizer72 = new wxBoxSizer(wxHORIZONTAL);
-  itemBoxSizer62->Add(itemBoxSizer72, 0, wxALIGN_LEFT|wxLEFT|wxRIGHT|wxBOTTOM, 5);
-  m_NeverRB = new wxRadioButton( itemPanel59, ID_RADIOBUTTON4, _("Never"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_NeverRB->SetValue(false);
-  itemBoxSizer72->Add(m_NeverRB, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxBoxSizer* itemBoxSizer72 = new wxBoxSizer(wxHORIZONTAL);
+    itemBoxSizer62->Add(itemBoxSizer72, 0, wxALIGN_LEFT|wxLEFT|wxRIGHT|wxBOTTOM, 5);
+    m_NeverRB = new wxRadioButton( itemPanel59, ID_RADIOBUTTON4, _("Never"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_NeverRB->SetValue(false);
+    itemBoxSizer72->Add(m_NeverRB, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxBoxSizer* itemBoxSizer74 = new wxBoxSizer(wxHORIZONTAL);
-  itemBoxSizer62->Add(itemBoxSizer74, 0, wxGROW|wxALL, 5);
-  wxStaticText* itemStaticText75 = new wxStaticText( itemPanel59, wxID_STATIC, _("Original Value:"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer74->Add(itemStaticText75, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxBoxSizer* itemBoxSizer74 = new wxBoxSizer(wxHORIZONTAL);
+    itemBoxSizer62->Add(itemBoxSizer74, 0, wxGROW|wxALL, 5);
+    wxStaticText* itemStaticText75 = new wxStaticText( itemPanel59, wxID_STATIC, _("Original Value:"), wxDefaultPosition, wxDefaultSize, 0 );
+    itemBoxSizer74->Add(itemStaticText75, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxStaticText* itemStaticText76 = new wxStaticText( itemPanel59, wxID_STATIC, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer74->Add(itemStaticText76, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    itemStaticText76 = new wxStaticText( itemPanel59, wxID_STATIC, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+    itemBoxSizer74->Add(itemStaticText76, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  }
 
   wxStaticBox* itemStaticBoxSizer77Static = new wxStaticBox(itemPanel59, wxID_ANY, _("Statistics"));
   wxStaticBoxSizer* itemStaticBoxSizer77 = new wxStaticBoxSizer(itemStaticBoxSizer77Static, wxVERTICAL);
@@ -537,11 +590,14 @@ void AddEditPropSheet::CreateControls()
   wxStaticText* itemStaticText80 = new wxStaticText( itemPanel59, wxID_STATIC, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
   itemFlexGridSizer78->Add(itemStaticText80, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxStaticText* itemStaticText81 = new wxStaticText( itemPanel59, wxID_STATIC, _("Password last changed on:"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemFlexGridSizer78->Add(itemStaticText81, 0, wxALIGN_RIGHT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  wxStaticText* itemStaticText82 = NULL;
+  if (!m_isNote) {
+    wxStaticText* itemStaticText81 = new wxStaticText( itemPanel59, wxID_STATIC, _("Password last changed on:"), wxDefaultPosition, wxDefaultSize, 0 );
+    itemFlexGridSizer78->Add(itemStaticText81, 0, wxALIGN_RIGHT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxStaticText* itemStaticText82 = new wxStaticText( itemPanel59, wxID_STATIC, _("Static text"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemFlexGridSizer78->Add(itemStaticText82, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    itemStaticText82 = new wxStaticText( itemPanel59, wxID_STATIC, _("Static text"), wxDefaultPosition, wxDefaultSize, 0 );
+    itemFlexGridSizer78->Add(itemStaticText82, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  }
 
   wxStaticText* itemStaticText83 = new wxStaticText( itemPanel59, wxID_STATIC, _("Last accessed on:"), wxDefaultPosition, wxDefaultSize, 0 );
   itemFlexGridSizer78->Add(itemStaticText83, 0, wxALIGN_RIGHT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
@@ -557,102 +613,110 @@ void AddEditPropSheet::CreateControls()
 
   GetBookCtrl()->AddPage(itemPanel59, _("Dates and Times"));
 
-  wxPanel* itemPanel87 = new wxPanel( GetBookCtrl(), ID_PANEL_PPOLICY, wxDefaultPosition, wxDefaultSize, wxSUNKEN_BORDER|wxHSCROLL|wxTAB_TRAVERSAL );
-  wxStaticBox* itemStaticBoxSizer88Static = new wxStaticBox(itemPanel87, wxID_ANY, _("Random password generation rules"));
-  wxStaticBoxSizer* itemStaticBoxSizer88 = new wxStaticBoxSizer(itemStaticBoxSizer88Static, wxVERTICAL);
-  itemPanel87->SetSizer(itemStaticBoxSizer88);
+  if (!m_isNote) {
+    wxPanel* itemPanel87 = new wxPanel( GetBookCtrl(), ID_PANEL_PPOLICY, wxDefaultPosition, wxDefaultSize, wxSUNKEN_BORDER|wxHSCROLL|wxTAB_TRAVERSAL );
+    wxStaticBox* itemStaticBoxSizer88Static = new wxStaticBox(itemPanel87, wxID_ANY, _("Random password generation rules"));
+    wxStaticBoxSizer* itemStaticBoxSizer88 = new wxStaticBoxSizer(itemStaticBoxSizer88Static, wxVERTICAL);
+    itemPanel87->SetSizer(itemStaticBoxSizer88);
 
-  wxBoxSizer* itemBoxSizer89 = new wxBoxSizer(wxHORIZONTAL);
-  itemStaticBoxSizer88->Add(itemBoxSizer89, 0, wxGROW|wxALL, 0);
-  m_defPWPRB = new wxRadioButton( itemPanel87, ID_RADIOBUTTON2, _("Use Database Policy"), wxDefaultPosition, wxDefaultSize, wxRB_GROUP );
-  m_defPWPRB->SetValue(false);
-  itemBoxSizer89->Add(m_defPWPRB, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxBoxSizer* itemBoxSizer89 = new wxBoxSizer(wxHORIZONTAL);
+    itemStaticBoxSizer88->Add(itemBoxSizer89, 0, wxGROW|wxALL, 0);
+    m_defPWPRB = new wxRadioButton( itemPanel87, ID_RADIOBUTTON2, _("Use Database Policy"), wxDefaultPosition, wxDefaultSize, wxRB_GROUP );
+    m_defPWPRB->SetValue(false);
+    itemBoxSizer89->Add(m_defPWPRB, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  itemBoxSizer89->Add(10, 13, 1, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    itemBoxSizer89->Add(10, 13, 1, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxArrayString m_cbxPolicyNamesStrings;
-  m_cbxPolicyNames = new wxComboBox( itemPanel87, ID_POLICYLIST, wxEmptyString, wxDefaultPosition, wxDefaultSize, m_cbxPolicyNamesStrings, wxCB_READONLY );
-  itemBoxSizer89->Add(m_cbxPolicyNames, 0, wxALIGN_TOP|wxALL, 5);
+    wxArrayString m_cbxPolicyNamesStrings;
+    m_cbxPolicyNames = new wxComboBox( itemPanel87, ID_POLICYLIST, wxEmptyString, wxDefaultPosition, wxDefaultSize, m_cbxPolicyNamesStrings, wxCB_READONLY );
+    itemBoxSizer89->Add(m_cbxPolicyNames, 0, wxALIGN_TOP|wxALL, 5);
 
-  m_ourPWPRB = new wxRadioButton( itemPanel87, ID_RADIOBUTTON3, _("Use the policy below:"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_ourPWPRB->SetValue(false);
-  itemStaticBoxSizer88->Add(m_ourPWPRB, 0, wxALIGN_LEFT|wxALL, 5);
+    m_ourPWPRB = new wxRadioButton( itemPanel87, ID_RADIOBUTTON3, _("Use the policy below:"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_ourPWPRB->SetValue(false);
+    itemStaticBoxSizer88->Add(m_ourPWPRB, 0, wxALIGN_LEFT|wxALL, 5);
 
-  wxStaticLine* itemStaticLine94 = new wxStaticLine( itemPanel87, wxID_STATIC, wxDefaultPosition, wxDefaultSize, wxLI_HORIZONTAL );
-  itemStaticBoxSizer88->Add(itemStaticLine94, 0, wxGROW|wxALL, 5);
+    wxStaticLine* itemStaticLine94 = new wxStaticLine( itemPanel87, wxID_STATIC, wxDefaultPosition, wxDefaultSize, wxLI_HORIZONTAL );
+    itemStaticBoxSizer88->Add(itemStaticLine94, 0, wxGROW|wxALL, 5);
 
-  wxBoxSizer* itemBoxSizer95 = new wxBoxSizer(wxHORIZONTAL);
-  itemStaticBoxSizer88->Add(itemBoxSizer95, 0, wxALIGN_LEFT|wxALL, 5);
-  wxStaticText* itemStaticText96 = new wxStaticText( itemPanel87, wxID_STATIC, _("Password length: "), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer95->Add(itemStaticText96, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    wxBoxSizer* itemBoxSizer95 = new wxBoxSizer(wxHORIZONTAL);
+    itemStaticBoxSizer88->Add(itemBoxSizer95, 0, wxALIGN_LEFT|wxALL, 5);
+    wxStaticText* itemStaticText96 = new wxStaticText( itemPanel87, wxID_STATIC, _("Password length: "), wxDefaultPosition, wxDefaultSize, 0 );
+    itemBoxSizer95->Add(itemStaticText96, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_pwpLenCtrl = new wxSpinCtrl( itemPanel87, ID_SPINCTRL3, _T("12"), wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 4, 1024, 12 );
-  itemBoxSizer95->Add(m_pwpLenCtrl, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+    m_pwpLenCtrl = new wxSpinCtrl( itemPanel87, ID_SPINCTRL3, _T("12"), wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 4, 1024, 12 );
+    itemBoxSizer95->Add(m_pwpLenCtrl, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  m_pwMinsGSzr = new wxGridSizer(0, 2, 0, 0);
-  itemStaticBoxSizer88->Add(m_pwMinsGSzr, 0, wxALIGN_LEFT|wxALL, 5);
-  m_pwpUseLowerCtrl = new wxCheckBox( itemPanel87, ID_CHECKBOX3, _("Use lowercase letters"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_pwpUseLowerCtrl->SetValue(false);
-  m_pwMinsGSzr->Add(m_pwpUseLowerCtrl, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    m_pwMinsGSzr = new wxGridSizer(0, 2, 0, 0);
+    itemStaticBoxSizer88->Add(m_pwMinsGSzr, 0, wxALIGN_LEFT|wxALL, 5);
+    m_pwpUseLowerCtrl = new wxCheckBox( itemPanel87, ID_CHECKBOX3, _("Use lowercase letters"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_pwpUseLowerCtrl->SetValue(false);
+    m_pwMinsGSzr->Add(m_pwpUseLowerCtrl, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
-  m_pwpUseUpperCtrl = new wxCheckBox( itemPanel87, ID_CHECKBOX4, _("Use UPPERCASE letters"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_pwpUseUpperCtrl->SetValue(false);
-  m_pwMinsGSzr->Add(m_pwpUseUpperCtrl, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    m_pwpUseUpperCtrl = new wxCheckBox( itemPanel87, ID_CHECKBOX4, _("Use UPPERCASE letters"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_pwpUseUpperCtrl->SetValue(false);
+    m_pwMinsGSzr->Add(m_pwpUseUpperCtrl, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
-  m_pwpUseDigitsCtrl = new wxCheckBox( itemPanel87, ID_CHECKBOX5, _("Use digits"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_pwpUseDigitsCtrl->SetValue(false);
-  m_pwMinsGSzr->Add(m_pwpUseDigitsCtrl, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    m_pwpUseDigitsCtrl = new wxCheckBox( itemPanel87, ID_CHECKBOX5, _("Use digits"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_pwpUseDigitsCtrl->SetValue(false);
+    m_pwMinsGSzr->Add(m_pwpUseDigitsCtrl, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
-  m_pwpSymCtrl = new wxCheckBox( itemPanel87, ID_CHECKBOX6, _("Use symbols (i.e., ., %, $, etc.)"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_pwpSymCtrl->SetValue(false);
-  m_pwMinsGSzr->Add(m_pwpSymCtrl, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    m_pwpSymCtrl = new wxCheckBox( itemPanel87, ID_CHECKBOX6, _("Use symbols (i.e., ., %, $, etc.)"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_pwpSymCtrl->SetValue(false);
+    m_pwMinsGSzr->Add(m_pwpSymCtrl, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
-  m_ownsymbols = new wxTextCtrl( itemPanel87, IDC_OWNSYMBOLS, wxEmptyString, wxDefaultPosition, wxSize(itemPanel87->ConvertDialogToPixels(wxSize(120, -1)).x, -1), 0 );
-  m_pwMinsGSzr->Add(m_ownsymbols, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    m_ownsymbols = new wxTextCtrl( itemPanel87, IDC_OWNSYMBOLS, wxEmptyString, wxDefaultPosition, wxSize(itemPanel87->ConvertDialogToPixels(wxSize(120, -1)).x, -1), 0 );
+    m_pwMinsGSzr->Add(m_ownsymbols, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
-  wxButton* itemButton120 = new wxButton( itemPanel87, ID_RESET_SYMBOLS, _("Reset"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_pwMinsGSzr->Add(itemButton120, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    wxButton* itemButton120 = new wxButton( itemPanel87, ID_RESET_SYMBOLS, _("Reset"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_pwMinsGSzr->Add(itemButton120, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
-  m_pwMinsGSzr->Add(10, 13, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    m_pwMinsGSzr->Add(10, 13, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
-  m_pwpPronounceCtrl = new wxCheckBox( itemPanel87, ID_CHECKBOX8, _("Generate pronounceable passwords"), wxDefaultPosition, wxDefaultSize, 0 );
-  m_pwpPronounceCtrl->SetValue(false);
-  m_pwMinsGSzr->Add(m_pwpPronounceCtrl, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    m_pwpPronounceCtrl = new wxCheckBox( itemPanel87, ID_CHECKBOX8, _("Generate pronounceable passwords"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_pwpPronounceCtrl->SetValue(false);
+    m_pwMinsGSzr->Add(m_pwpPronounceCtrl, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
-  m_pwMinsGSzr->Add(10, 13, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+    m_pwMinsGSzr->Add(10, 13, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
-  GetBookCtrl()->AddPage(itemPanel87, _("Password Policy"));
+    GetBookCtrl()->AddPage(itemPanel87, _("Password Policy"));
+  }
 
   // Set validators
   itemTextCtrl10->SetValidator( wxGenericValidator(& m_title) );
-  m_UsernameCtrl->SetValidator( wxGenericValidator(& m_user) );
   itemTextCtrl26->SetValidator( wxGenericValidator(& m_url) );
-  itemTextCtrl31->SetValidator( wxGenericValidator(& m_email) );
   m_noteTX->SetValidator( wxGenericValidator(& m_notes) );
-  itemTextCtrl42->SetValidator( wxGenericValidator(& m_autotype) );
-  itemTextCtrl44->SetValidator( wxGenericValidator(& m_runcmd) );
-  itemCheckBox51->SetValidator( wxGenericValidator(& m_keepPWHist) );
-  m_MaxPWHistCtrl->SetValidator( wxGenericValidator(& m_maxPWHist) );
-  m_ExpTimeCtrl->SetValidator( wxGenericValidator(& m_XTimeInt) );
-  m_RecurringCtrl->SetValidator( wxGenericValidator(& m_Recurring) );
-  itemStaticText76->SetValidator( wxGenericValidator(& m_CurXTime) );
   itemStaticText80->SetValidator( wxGenericValidator(& m_CTime) );
-  itemStaticText82->SetValidator( wxGenericValidator(& m_PMTime) );
   itemStaticText84->SetValidator( wxGenericValidator(& m_ATime) );
   itemStaticText86->SetValidator( wxGenericValidator(& m_RMTime) );
-  m_ownsymbols->SetValidator( wxGenericValidator(& m_symbols) );
+  if (!m_isNote) {
+    m_UsernameCtrl->SetValidator( wxGenericValidator(& m_user) );
+    itemTextCtrl31->SetValidator( wxGenericValidator(& m_email) );
+    itemTextCtrl42->SetValidator( wxGenericValidator(& m_autotype) );
+    itemTextCtrl44->SetValidator( wxGenericValidator(& m_runcmd) );
+    itemCheckBox51->SetValidator( wxGenericValidator(& m_keepPWHist) );
+    m_MaxPWHistCtrl->SetValidator( wxGenericValidator(& m_maxPWHist) );
+    m_ExpTimeCtrl->SetValidator( wxGenericValidator(& m_XTimeInt) );
+    m_RecurringCtrl->SetValidator( wxGenericValidator(& m_Recurring) );
+    itemStaticText76->SetValidator( wxGenericValidator(& m_CurXTime) );
+    itemStaticText82->SetValidator( wxGenericValidator(& m_PMTime) );
+    m_ownsymbols->SetValidator( wxGenericValidator(& m_symbols) );
+  }
   // Connect events and objects
   m_noteTX->Connect(ID_TEXTCTRL7, wxEVT_SET_FOCUS, wxFocusEventHandler(AddEditPropSheet::OnNoteSetFocus), NULL, this);
-  m_ownsymbols->Connect(IDC_OWNSYMBOLS, wxEVT_SET_FOCUS, wxFocusEventHandler(AddEditPropSheet::OnOwnSymSetFocus), NULL, this);
+  if (!m_isNote && m_ownsymbols != NULL) {
+    m_ownsymbols->Connect(IDC_OWNSYMBOLS, wxEVT_SET_FOCUS, wxFocusEventHandler(AddEditPropSheet::OnOwnSymSetFocus), NULL, this);
+  }
 ////@end AddEditPropSheet content construction
 
   // Non-DialogBlock initializations:
-  m_PWHgrid->SetColLabelValue(0, _("Set Date/Time"));
-  m_PWHgrid->SetColLabelValue(1, _("Password"));
+  if (!m_isNote) {
+    m_PWHgrid->SetColLabelValue(0, _("Set Date/Time"));
+    m_PWHgrid->SetColLabelValue(1, _("Password"));
 
-  // Setup symbols
-  m_symbols = CPasswordCharPool::GetDefaultSymbols().c_str();
-  m_ownsymbols->SetValue(m_symbols);
+    // Setup symbols
+    m_symbols = CPasswordCharPool::GetDefaultSymbols().c_str();
+    m_ownsymbols->SetValue(m_symbols);
+  }
 }
 
 /*!
@@ -821,11 +885,34 @@ void AddEditPropSheet::ItemFieldsToPropSheet()
       m_groupCtrl->SetValue(m_selectedGroup);
   }
   m_title = m_item.GetTitle().c_str();
-  m_user = m_item.GetUser().c_str();
   m_url = m_item.GetURL().c_str();
+  PWSprefs *prefs = PWSprefs::GetInstance();
+
+  // Enable Go button iff m_url isn't empty
+  wxWindow *goBtn = FindWindow(ID_GO_BTN);
+  if (goBtn != NULL) {
+    goBtn->Enable(!m_url.empty());
+  }
+
+  if (m_isNote) {
+    // Secure Notes show their notes immediately when opened.
+    m_isNotesHidden = false;
+    m_notes = towxstring(m_item.GetNotes());
+    long style = m_noteTX->GetExtraStyle();
+    if (prefs->GetPref(PWSprefs::NotesWordWrap))
+      style |= wxTE_WORDWRAP;
+    else
+      style &= ~wxTE_WORDWRAP;
+    m_noteTX->SetExtraStyle(style);
+    m_CTime = m_item.GetCTimeL().c_str();
+    m_ATime = m_item.GetATimeL().c_str();
+    m_RMTime = m_item.GetRMTimeL().c_str();
+    return;
+  }
+
+  m_user = m_item.GetUser().c_str();
   m_email = m_item.GetEmail().c_str();
   m_password = m_item.GetPassword();
-  PWSprefs *prefs = PWSprefs::GetInstance();
   if (prefs->GetPref(PWSprefs::ShowPWDefault)) {
     ShowPassword();
   } else {
@@ -860,16 +947,15 @@ void AddEditPropSheet::ItemFieldsToPropSheet()
   }
   UpdateTotpDisplay();
   m_TotpTimer.Start(500);
-  // Enable Go button iff m_url isn't empty
-  wxWindow *goBtn = FindWindow(ID_GO_BTN);
-  goBtn->Enable(!m_url.empty());
   // Enable Send button iff m_email isn't empty
   wxWindow *sendBtn = FindWindow(ID_SEND_BTN);
 #ifdef NOTYET
   sendBtn->Enable(!m_email.empty());
 #endif
   // XXX since PWSRun not yet implemented in Linux, Send button's always disabled:
-  sendBtn->Enable(false);
+  if (sendBtn != NULL) {
+    sendBtn->Enable(false);
+  }
   m_notes = (m_type != ADD && m_isNotesHidden) ?
     wxString(_("[Notes hidden - click here to display]")) : towxstring(m_item.GetNotes());
   // Following has no effect under Linux :-(
@@ -1145,6 +1231,69 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
   if (Validate() && TransferDataFromWindow()) {
     time_t t;
     const wxString group = m_groupCtrl->GetValue();
+
+    if (m_isNote) {
+      if (m_title.IsEmpty()) {
+        GetBookCtrl()->SetSelection(0);
+        wxWindow *titleWin = FindWindow(ID_TEXTCTRL5);
+        if (titleWin != NULL) {
+          titleWin->SetFocus();
+        }
+        wxMessageBox(_("This note must have a title"),
+                     _("Error"), wxOK|wxICON_INFORMATION, this);
+        return;
+      }
+
+      switch (m_type) {
+      case EDIT: {
+        if (m_isNotesHidden)
+          m_notes = m_item.GetNotes().c_str();
+        const bool bIsModified = (group   != m_item.GetGroup().c_str() ||
+                                  m_title != m_item.GetTitle().c_str() ||
+                                  m_notes != m_item.GetNotes().c_str() ||
+                                  m_url   != m_item.GetURL().c_str()   ||
+                                  !m_item.IsNote());
+        if (bIsModified) {
+          m_item.SetGroup(tostringx(group));
+          m_item.SetTitle(tostringx(m_title));
+          m_item.SetNotes(tostringx(m_notes));
+          m_item.SetURL(tostringx(m_url));
+          m_item.SetNote(true);
+          time(&t);
+          m_item.SetRMTime(t);
+        }
+        uuid_array_t uuid;
+        m_item.GetUUID(uuid);
+        ItemListIter listpos = m_core.Find(uuid);
+        ASSERT(listpos != m_core.GetEntryEndIter());
+        if (listpos != m_core.GetEntryEndIter()) {
+          m_core.Execute(EditEntryCommand::Create(&m_core,
+                                                  m_core.GetEntry(listpos),
+                                                  m_item));
+          if (m_ui)
+            m_ui->GUIRefreshEntry(m_item);
+        }
+        break;
+      }
+      case ADD:
+        m_item.SetGroup(tostringx(group));
+        m_item.SetTitle(tostringx(m_title));
+        m_item.SetNotes(tostringx(m_notes));
+        m_item.SetURL(tostringx(m_url));
+        m_item.SetNote(true);
+        time(&t);
+        m_item.SetCTime(t);
+        break;
+      case VIEW:
+        break;
+      default:
+        ASSERT(0);
+        break;
+      }
+      EndModal(wxID_OK);
+      return;
+    }
+
     const StringX password = tostringx(m_PasswordCtrl->GetValue());
     StringX twoFactorKey = GetEffectiveTotpKey();
 
@@ -1293,7 +1442,8 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
       // now get dbox's effecive policy:
       pwp = GetSelectedPWPolicy();
 
-      bIsModified = (group        != m_item.GetGroup().c_str()       ||
+      bIsModified = (m_convertingNoteToEntry                         ||
+                     group        != m_item.GetGroup().c_str()       ||
                      m_title      != m_item.GetTitle().c_str()       ||
                      m_user       != m_item.GetUser().c_str()        ||
                      m_notes      != m_item.GetNotes().c_str()       ||
@@ -1337,6 +1487,9 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
         m_item.SetPolicyName(tostringx(polName));
         m_item.SetDCA(m_DCA);
         m_item.SetShiftDCA(m_ShiftDCA);
+        if (m_convertingNoteToEntry) {
+          m_item.SetNote(false);
+        }
       } // bIsModified
 
       time(&t);

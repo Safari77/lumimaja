@@ -35,6 +35,7 @@ static const _PwsToolbarInfo PwsToolbarButtons[] = {
     {_("Send Email"),                   ID_SENDEMAIL,      IconProvider::IconId::SendEmail},
     {wxT(""),                           ID_SEPARATOR,      IconProvider::IconId::FileNew},
     {_("Add New Entry"),                wxID_ADD,          IconProvider::IconId::EntryAdd},
+    {_("Add New Note"),                 ID_ADDNOTE,        IconProvider::IconId::NoteAdd},
     {_("Edit an Entry"),                ID_EDIT,           IconProvider::IconId::EntryEdit},
     {wxT(""),                           ID_SEPARATOR,      IconProvider::IconId::FileNew},
     {_("Delete an Entry"),              wxID_DELETE,       IconProvider::IconId::EntryDelete},

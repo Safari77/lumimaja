@@ -223,6 +223,7 @@ int CItemData::Write(PWSfile *out) const
   }
 
   WriteIfSet(PROTECTED, out, false);
+  WriteIfSet(ENTRYFLAGS, out, false);
 
   WriteUnknowns(out);
   // Assume that if previous write failed, last one will too for same reason
@@ -328,6 +329,8 @@ StringX CItemData::GetFieldValue(FieldType ft) const
       return GetShiftDCA();
     case KBSHORTCUT: /* 19 */
       return GetKBShortcut();
+    case ENTRYFLAGS: /* 1c */
+      return GetEntryFlagsString();
     default:
       ASSERT(0);
     }
@@ -493,6 +496,182 @@ bool CItemData::IsProtected() const
   unsigned char ucprotected;
   GetProtected(ucprotected);
   return ucprotected != 0;
+}
+
+void CItemData::GetEntryFlags(unsigned char &ucflags) const
+{
+  FieldConstIter fiter = m_fields.find(ENTRYFLAGS);
+  if (fiter == m_fields.end()) {
+    ucflags = EF_NONE;
+  } else {
+    unsigned char in[sizeof(char)] = {0};
+    size_t tlen = sizeof(in);
+    GetField(fiter->second, in, tlen);
+    if (tlen != 0) {
+      ASSERT(tlen == sizeof(char));
+      ucflags = in[0];
+    } else {
+      ucflags = EF_NONE;
+    }
+  }
+}
+
+unsigned char CItemData::GetEntryFlags() const
+{
+  unsigned char ucflags = EF_NONE;
+  GetEntryFlags(ucflags);
+  return ucflags;
+}
+
+StringX CItemData::GetEntryFlagsString() const
+{
+  const unsigned char flags = GetEntryFlags();
+  StringX result;
+  if ((flags & EF_NOTE) != 0) {
+    result += _T("Note");
+  }
+  if ((flags & EF_PINNED) != 0) {
+    if (!result.empty())
+      result += _T(",");
+    result += _T("Pinned");
+  }
+  return result;
+}
+
+void CItemData::SetEntryFlags(unsigned char ucflags)
+{
+  if (ucflags != EF_NONE) {
+    SetField(ENTRYFLAGS, &ucflags, sizeof(ucflags));
+  } else {
+    m_fields.erase(ENTRYFLAGS);
+  }
+}
+
+void CItemData::SetEntryFlags(const StringX &value)
+{
+  unsigned char flags = EF_NONE;
+  size_t start = 0;
+  while (start < value.length()) {
+    size_t comma = value.find(_T(','), start);
+    if (comma == StringX::npos)
+      comma = value.length();
+    StringX token = value.substr(start, comma - start);
+    // Trim ASCII whitespace
+    size_t first = 0;
+    while (first < token.size() && (token[first] == _T(' ') || token[first] == _T('\t')))
+      ++first;
+    size_t last = token.size();
+    while (last > first && (token[last - 1] == _T(' ') || token[last - 1] == _T('\t')))
+      --last;
+    token = token.substr(first, last - first);
+    if (CompareNoCase(token, StringX(_T("Note"))) == 0) {
+      flags = static_cast<unsigned char>(flags | EF_NOTE);
+    } else if (CompareNoCase(token, StringX(_T("Pinned"))) == 0) {
+      flags = static_cast<unsigned char>(flags | EF_PINNED);
+    }
+    start = comma + 1;
+  }
+  SetEntryFlags(flags);
+}
+
+void CItemData::SetNote(bool bOnOff)
+{
+  unsigned char flags = GetEntryFlags();
+  if (bOnOff)
+    flags = static_cast<unsigned char>(flags | EF_NOTE);
+  else
+    flags = static_cast<unsigned char>(flags & static_cast<unsigned char>(~EF_NOTE));
+  SetEntryFlags(flags);
+}
+
+std::vector<CItemData::FieldType> CItemData::GetNonNoteFieldsSet() const
+{
+  std::vector<FieldType> fields;
+  if (!IsUserEmpty())
+    fields.push_back(USER);
+  if (!GetPassword().empty())
+    fields.push_back(PASSWORD);
+  if (IsPasswordHistorySet() && !GetPWHistory().empty())
+    fields.push_back(PWHIST);
+  if (!IsTwoFactorKeyEmpty())
+    fields.push_back(TWOFACTORKEY);
+  if (!IsEmailEmpty())
+    fields.push_back(EMAIL);
+  if (IsAutoTypeSet() && !GetAutoType().empty())
+    fields.push_back(AUTOTYPE);
+  if (!IsRunCommandEmpty())
+    fields.push_back(RUNCMD);
+  time_t xtime = 0;
+  GetXTime(xtime);
+  if (xtime != 0)
+    fields.push_back(XTIME);
+  int32 xint = 0;
+  GetXTimeInt(xint);
+  if (xint != 0)
+    fields.push_back(XTIME_INT);
+  if (!IsPolicyEmpty() && !GetPWPolicy().empty())
+    fields.push_back(POLICY);
+  if (IsPolicyNameSet() && !GetPolicyName().empty())
+    fields.push_back(POLICYNAME);
+  if (IsSymbolsSet() && !GetSymbols().empty())
+    fields.push_back(SYMBOLS);
+  int16 dca = -1;
+  GetDCA(dca);
+  if (dca >= PWSprefs::minDCA && dca <= PWSprefs::maxDCA)
+    fields.push_back(DCA);
+  int16 sdca = -1;
+  GetShiftDCA(sdca);
+  if (sdca >= PWSprefs::minDCA && sdca <= PWSprefs::maxDCA)
+    fields.push_back(SHIFTDCA);
+  int32 kb = 0;
+  GetKBShortcut(kb);
+  if (kb != 0)
+    fields.push_back(KBSHORTCUT);
+  return fields;
+}
+
+bool CItemData::ConvertToNote(bool appendNonSecretToNotes)
+{
+  if (IsDependent() || IsBase())
+    return false;
+
+  if (appendNonSecretToNotes) {
+    StringX appended;
+    const auto addLine = [&appended](const TCHAR *label, const StringX &val) {
+      if (!val.empty()) {
+        if (!appended.empty())
+          appended += _T("\r\n");
+        appended += label;
+        appended += _T(": ");
+        appended += val;
+      }
+    };
+    addLine(_T("Username"), GetUser());
+    addLine(_T("Email"), GetEmail());
+    addLine(_T("AutoType"), GetAutoType());
+    addLine(_T("Run Command"), GetRunCommand());
+    if (!appended.empty()) {
+      StringX notes = GetNotes();
+      if (!notes.empty()) {
+        notes += _T("\r\n\r\n");
+      }
+      notes += appended;
+      SetNotes(notes);
+    }
+  }
+
+  static constexpr FieldType kFieldsToClear[] = {
+    USER, PASSWORD, PWHIST, TWOFACTORKEY, EMAIL,
+    AUTOTYPE, RUNCMD, XTIME, XTIME_INT, POLICY,
+    POLICYNAME, SYMBOLS, DCA, SHIFTDCA, KBSHORTCUT, PMTIME,
+  };
+  for (const FieldType ft : kFieldsToClear) {
+    m_fields.erase(ft);
+  }
+
+  SetNote(true);
+  SetRMTime();
+  return true;
 }
 
 int16 CItemData::GetDCA(int16 &iDCA, const bool bShift) const
@@ -702,6 +881,7 @@ StringX CItemData::GetPlaintext(const TCHAR &separator,
            GetSymbols() + separator +
            GetKBShortcut() + separator +
            GetTwoFactorKey() + separator +
+           GetEntryFlagsString() + separator +
            _T("\"") + notes + _T("\""));
   } else {
     // Not everything
@@ -775,6 +955,10 @@ StringX CItemData::GetPlaintext(const TCHAR &separator,
       ret += GetTwoFactorKey() + separator;
     }
 
+    if (bsFields.test(CItemData::ENTRYFLAGS)) {
+      ret += GetEntryFlagsString() + separator;
+    }
+
     if (bsFields.test(CItemData::NOTES))
       ret += _T("\"") + notes + _T("\"");
     // remove trailing separator
@@ -821,25 +1005,27 @@ string CItemData::GetXML(unsigned id, const FieldBits &bsExport,
     if (!brc) bXMLErrorsFound = true;
   }
 
-  // Password mandatory (see lumimaja.xsd)
-  if (m_entrytype == ET_ALIAS) {
-    ASSERT(pcibase != NULL);
-    tmp = _T("[[") +
-          pcibase->GetGroup() + _T(":") +
-          pcibase->GetTitle() + _T(":") +
-          pcibase->GetUser() + _T("]]") ;
-  } else if (m_entrytype == ET_SHORTCUT) {
-    ASSERT(pcibase != NULL);
-    tmp = _T("[~") +
-          pcibase->GetGroup() + _T(":") +
-          pcibase->GetTitle() + _T(":") +
-          pcibase->GetUser() + _T("~]") ;
-  } else {
-    tmp = GetPassword();
-  }
+  // Password mandatory for non-Note entries (see lumimaja.xsd)
+  if (!IsNote()) {
+    if (m_entrytype == ET_ALIAS) {
+      ASSERT(pcibase != NULL);
+      tmp = _T("[[") +
+            pcibase->GetGroup() + _T(":") +
+            pcibase->GetTitle() + _T(":") +
+            pcibase->GetUser() + _T("]]") ;
+    } else if (m_entrytype == ET_SHORTCUT) {
+      ASSERT(pcibase != NULL);
+      tmp = _T("[~") +
+            pcibase->GetGroup() + _T(":") +
+            pcibase->GetTitle() + _T(":") +
+            pcibase->GetUser() + _T("~]") ;
+    } else {
+      tmp = GetPassword();
+    }
 
-  brc = PWSUtil::WriteXMLField(oss, "password", tmp, utf8conv);
-  if (!brc) bXMLErrorsFound = true;
+    brc = PWSUtil::WriteXMLField(oss, "password", tmp, utf8conv);
+    if (!brc) bXMLErrorsFound = true;
+  }
 
   tmp = GetURL();
   if (bsExport.test(CItemData::URL) && !tmp.empty()) {
@@ -1012,6 +1198,10 @@ string CItemData::GetXML(unsigned id, const FieldBits &bsExport,
   if (bsExport.test(CItemData::TWOFACTORKEY) && !tmp.empty()) {
     brc = PWSUtil::WriteXMLField(oss, "twofactorkey", tmp, utf8conv);
     if (!brc) bXMLErrorsFound = true;
+  }
+
+  if (IsNote()) {
+    oss << "\t\t<note>1</note>" << endl;
   }
 
   oss << "\t</entry>" << endl << endl;
@@ -1522,6 +1712,9 @@ void CItemData::SetFieldValue(FieldType ft, const StringX &value)
     case KBSHORTCUT: /* 19 */
       SetKBShortcut(value);
       break;
+    case ENTRYFLAGS: /* 1c */
+      SetEntryFlags(value);
+      break;
     case GROUPTITLE: /* 00 */
     case UUID:       /* 01 */
     case RESERVED:   /* 0b */
@@ -1940,6 +2133,10 @@ bool CItemData::SetField(int type, const unsigned char *data, size_t len)
       if (!pull_int32(i32, data, sizeof(int32))) return false;
       SetKBShortcut(i32);
       break;
+    case ENTRYFLAGS:
+      if (!pull_char(uc, data, len)) return false;
+      SetEntryFlags(uc);
+      break;
     case END:
       break;
     default:
@@ -2070,6 +2267,7 @@ void CItemData::SerializePlainText(vector<char> &v,
   push_string(v, POLICYNAME, GetPolicyName());
   GetKBShortcut(i32); push_int32(v, KBSHORTCUT, i32);
   push_string(v, TWOFACTORKEY, GetTwoFactorKey());
+  GetEntryFlags(uc); push_uchar(v, ENTRYFLAGS, uc);
 
   UnknownFieldsConstIter vi_IterURFE;
   for (vi_IterURFE = m_URFL.begin();
@@ -2124,6 +2322,7 @@ stringT CItemData::FieldName(FieldType ft)
   case POLICYNAME:   LoadAString(retval, IDSC_FLDNMPWPOLICYNAME); break;
   case KBSHORTCUT:   LoadAString(retval, IDSC_FLDNMKBSHORTCUT); break;
   case TWOFACTORKEY: retval = _T("Two Factor Key"); break;
+  case ENTRYFLAGS:   retval = _T("Entry Flags"); break;
   default:
     ASSERT(0);
   };
@@ -2159,6 +2358,7 @@ stringT CItemData::EngFieldName(FieldType ft)
   case POLICYNAME: return _T("Password Policy Name");
   case KBSHORTCUT: return _T("Keyboard Shortcut");
   case TWOFACTORKEY: return _T("Two Factor Key");
+  case ENTRYFLAGS:   return _T("Entry Flags");
   default:
     ASSERT(0);
     return _T("");

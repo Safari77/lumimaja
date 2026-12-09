@@ -38,6 +38,7 @@ enum class IconId {
   BrowseUrlPlus,
   SendEmail,
   EntryAdd,
+  NoteAdd,
   EntryEdit,
   EntryDelete,
   ExpandAll,
@@ -59,6 +60,7 @@ enum class IconId {
 
   // Tree view items & status
   TreeFolder,
+  TreeNote,
   TreeEntry,
   TreeEntryWarn,
   TreeEntryExpired,

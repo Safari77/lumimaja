@@ -89,6 +89,7 @@ public:
     KBSHORTCUT = 0x19, // Keyboard shortcuts
     RESERVED_ATTREF = 0x1a, // Reserved (attachment reference in V4)
     TWOFACTORKEY = 0x1b,    // Base32-encoded TOTP-SHA1 secret key
+    ENTRYFLAGS = 0x1c,      // 1-byte bitfield (Note, Pinned, ...)
     LAST,        // Start of unknown fields!
     END = 0xff,
     // Internal fields only - used in filters
@@ -110,6 +111,13 @@ public:
                   ET_ALIASBASE    =  1, ET_ALIAS    = 2, 
                   ET_SHORTCUTBASE =  4, ET_SHORTCUT = 8,
                   ET_LAST};
+
+  // Entry flags bitfield (stored in ENTRYFLAGS = 0x1c)
+  enum EntryFlag : unsigned char {
+    EF_NONE   = 0x00,
+    EF_NOTE   = 0x01, // Secure Note entry (password not required)
+    EF_PINNED = 0x02, // Pinned entry (reserved for quick-access pinning)
+  };
 
   // Entry status (note: powers of 2)
   // A status can (currently) have values:
@@ -205,6 +213,12 @@ public:
   StringX GetTwoFactorKey() const {return GetField(TWOFACTORKEY);}
   StringX GetTotpAuthCode(time_t* pBasisTimeNow = nullptr,
                           double* pRatioExpired = nullptr) const;
+  void GetEntryFlags(unsigned char &ucflags) const;
+  unsigned char GetEntryFlags() const;
+  StringX GetEntryFlagsString() const;
+  bool IsNote() const { return (GetEntryFlags() & EF_NOTE) != 0; }
+  std::vector<FieldType> GetNonNoteFieldsSet() const;
+  bool ConvertToNote(bool appendNonSecretToNotes = false);
 
   StringX GetFieldValue(FieldType ft) const;
 
@@ -264,6 +278,9 @@ public:
   void SetKBShortcut(const StringX &sx_KBShortcut);
   void SetKBShortcut(int32 iKBShortcut);
   void SetTwoFactorKey(const StringX &sx_TwoFactorKey);
+  void SetEntryFlags(unsigned char ucflags);
+  void SetEntryFlags(const StringX &value);
+  void SetNote(bool bOnOff);
 
   void SetFieldValue(FieldType ft, const StringX &value);
 
@@ -316,6 +333,7 @@ public:
   bool IsPolicyNameSet() const             { return IsFieldSet(POLICYNAME);}
   bool IsKBShortcutSet() const             { return IsFieldSet(KBSHORTCUT);}
   bool IsTwoFactorKeySet() const           { return IsFieldSet(TWOFACTORKEY);}
+  bool IsEntryFlagsSet() const             { return IsFieldSet(ENTRYFLAGS); }
     
   bool IsGroupEmpty() const                { return !IsGroupSet();         }
   bool IsUserEmpty() const                 { return !IsUserSet();          }
@@ -410,7 +428,7 @@ inline bool CItemData::IsTextField(unsigned char t)
     t == CTIME      || t == PMTIME || t == ATIME    || t == XTIME     || t == RMTIME ||
     t == XTIME_INT  ||
     t == RESERVED   || t == DCA    || t == SHIFTDCA || t == PROTECTED ||
-    t == KBSHORTCUT || t == RESERVED_ATTREF ||
+    t == KBSHORTCUT || t == RESERVED_ATTREF || t == ENTRYFLAGS ||
     t >= LAST);
 }
 #endif /* __ITEMDATA_H */
