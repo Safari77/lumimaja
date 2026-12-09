@@ -28,6 +28,7 @@
 #include "os/env.h"
 #include "os/utf8conv.h"
 
+#include <sodium/utils.h>
 #include <time.h>
 #include <sstream>
 #include <iomanip>
@@ -224,6 +225,7 @@ int CItemData::Write(PWSfile *out) const
 
   WriteIfSet(PROTECTED, out, false);
   WriteIfSet(ENTRYFLAGS, out, false);
+  WriteIfSet(ATTACHMENTS, out, false);
 
   WriteUnknowns(out);
   // Assume that if previous write failed, last one will too for same reason
@@ -331,6 +333,8 @@ StringX CItemData::GetFieldValue(FieldType ft) const
       return GetKBShortcut();
     case ENTRYFLAGS: /* 1c */
       return GetEntryFlagsString();
+    case ATTACHMENTS: /* 1d */
+      return GetAttachmentsPlaintextSummary();
     default:
       ASSERT(0);
     }
@@ -592,6 +596,99 @@ void CItemData::SetPinned(bool bOnOff)
   else
     flags = static_cast<unsigned char>(flags & static_cast<unsigned char>(~EF_PINNED));
   SetEntryFlags(flags);
+}
+
+bool CItemData::GetAttachments(PWSAttachment::AttachmentList &out) const
+{
+  out.clear();
+  FieldConstIter fiter = m_fields.find(ATTACHMENTS);
+  if (fiter == m_fields.end()) {
+    return true;
+  }
+  size_t len = fiter->second.GetLength();
+  if (len == 0) {
+    return true;
+  }
+  std::vector<unsigned char> raw(len);
+  size_t actualLen = len;
+  GetField(fiter->second, raw.data(), actualLen);
+  const bool ok = PWSAttachment::DeserializeAttachments(raw.data(), actualLen, out);
+  sodium_memzero(raw.data(), raw.size());
+  return ok;
+}
+
+bool CItemData::GetAttachmentsMetadata(std::vector<PWSAttachment::AttachmentMetadata> &out) const
+{
+  out.clear();
+  FieldConstIter fiter = m_fields.find(ATTACHMENTS);
+  if (fiter == m_fields.end()) {
+    return true;
+  }
+  size_t len = fiter->second.GetLength();
+  if (len == 0) {
+    return true;
+  }
+  std::vector<unsigned char> raw(len);
+  size_t actualLen = len;
+  GetField(fiter->second, raw.data(), actualLen);
+  const bool ok = PWSAttachment::DeserializeAttachmentsMetadata(raw.data(), actualLen, out);
+  sodium_memzero(raw.data(), raw.size());
+  return ok;
+}
+
+bool CItemData::SetAttachments(const PWSAttachment::AttachmentList &items)
+{
+  if (items.empty()) {
+    m_fields.erase(ATTACHMENTS);
+    return true;
+  }
+  std::vector<uint8_t> blob;
+  if (!PWSAttachment::SerializeAttachments(items, blob)) {
+    return false;
+  }
+  SetField(ATTACHMENTS, blob.data(), blob.size());
+  if (!blob.empty()) {
+    sodium_memzero(blob.data(), blob.size());
+  }
+  return true;
+}
+
+StringX CItemData::GetAttachmentsSearchText() const
+{
+  if (!IsAttachmentsSet()) {
+    return _T("");
+  }
+  std::vector<PWSAttachment::AttachmentMetadata> metas;
+  if (!GetAttachmentsMetadata(metas) || metas.empty()) {
+    return _T("");
+  }
+  StringX result;
+  for (const auto &meta : metas) {
+    if (!result.empty()) {
+      result += _T(" ");
+    }
+    result += meta.FormatSearchText();
+  }
+  return result;
+}
+
+StringX CItemData::GetAttachmentsPlaintextSummary() const
+{
+  if (!IsAttachmentsSet()) {
+    return _T("");
+  }
+  std::vector<PWSAttachment::AttachmentMetadata> metas;
+  if (!GetAttachmentsMetadata(metas) || metas.empty()) {
+    return _T("");
+  }
+  StringX result;
+  for (const auto &meta : metas) {
+    if (!result.empty()) {
+      result += _T("; ");
+    }
+    result += meta.FormatPlaintextSummary();
+  }
+  return result;
 }
 
 std::vector<CItemData::FieldType> CItemData::GetNonNoteFieldsSet() const
@@ -892,6 +989,7 @@ StringX CItemData::GetPlaintext(const TCHAR &separator,
            GetKBShortcut() + separator +
            GetTwoFactorKey() + separator +
            GetEntryFlagsString() + separator +
+           GetAttachmentsPlaintextSummary() + separator +
            _T("\"") + notes + _T("\""));
   } else {
     // Not everything
@@ -967,6 +1065,10 @@ StringX CItemData::GetPlaintext(const TCHAR &separator,
 
     if (bsFields.test(CItemData::ENTRYFLAGS)) {
       ret += GetEntryFlagsString() + separator;
+    }
+
+    if (bsFields.test(CItemData::ATTACHMENTS)) {
+      ret += GetAttachmentsPlaintextSummary() + separator;
     }
 
     if (bsFields.test(CItemData::NOTES))
@@ -1216,6 +1318,43 @@ string CItemData::GetXML(unsigned id, const FieldBits &bsExport,
 
   if (IsPinned()) {
     oss << "\t\t<pinned>1</pinned>" << endl;
+  }
+
+  if (bsExport.test(CItemData::ATTACHMENTS) && IsAttachmentsSet()) {
+    PWSAttachment::AttachmentList atts;
+    if (GetAttachments(atts) && !atts.empty()) {
+      oss << "\t\t<attachments>" << endl;
+      for (const auto &att : atts) {
+        oss << "\t\t\t<attachment>" << endl;
+        brc = PWSUtil::WriteXMLField(oss, "att_filename", StringX(att.meta.filename.c_str()), utf8conv);
+        if (!brc) bXMLErrorsFound = true;
+        if (!att.meta.sourcePath.empty()) {
+          brc = PWSUtil::WriteXMLField(oss, "att_source_path", StringX(att.meta.sourcePath.c_str()), utf8conv);
+          if (!brc) bXMLErrorsFound = true;
+        }
+        if (att.meta.isUtf8Text) {
+          oss << "\t\t\t\t<att_is_text>1</att_is_text>" << endl;
+          oss << "\t\t\t\t<att_lines>" << att.meta.lineCount << "</att_lines>" << endl;
+          oss << "\t\t\t\t<att_words>" << att.meta.wordCount << "</att_words>" << endl;
+        }
+        if (att.meta.hasSha256) {
+          oss << "\t\t\t\t<att_sha256>" << att.meta.Sha256Hex() << "</att_sha256>" << endl;
+        }
+        if (att.meta.hasBlake2b) {
+          oss << "\t\t\t\t<att_blake2b>" << att.meta.Blake2bHex() << "</att_blake2b>" << endl;
+        }
+        if (att.meta.hasBlake3) {
+          oss << "\t\t\t\t<att_blake3>" << att.meta.Blake3Hex() << "</att_blake3>" << endl;
+        }
+        std::string b64 = PWSAttachment::EncodeBase64(att.data.data(), att.data.size());
+        oss << "\t\t\t\t<att_data>" << b64 << "</att_data>" << endl;
+        if (!b64.empty()) {
+          sodium_memzero(&b64[0], b64.size());
+        }
+        oss << "\t\t\t</attachment>" << endl;
+      }
+      oss << "\t\t</attachments>" << endl;
+    }
   }
 
   oss << "\t</entry>" << endl << endl;
@@ -2151,6 +2290,11 @@ bool CItemData::SetField(int type, const unsigned char *data, size_t len)
       if (!pull_char(uc, data, len)) return false;
       SetEntryFlags(uc);
       break;
+    case ATTACHMENTS:
+      if (len > 0 && data != NULL) {
+        SetField(ATTACHMENTS, data, len);
+      }
+      break;
     case END:
       break;
     default:
@@ -2282,6 +2426,24 @@ void CItemData::SerializePlainText(vector<char> &v,
   GetKBShortcut(i32); push_int32(v, KBSHORTCUT, i32);
   push_string(v, TWOFACTORKEY, GetTwoFactorKey());
   GetEntryFlags(uc); push_uchar(v, ENTRYFLAGS, uc);
+  {
+    FieldConstIter fiter = m_fields.find(ATTACHMENTS);
+    if (fiter != m_fields.end()) {
+      size_t attLen = fiter->second.GetLength();
+      if (attLen > 0) {
+        std::vector<unsigned char> raw(attLen);
+        size_t actualLen = attLen;
+        GetField(fiter->second, raw.data(), actualLen);
+        if (actualLen > 0) {
+          v.push_back(static_cast<char>(ATTACHMENTS));
+          push_length(v, static_cast<uint32>(actualLen));
+          v.insert(v.end(), reinterpret_cast<const char *>(raw.data()),
+                   reinterpret_cast<const char *>(raw.data()) + actualLen);
+        }
+        sodium_memzero(raw.data(), raw.size());
+      }
+    }
+  }
 
   UnknownFieldsConstIter vi_IterURFE;
   for (vi_IterURFE = m_URFL.begin();
@@ -2337,6 +2499,7 @@ stringT CItemData::FieldName(FieldType ft)
   case KBSHORTCUT:   LoadAString(retval, IDSC_FLDNMKBSHORTCUT); break;
   case TWOFACTORKEY: retval = _T("Two Factor Key"); break;
   case ENTRYFLAGS:   retval = _T("Entry Flags"); break;
+  case ATTACHMENTS:  retval = _T("Attachments"); break;
   default:
     ASSERT(0);
   };
@@ -2373,6 +2536,7 @@ stringT CItemData::EngFieldName(FieldType ft)
   case KBSHORTCUT: return _T("Keyboard Shortcut");
   case TWOFACTORKEY: return _T("Two Factor Key");
   case ENTRYFLAGS:   return _T("Entry Flags");
+  case ATTACHMENTS:  return _T("Attachments");
   default:
     ASSERT(0);
     return _T("");

@@ -45,7 +45,7 @@
 #include <set>
 
 // These column names must match the field names defined in core_st.cpp
-const TCHAR *EXPORTHEADER  = _T("Group/Title\tUsername\tPassword\tURL\tAutoType\tCreated Time\tPassword Modified Time\tLast Access Time\tPassword Expiry Date\tPassword Expiry Interval\tRecord Modified Time\tPassword Policy\tPassword Policy Name\tHistory\tRun Command\tDCA\tShift+DCA\te-mail\tProtected\tSymbols\tKeyboard Shortcut\tTwo Factor Key\tEntry Flags\tNotes");
+const TCHAR *EXPORTHEADER  = _T("Group/Title\tUsername\tPassword\tURL\tAutoType\tCreated Time\tPassword Modified Time\tLast Access Time\tPassword Expiry Date\tPassword Expiry Interval\tRecord Modified Time\tPassword Policy\tPassword Policy Name\tHistory\tRun Command\tDCA\tShift+DCA\te-mail\tProtected\tSymbols\tKeyboard Shortcut\tTwo Factor Key\tEntry Flags\tAttachments\tNotes");
 const TCHAR *KPEXPORTHEADER  = _T("Password Groups\tGroup Tree\tAccount\tLogin Name\tPassword\tWeb Site\tComments\tUUID\tIcon\tCreation Time\tLast Access\tLast Modification\tExpires\tAttachment Description\tAttachment");
 const TCHAR *KPIMPORTEDPREFIX = _T("ImportedKeePass");
 const TCHAR *GROUPTITLEUSERINCHEVRONS = _T("\xab%ls\xbb \xab%ls\xbb \xab%ls\xbb");
@@ -202,6 +202,9 @@ StringX PWScore::BuildHeader(const CItemData::FieldBits &bsFields, const bool bI
   }
   if (bittest(bsFields, CItemData::ENTRYFLAGS, bIncluded)) {
     hdr += CItemData::FieldName(CItemData::ENTRYFLAGS) + TAB;
+  }
+  if (bittest(bsFields, CItemData::ATTACHMENTS, bIncluded)) {
+    hdr += CItemData::FieldName(CItemData::ATTACHMENTS) + TAB;
   }
   if (bittest(bsFields, CItemData::NOTES, bIncluded)) {
     hdr += CItemData::FieldName(CItemData::NOTES);
@@ -860,7 +863,7 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
   enum Fields {GROUPTITLE, USER, PASSWORD, URL, AUTOTYPE,
                CTIME, PMTIME, ATIME, XTIME, XTIME_INT, RMTIME,
                POLICY, POLICYNAME, HISTORY, RUNCMD, DCA, SHIFTDCA, EMAIL,
-               PROTECTED, SYMBOLS, KBSHORTCUT, TWOFACTORKEY, ENTRYFLAGS, NOTES,
+               PROTECTED, SYMBOLS, KBSHORTCUT, TWOFACTORKEY, ENTRYFLAGS, ATTACHMENTS, NOTES,
                NUMFIELDS};
 
   int i_Offset[NUMFIELDS];
@@ -917,7 +920,7 @@ int PWScore::ImportPlaintextFile(const StringX &ImportedPrefix,
         HDR_MAP_ENTRY(XTIME)      HDR_MAP_ENTRY(XTIME_INT)          HDR_MAP_ENTRY(RMTIME)    HDR_MAP_ENTRY(POLICY)
         HDR_MAP_ENTRY(POLICYNAME) HDR_MAP_ENTRY2(HISTORY, PWHIST)   HDR_MAP_ENTRY(RUNCMD)    HDR_MAP_ENTRY(DCA)
         HDR_MAP_ENTRY(SHIFTDCA)   HDR_MAP_ENTRY(EMAIL)              HDR_MAP_ENTRY(PROTECTED) HDR_MAP_ENTRY(SYMBOLS)
-        HDR_MAP_ENTRY(KBSHORTCUT) HDR_MAP_ENTRY(TWOFACTORKEY)       HDR_MAP_ENTRY(ENTRYFLAGS) HDR_MAP_ENTRY(NOTES)
+        HDR_MAP_ENTRY(KBSHORTCUT) HDR_MAP_ENTRY(TWOFACTORKEY)       HDR_MAP_ENTRY(ENTRYFLAGS) HDR_MAP_ENTRY(ATTACHMENTS) HDR_MAP_ENTRY(NOTES)
 
 #undef HDR_MAP_ENTRY
 #undef HDR_MAP_ENTRY2

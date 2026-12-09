@@ -270,6 +270,27 @@ xmlns:xs="http://www.w3.org/2001/XMLSchema" version="3.18">
               <xs:element name="twofactorkey" type="stringType" minOccurs="0" maxOccurs="1" />
               <xs:element name="note" type="boolType" minOccurs="0" maxOccurs="1" />
               <xs:element name="pinned" type="boolType" minOccurs="0" maxOccurs="1" />
+              <xs:element name="attachments" minOccurs="0" maxOccurs="1">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="attachment" minOccurs="0" maxOccurs="256">
+                      <xs:complexType>
+                        <xs:all>
+                          <xs:element name="att_filename" type="stringType" minOccurs="1" maxOccurs="1" />
+                          <xs:element name="att_source_path" type="stringType" minOccurs="0" maxOccurs="1" />
+                          <xs:element name="att_is_text" type="boolType" minOccurs="0" maxOccurs="1" />
+                          <xs:element name="att_lines" type="xs:unsignedLong" minOccurs="0" maxOccurs="1" />
+                          <xs:element name="att_words" type="xs:unsignedLong" minOccurs="0" maxOccurs="1" />
+                          <xs:element name="att_sha256" type="stringType" minOccurs="0" maxOccurs="1" />
+                          <xs:element name="att_blake2b" type="stringType" minOccurs="0" maxOccurs="1" />
+                          <xs:element name="att_blake3" type="stringType" minOccurs="0" maxOccurs="1" />
+                          <xs:element name="att_data" type="stringType" minOccurs="1" maxOccurs="1" />
+                        </xs:all>
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
             </xs:all>
             <xs:attribute name="id" type="xs:int" use="optional" />
             <xs:attribute name="normal" type="xs:boolean" use="optional" />

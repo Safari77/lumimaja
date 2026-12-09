@@ -24,8 +24,16 @@
 #include "wx/bookctrl.h"
 ////@end includes
 #include <wx/datetime.h>
+#include <wx/filedlg.h>
 
+#include <array>
+#include <cstdlib>
+#include <filesystem>
+#include <sodium/utils.h>
+#include <sstream>
+#include <string>
 #include <vector>
+#include "core/Attachment.h"
 #include "core/PWSprefs.h"
 #include "core/TotpCore.h"
 #include "PassphraseGenDlg.h"
@@ -75,6 +83,16 @@ BEGIN_EVENT_TABLE( AddEditPropSheet, wxPropertySheetDialog )
   EVT_TIMER( ID_TOTP_TIMER, AddEditPropSheet::OnTotpTimer )
   EVT_TOGGLEBUTTON( ID_NOTES_MONO_BTN, AddEditPropSheet::OnNotesMonoToggle )
   EVT_SIZE( AddEditPropSheet::OnSize )
+  EVT_BUTTON( ID_ATT_ADD_BTN, AddEditPropSheet::OnAttAddClick )
+  EVT_BUTTON( ID_ATT_REFRESH_BTN, AddEditPropSheet::OnAttRefreshClick )
+  EVT_BUTTON( ID_ATT_SAVE_BTN, AddEditPropSheet::OnAttSaveClick )
+  EVT_BUTTON( ID_ATT_PREVIEW_BTN, AddEditPropSheet::OnAttPreviewClick )
+  EVT_BUTTON( ID_ATT_COPY_HASHES_BTN, AddEditPropSheet::OnAttCopyHashesClick )
+  EVT_BUTTON( ID_ATT_REMOVE_BTN, AddEditPropSheet::OnAttRemoveClick )
+  EVT_LIST_ITEM_SELECTED( ID_ATT_LIST, AddEditPropSheet::OnAttSelectionChanged )
+  EVT_LIST_ITEM_DESELECTED( ID_ATT_LIST, AddEditPropSheet::OnAttSelectionChanged )
+  EVT_LIST_ITEM_ACTIVATED( ID_ATT_LIST, AddEditPropSheet::OnAttItemActivated )
+  EVT_LIST_COL_END_DRAG( ID_ATT_LIST, AddEditPropSheet::OnAttColEndDrag )
   EVT_CHECKBOX( ID_CHECKBOX1, AddEditPropSheet::OnKeepHistoryClick )
   EVT_RADIOBUTTON( ID_RADIOBUTTON, AddEditPropSheet::OnRadiobuttonSelected )
   EVT_DATE_CHANGED( ID_DATECTRL, AddEditPropSheet::OnExpDateChanged )
@@ -242,6 +260,16 @@ void AddEditPropSheet::Init()
   m_pwpSymCtrl = NULL;
   m_ownsymbols = NULL;
   m_pwpPronounceCtrl = NULL;
+  m_attListCtrl = nullptr;
+  m_attAddBtn = nullptr;
+  m_attRefreshBtn = nullptr;
+  m_attSaveBtn = nullptr;
+  m_attPreviewBtn = nullptr;
+  m_attCopyHashesBtn = nullptr;
+  m_attRemoveBtn = nullptr;
+  m_attDetailsLabel = nullptr;
+  m_attachmentsModified = false;
+  m_attachmentsPageIdx = static_cast<size_t>(-1);
 ////@end AddEditPropSheet member initialisation
 }
 
@@ -681,6 +709,48 @@ void AddEditPropSheet::CreateControls()
     GetBookCtrl()->AddPage(itemPanel87, _("Password Policy"));
   }
 
+  // Attachments page (available for both Entries and Secure Notes)
+  {
+    wxPanel* attPanel = new wxPanel( GetBookCtrl(), ID_PANEL_ATTACHMENTS, wxDefaultPosition, wxDefaultSize, wxSUNKEN_BORDER|wxTAB_TRAVERSAL );
+    wxBoxSizer* attSizer = new wxBoxSizer(wxVERTICAL);
+    attPanel->SetSizer(attSizer);
+
+    m_attListCtrl = new wxListCtrl( attPanel, ID_ATT_LIST, wxDefaultPosition, FromDIP(wxSize(-1, 180)),
+                                    wxLC_REPORT | wxLC_SINGLE_SEL | wxBORDER_SUNKEN );
+    m_attListCtrl->InsertColumn(0, _("Filename"), wxLIST_FORMAT_LEFT);
+    m_attListCtrl->InsertColumn(1, _("Size"), wxLIST_FORMAT_RIGHT);
+    m_attListCtrl->InsertColumn(2, _("Text Metrics"), wxLIST_FORMAT_LEFT);
+    m_attListCtrl->InsertColumn(3, _("Hashes"), wxLIST_FORMAT_LEFT);
+    m_attListCtrl->InsertColumn(4, _("Source Path"), wxLIST_FORMAT_LEFT);
+    RestoreAttachmentColumnWidths();
+    attSizer->Add(m_attListCtrl, 1, wxEXPAND | wxALL, 6);
+
+    wxBoxSizer* attBtnSizer = new wxBoxSizer(wxHORIZONTAL);
+    m_attAddBtn = new wxButton( attPanel, ID_ATT_ADD_BTN, _("Add File..."), wxDefaultPosition, wxDefaultSize, 0 );
+    attBtnSizer->Add(m_attAddBtn, 0, wxRIGHT, 6);
+    m_attRefreshBtn = new wxButton( attPanel, ID_ATT_REFRESH_BTN, _("Refresh from Disk"), wxDefaultPosition, wxDefaultSize, 0 );
+    m_attRefreshBtn->SetToolTip(_("Reload selected attachment from its original file path on disk and review differences"));
+    attBtnSizer->Add(m_attRefreshBtn, 0, wxRIGHT, 6);
+    m_attSaveBtn = new wxButton( attPanel, ID_ATT_SAVE_BTN, _("Save As..."), wxDefaultPosition, wxDefaultSize, 0 );
+    attBtnSizer->Add(m_attSaveBtn, 0, wxRIGHT, 6);
+    m_attPreviewBtn = new wxButton( attPanel, ID_ATT_PREVIEW_BTN, _("Preview Text"), wxDefaultPosition, wxDefaultSize, 0 );
+    attBtnSizer->Add(m_attPreviewBtn, 0, wxRIGHT, 6);
+    m_attCopyHashesBtn = new wxButton( attPanel, ID_ATT_COPY_HASHES_BTN, _("Copy Hashes"), wxDefaultPosition, wxDefaultSize, 0 );
+    attBtnSizer->Add(m_attCopyHashesBtn, 0, wxRIGHT, 6);
+    attBtnSizer->AddStretchSpacer(1);
+    m_attRemoveBtn = new wxButton( attPanel, ID_ATT_REMOVE_BTN, _("Remove"), wxDefaultPosition, wxDefaultSize, 0 );
+    attBtnSizer->Add(m_attRemoveBtn, 0, 0, 0);
+    attSizer->Add(attBtnSizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
+
+    m_attDetailsLabel = new wxStaticText( attPanel, wxID_STATIC, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+    wxFont monoSmall(wxFontInfo(8).Family(wxFONTFAMILY_TELETYPE));
+    m_attDetailsLabel->SetFont(monoSmall);
+    attSizer->Add(m_attDetailsLabel, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
+
+    m_attachmentsPageIdx = GetBookCtrl()->GetPageCount();
+    GetBookCtrl()->AddPage(attPanel, _("Attachments"));
+  }
+
   // Set validators
   itemTextCtrl10->SetValidator( wxGenericValidator(& m_title) );
   itemTextCtrl26->SetValidator( wxGenericValidator(& m_url) );
@@ -893,6 +963,12 @@ void AddEditPropSheet::ItemFieldsToPropSheet()
   if (goBtn != NULL) {
     goBtn->Enable(!m_url.empty());
   }
+
+  // Load attachments for both Notes and standard Entries
+  m_attachments.clear();
+  m_item.GetAttachments(m_attachments);
+  m_attachmentsModified = false;
+  RefreshAttachmentsList();
 
   if (m_isNote) {
     // Secure Notes show their notes immediately when opened.
@@ -1252,6 +1328,7 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
                                   m_title != m_item.GetTitle().c_str() ||
                                   m_notes != m_item.GetNotes().c_str() ||
                                   m_url   != m_item.GetURL().c_str()   ||
+                                  m_attachmentsModified                ||
                                   !m_item.IsNote());
         if (bIsModified) {
           m_item.SetGroup(tostringx(group));
@@ -1259,6 +1336,9 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
           m_item.SetNotes(tostringx(m_notes));
           m_item.SetURL(tostringx(m_url));
           m_item.SetNote(true);
+          if (m_attachmentsModified) {
+            m_item.SetAttachments(m_attachments);
+          }
           time(&t);
           m_item.SetRMTime(t);
         }
@@ -1281,6 +1361,9 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
         m_item.SetNotes(tostringx(m_notes));
         m_item.SetURL(tostringx(m_url));
         m_item.SetNote(true);
+        if (!m_attachments.empty()) {
+          m_item.SetAttachments(m_attachments);
+        }
         time(&t);
         m_item.SetCTime(t);
         break;
@@ -1443,6 +1526,7 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
       pwp = GetSelectedPWPolicy();
 
       bIsModified = (m_convertingNoteToEntry                         ||
+                     m_attachmentsModified                           ||
                      group        != m_item.GetGroup().c_str()       ||
                      m_title      != m_item.GetTitle().c_str()       ||
                      m_user       != m_item.GetUser().c_str()        ||
@@ -1487,6 +1571,9 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
         m_item.SetPolicyName(tostringx(polName));
         m_item.SetDCA(m_DCA);
         m_item.SetShiftDCA(m_ShiftDCA);
+        if (m_attachmentsModified) {
+          m_item.SetAttachments(m_attachments);
+        }
         if (m_convertingNoteToEntry) {
           m_item.SetNote(false);
         }
@@ -1532,6 +1619,9 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
       m_item.SetRunCommand(tostringx(m_runcmd));
       m_item.SetDCA(m_DCA);
       m_item.SetShiftDCA(m_ShiftDCA);
+      if (!m_attachments.empty()) {
+        m_item.SetAttachments(m_attachments);
+      }
       time(&t);
       m_item.SetCTime(t);
       if (m_keepPWHist)
@@ -2183,6 +2273,615 @@ void AddEditPropSheet::SaveDialogSize() const
     prefs->SetPref(PWSprefs::AddEditDlgWidth, static_cast<unsigned int>(sz.GetWidth()));
     prefs->SetPref(PWSprefs::AddEditDlgHeight, static_cast<unsigned int>(sz.GetHeight()));
   }
+  SaveAttachmentColumnWidths();
   prefs->SaveApplicationPreferences();
 }
+
+namespace {
+
+constexpr int kAttListColCount = 5;
+
+wxString FormatByteSize(uint64_t bytes)
+{
+  if (bytes < 1024ULL) {
+    return wxString::Format(wxT("%llu B"), static_cast<unsigned long long>(bytes));
+  }
+  if (bytes < 1024ULL * 1024ULL) {
+    return wxString::Format(wxT("%.1f KiB"), static_cast<double>(bytes) / 1024.0);
+  }
+  return wxString::Format(wxT("%.2f MiB"), static_cast<double>(bytes) / (1024.0 * 1024.0));
+}
+
+wxString FormatSignedDelta(int64_t delta)
+{
+  if (delta > 0) {
+    return wxString::Format(wxT("+%lld"), static_cast<long long>(delta));
+  }
+  return wxString::Format(wxT("%lld"), static_cast<long long>(delta));
+}
+
+wxString FormatRecordedHashNames(const PWSAttachment::AttachmentMetadata &meta)
+{
+  wxString out;
+  const auto add = [&out](const wxString &name) {
+    if (!out.IsEmpty()) {
+      out += wxT(", ");
+    }
+    out += name;
+  };
+  if (meta.hasSha256)  add(wxT("SHA-256"));
+  if (meta.hasBlake2b) add(wxT("BLAKE2b"));
+  if (meta.hasBlake3)  add(wxT("BLAKE3"));
+  return out.IsEmpty() ? wxString(_("None")) : out;
+}
+
+} // namespace
+
+void AddEditPropSheet::RestoreAttachmentColumnWidths()
+{
+  if (m_attListCtrl == nullptr || m_attListCtrl->GetColumnCount() < kAttListColCount) {
+    return;
+  }
+
+  const std::array<wxString, kAttListColCount> headers = {
+      _("Filename"), _("Size"), _("Text Metrics"), _("Hashes"), _("Source Path")};
+  const std::array<int, kAttListColCount> baseDips = {220, 95, 185, 190, 260};
+
+  std::array<int, kAttListColCount> widths{};
+  for (int i = 0; i < kAttListColCount; ++i) {
+    int textW = 0;
+    int textH = 0;
+    m_attListCtrl->GetTextExtent(headers[static_cast<size_t>(i)], &textW, &textH);
+    widths[static_cast<size_t>(i)] =
+        std::max(FromDIP(baseDips[static_cast<size_t>(i)]), textW + FromDIP(32));
+  }
+
+  const StringX savedPref = PWSprefs::GetInstance()->GetPref(PWSprefs::AttListColWidths);
+  if (!savedPref.empty()) {
+    const std::wstring s(savedPref.c_str());
+    std::wstringstream wss(s);
+    std::wstring token;
+    int col = 0;
+    const int minColW = FromDIP(40);
+    while (col < kAttListColCount && std::getline(wss, token, L',')) {
+      long parsed = 0;
+      if (wxString(token).ToLong(&parsed) && parsed >= minColW && parsed <= 4096) {
+        widths[static_cast<size_t>(col)] = static_cast<int>(parsed);
+      }
+      ++col;
+    }
+  }
+
+  for (int i = 0; i < kAttListColCount; ++i) {
+    m_attListCtrl->SetColumnWidth(i, widths[static_cast<size_t>(i)]);
+  }
+}
+
+void AddEditPropSheet::SaveAttachmentColumnWidths() const
+{
+  if (m_attListCtrl == nullptr || m_attListCtrl->GetColumnCount() < kAttListColCount) {
+    return;
+  }
+
+  std::wostringstream oss;
+  for (int i = 0; i < kAttListColCount; ++i) {
+    const int w = m_attListCtrl->GetColumnWidth(i);
+    if (w <= 0) {
+      return;
+    }
+    if (i > 0) {
+      oss << L',';
+    }
+    oss << w;
+  }
+  PWSprefs::GetInstance()->SetPref(PWSprefs::AttListColWidths, StringX(oss.str().c_str()));
+}
+
+void AddEditPropSheet::OnAttColEndDrag(wxListEvent &event)
+{
+  SaveAttachmentColumnWidths();
+  PWSprefs::GetInstance()->SaveApplicationPreferences();
+  event.Skip();
+}
+
+long AddEditPropSheet::GetSelectedAttachmentIndex() const
+{
+  if (m_attListCtrl == nullptr) {
+    return -1;
+  }
+  return m_attListCtrl->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+}
+
+void AddEditPropSheet::RefreshAttachmentsList()
+{
+  if (m_attListCtrl == nullptr) {
+    return;
+  }
+
+  m_attListCtrl->DeleteAllItems();
+  for (size_t i = 0; i < m_attachments.size(); ++i) {
+    const PWSAttachment::AttachmentMetadata &meta = m_attachments[i].meta;
+    const long row = m_attListCtrl->InsertItem(static_cast<long>(i), wxString(meta.filename));
+    m_attListCtrl->SetItem(row, 1, FormatByteSize(meta.size));
+    if (meta.isUtf8Text) {
+      m_attListCtrl->SetItem(
+          row, 2,
+          wxString::Format(_("%llu lines, %llu words"),
+                           static_cast<unsigned long long>(meta.lineCount),
+                           static_cast<unsigned long long>(meta.wordCount)));
+    } else {
+      m_attListCtrl->SetItem(row, 2, _("Binary"));
+    }
+    m_attListCtrl->SetItem(row, 3, FormatRecordedHashNames(meta));
+    m_attListCtrl->SetItem(row, 4,
+                           meta.sourcePath.empty() ? wxString(_("(not recorded)"))
+                                                   : wxString(meta.sourcePath));
+  }
+
+  if (m_attachmentsPageIdx < GetBookCtrl()->GetPageCount()) {
+    const wxString label = m_attachments.empty()
+        ? wxString(_("Attachments"))
+        : wxString::Format(_("Attachments (%zu)"), m_attachments.size());
+    GetBookCtrl()->SetPageText(m_attachmentsPageIdx, label);
+  }
+
+  UpdateAttachmentControls();
+}
+
+void AddEditPropSheet::UpdateAttachmentControls()
+{
+  const bool editable = (m_type != VIEW && !m_core.IsReadOnly());
+  if (m_attAddBtn != nullptr) {
+    m_attAddBtn->Enable(editable);
+  }
+
+  const long sel = GetSelectedAttachmentIndex();
+  const bool hasSel = (sel >= 0 && static_cast<size_t>(sel) < m_attachments.size());
+  if (m_attSaveBtn != nullptr) {
+    m_attSaveBtn->Enable(hasSel);
+  }
+  if (m_attRemoveBtn != nullptr) {
+    m_attRemoveBtn->Enable(editable && hasSel);
+  }
+
+  if (hasSel) {
+    const PWSAttachment::AttachmentMetadata &meta = m_attachments[static_cast<size_t>(sel)].meta;
+    if (m_attRefreshBtn != nullptr) {
+      m_attRefreshBtn->Enable(editable && !meta.sourcePath.empty());
+    }
+    if (m_attPreviewBtn != nullptr) {
+      m_attPreviewBtn->Enable(meta.isUtf8Text &&
+                              meta.size <= PWSAttachment::kMaxPreviewTextBytes);
+    }
+    const bool hasAnyHash = meta.hasSha256 || meta.hasBlake2b || meta.hasBlake3;
+    if (m_attCopyHashesBtn != nullptr) {
+      m_attCopyHashesBtn->Enable(hasAnyHash);
+    }
+    if (m_attDetailsLabel != nullptr) {
+      wxString details;
+      if (!meta.sourcePath.empty()) {
+        details << wxT("Source:  ") << wxString(meta.sourcePath) << wxT("\n");
+      }
+      if (meta.hasSha256) {
+        details << wxT("SHA-256: ") << wxString::FromAscii(meta.Sha256Hex().c_str()) << wxT("\n");
+      }
+      if (meta.hasBlake2b) {
+        details << wxT("BLAKE2b: ") << wxString::FromAscii(meta.Blake2bHex().c_str()) << wxT("\n");
+      }
+      if (meta.hasBlake3) {
+        details << wxT("BLAKE3:  ") << wxString::FromAscii(meta.Blake3Hex().c_str()) << wxT("\n");
+      }
+      if (!hasAnyHash) {
+        details << _("No searchable hashes recorded for this attachment.");
+      } else {
+        details.Trim(true);
+      }
+      m_attDetailsLabel->SetLabel(details);
+    }
+  } else {
+    if (m_attRefreshBtn != nullptr) {
+      m_attRefreshBtn->Enable(false);
+    }
+    if (m_attPreviewBtn != nullptr) {
+      m_attPreviewBtn->Enable(false);
+    }
+    if (m_attCopyHashesBtn != nullptr) {
+      m_attCopyHashesBtn->Enable(false);
+    }
+    if (m_attDetailsLabel != nullptr) {
+      m_attDetailsLabel->SetLabel(wxEmptyString);
+    }
+  }
+}
+
+void AddEditPropSheet::OnAttSelectionChanged(wxListEvent & /*event*/)
+{
+  UpdateAttachmentControls();
+}
+
+void AddEditPropSheet::OnAttItemActivated(wxListEvent & /*event*/)
+{
+  const long sel = GetSelectedAttachmentIndex();
+  if (sel >= 0 && static_cast<size_t>(sel) < m_attachments.size()) {
+    const PWSAttachment::AttachmentMetadata &meta = m_attachments[static_cast<size_t>(sel)].meta;
+    if (meta.isUtf8Text && meta.size <= PWSAttachment::kMaxPreviewTextBytes) {
+      wxCommandEvent dummy;
+      OnAttPreviewClick(dummy);
+    }
+  }
+}
+
+void AddEditPropSheet::OnAttAddClick(wxCommandEvent & /*event*/)
+{
+  if (m_type == VIEW || m_core.IsReadOnly()) {
+    return;
+  }
+  if (m_attachments.size() >= PWSAttachment::kMaxAttachmentsPerEntry) {
+    wxMessageBox(_("Maximum number of attachments per entry has been reached."),
+                 _("Attachment Limit"), wxOK | wxICON_WARNING, this);
+    return;
+  }
+
+  wxFileDialog fd(this, _("Select File to Attach"), wxEmptyString, wxEmptyString,
+                  wxFileSelectorDefaultWildcardStr, wxFD_OPEN | wxFD_FILE_MUST_EXIST);
+  if (fd.ShowModal() != wxID_OK) {
+    return;
+  }
+
+  PWSprefs *prefs = PWSprefs::GetInstance();
+  const uint64_t maxMiB = std::clamp<uint64_t>(
+      prefs->GetPref(PWSprefs::AttachmentMaxSizeMiB), 1ULL, 100ULL);
+  PWSAttachment::HashOptions hopt;
+  hopt.recordSha256 = prefs->GetPref(PWSprefs::AttachmentRecordSha256);
+  hopt.recordBlake2b = prefs->GetPref(PWSprefs::AttachmentRecordBlake2b);
+  hopt.recordBlake3 = prefs->GetPref(PWSprefs::AttachmentRecordBlake3);
+
+  PWSAttachment::AttachmentItem item;
+  std::wstring err;
+  const std::filesystem::path srcPath(fd.GetPath().wc_str());
+  if (!PWSAttachment::LoadAttachmentFromFile(srcPath, maxMiB * 1024ULL * 1024ULL,
+                                             hopt, item, err)) {
+    wxMessageBox(wxString(err), _("Attach File Failed"), wxOK | wxICON_ERROR, this);
+    return;
+  }
+
+  m_attachments.push_back(std::move(item));
+  m_attachmentsModified = true;
+  RefreshAttachmentsList();
+  m_attListCtrl->SetItemState(static_cast<long>(m_attachments.size() - 1),
+                              wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
+}
+
+void AddEditPropSheet::OnAttRefreshClick(wxCommandEvent & /*event*/)
+{
+  if (m_type == VIEW || m_core.IsReadOnly()) {
+    return;
+  }
+  const long sel = GetSelectedAttachmentIndex();
+  if (sel < 0 || static_cast<size_t>(sel) >= m_attachments.size()) {
+    return;
+  }
+
+  const PWSAttachment::AttachmentItem &oldAtt = m_attachments[static_cast<size_t>(sel)];
+  if (oldAtt.meta.sourcePath.empty()) {
+    wxMessageBox(_("No original file path is stored for this attachment."),
+                 _("Refresh Unavailable"), wxOK | wxICON_INFORMATION, this);
+    return;
+  }
+
+  PWSprefs *prefs = PWSprefs::GetInstance();
+  const uint64_t maxMiB = std::clamp<uint64_t>(
+      prefs->GetPref(PWSprefs::AttachmentMaxSizeMiB), 1ULL, 100ULL);
+  PWSAttachment::HashOptions hopt;
+  hopt.recordSha256 = oldAtt.meta.hasSha256 ||
+                      prefs->GetPref(PWSprefs::AttachmentRecordSha256);
+  hopt.recordBlake2b = oldAtt.meta.hasBlake2b ||
+                       prefs->GetPref(PWSprefs::AttachmentRecordBlake2b);
+  hopt.recordBlake3 = oldAtt.meta.hasBlake3 ||
+                      prefs->GetPref(PWSprefs::AttachmentRecordBlake3);
+
+  PWSAttachment::AttachmentItem newAtt;
+  std::wstring err;
+  const wxCharBuffer srcUtf8 = wxString(oldAtt.meta.sourcePath).ToUTF8();
+  const std::filesystem::path srcPath(srcUtf8.data() != nullptr ? std::string(srcUtf8.data(), srcUtf8.length())
+                                                                : std::string{});
+  if (!PWSAttachment::LoadAttachmentFromFile(srcPath, maxMiB * 1024ULL * 1024ULL,
+                                             hopt, newAtt, err)) {
+    wxMessageBox(
+        wxString::Format(_("Unable to reload attachment from:\n%ls\n\n%ls"),
+                         oldAtt.meta.sourcePath.c_str(), err.c_str()),
+        _("Refresh from Disk Failed"), wxOK | wxICON_ERROR, this);
+    return;
+  }
+
+  const PWSAttachment::AttachmentDiff diff =
+      PWSAttachment::CompareAttachments(oldAtt, newAtt);
+  if (diff.identical) {
+    wxMessageBox(
+        wxString::Format(_("The file on disk is identical to the stored attachment.\n\nSource: %ls"),
+                         oldAtt.meta.sourcePath.c_str()),
+        _("No Changes Detected"), wxOK | wxICON_INFORMATION, this);
+    return;
+  }
+
+  wxString msg;
+  msg << wxString::Format(_("File: %ls\nSource: %ls\n\n"),
+                          oldAtt.meta.filename.c_str(),
+                          oldAtt.meta.sourcePath.c_str());
+  msg << wxString::Format(
+      _("Size: %ls (%llu B) \u2192 %ls (%llu B) (%ls B)\n"),
+      FormatByteSize(diff.oldSize).wc_str(),
+      static_cast<unsigned long long>(diff.oldSize),
+      FormatByteSize(diff.newSize).wc_str(),
+      static_cast<unsigned long long>(diff.newSize),
+      FormatSignedDelta(diff.sizeDelta).wc_str());
+
+  if (diff.oldIsText && diff.newIsText) {
+    msg << wxString::Format(
+        _("Lines: %llu \u2192 %llu (%ls)\n"),
+        static_cast<unsigned long long>(diff.oldLines),
+        static_cast<unsigned long long>(diff.newLines),
+        FormatSignedDelta(diff.lineDelta).wc_str());
+    msg << wxString::Format(
+        _("Words: %llu \u2192 %llu (%ls)\n"),
+        static_cast<unsigned long long>(diff.oldWords),
+        static_cast<unsigned long long>(diff.newWords),
+        FormatSignedDelta(diff.wordDelta).wc_str());
+  } else if (!diff.oldIsText && diff.newIsText) {
+    msg << wxString::Format(
+        _("Type: Binary \u2192 UTF-8 Text (%llu lines, %llu words)\n"),
+        static_cast<unsigned long long>(diff.newLines),
+        static_cast<unsigned long long>(diff.newWords));
+  } else if (diff.oldIsText && !diff.newIsText) {
+    msg << wxString::Format(
+        _("Type: UTF-8 Text (%llu lines, %llu words) \u2192 Binary\n"),
+        static_cast<unsigned long long>(diff.oldLines),
+        static_cast<unsigned long long>(diff.oldWords));
+  } else {
+    msg << _("Type: Binary\n");
+  }
+
+  if (diff.sizeDelta == 0 && diff.oldIsText == diff.newIsText &&
+      diff.lineDelta == 0 && diff.wordDelta == 0) {
+    msg << _("Content changed (integrity digest differs).\n");
+  }
+
+  msg << _("\nReplace the stored attachment with the file from disk?");
+
+  if (wxMessageBox(msg, _("Refresh Attachment from Disk"),
+                   wxYES_NO | wxICON_QUESTION, this) != wxYES) {
+    return;
+  }
+
+  m_attachments[static_cast<size_t>(sel)].Clear();
+  m_attachments[static_cast<size_t>(sel)] = std::move(newAtt);
+  m_attachmentsModified = true;
+  RefreshAttachmentsList();
+  m_attListCtrl->SetItemState(sel, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
+  m_attListCtrl->EnsureVisible(sel);
+}
+
+void AddEditPropSheet::OnAttSaveClick(wxCommandEvent & /*event*/)
+{
+  const long sel = GetSelectedAttachmentIndex();
+  if (sel < 0 || static_cast<size_t>(sel) >= m_attachments.size()) {
+    return;
+  }
+
+  const PWSAttachment::AttachmentItem &att = m_attachments[static_cast<size_t>(sel)];
+  std::wstring suggestedName;
+  if (!PWSAttachment::NormalizeAndSanitizeFilename(att.meta.filename, suggestedName)) {
+    suggestedName = L"attachment";
+  }
+
+  wxString defaultDir;
+  if (const char *home = std::getenv("HOME"); home != nullptr && home[0] == '/') {
+    defaultDir = wxString::FromUTF8(home);
+  }
+
+  wxFileDialog fd(this, _("Save Attachment As"), defaultDir, wxString(suggestedName),
+                  wxFileSelectorDefaultWildcardStr, wxFD_SAVE);
+  if (fd.ShowModal() != wxID_OK) {
+    return;
+  }
+
+  const std::filesystem::path destPath(fd.GetPath().wc_str());
+  const PWSAttachment::SaveCheckResult check = PWSAttachment::InspectSaveDestination(destPath);
+  if (check.decision == PWSAttachment::SavePolicyDecision::Blocked) {
+    wxMessageBox(wxString(check.reason), _("Save Blocked"), wxOK | wxICON_ERROR, this);
+    return;
+  }
+
+  bool allowOutsideOrRemote = false;
+  if (check.decision == PWSAttachment::SavePolicyDecision::NeedsConfirmation) {
+    const wxString msg = wxString::Format(
+        _("%ls\n\nTarget: %ls\n\nAre you sure you want to save an unencrypted copy of this attachment here?"),
+        check.reason.c_str(), fd.GetPath().wc_str());
+    if (wxMessageBox(msg, _("Confirm Save Location"),
+                     wxYES_NO | wxNO_DEFAULT | wxICON_WARNING, this) != wxYES) {
+      return;
+    }
+    allowOutsideOrRemote = true;
+  }
+
+  bool allowOverwrite = false;
+  if (check.targetExists) {
+    const wxString msg = wxString::Format(
+        _("File already exists:\n%ls\n\nOverwrite it?"), fd.GetPath().wc_str());
+    if (wxMessageBox(msg, _("Confirm Overwrite"),
+                     wxYES_NO | wxNO_DEFAULT | wxICON_WARNING, this) != wxYES) {
+      return;
+    }
+    allowOverwrite = true;
+  }
+
+  std::wstring err;
+  if (!PWSAttachment::SaveAttachmentVerified(att, destPath, allowOutsideOrRemote,
+                                             allowOverwrite, err)) {
+    wxMessageBox(wxString(err), _("Save Failed"), wxOK | wxICON_ERROR, this);
+    return;
+  }
+
+  wxMessageBox(
+      wxString::Format(_("Saved securely (mode 0600, integrity verified):\n%ls"),
+                       fd.GetPath().wc_str()),
+      _("Attachment Saved"), wxOK | wxICON_INFORMATION, this);
+}
+
+void AddEditPropSheet::OnAttPreviewClick(wxCommandEvent & /*event*/)
+{
+  const long sel = GetSelectedAttachmentIndex();
+  if (sel < 0 || static_cast<size_t>(sel) >= m_attachments.size()) {
+    return;
+  }
+
+  const PWSAttachment::AttachmentItem &att = m_attachments[static_cast<size_t>(sel)];
+  if (!att.meta.isUtf8Text || att.meta.size > PWSAttachment::kMaxPreviewTextBytes) {
+    wxMessageBox(_("In-memory preview is only available for UTF-8 text attachments up to 1 MiB."),
+                 _("Preview Unavailable"), wxOK | wxICON_INFORMATION, this);
+    return;
+  }
+
+  if (!att.VerifyIntegrity()) {
+    wxMessageBox(_("Attachment integrity check failed."),
+                 _("Integrity Error"), wxOK | wxICON_ERROR, this);
+    return;
+  }
+
+  wxString previewText;
+  if (!att.data.empty()) {
+    previewText = wxString::FromUTF8(reinterpret_cast<const char *>(att.data.data()),
+                                     att.data.size());
+  }
+
+  PWSprefs *prefs = PWSprefs::GetInstance();
+  const int savedW = static_cast<int>(prefs->GetPref(PWSprefs::AttPreviewDlgWidth));
+  const int savedH = static_cast<int>(prefs->GetPref(PWSprefs::AttPreviewDlgHeight));
+  wxSize initialSize = FromDIP(wxSize(720, 520));
+  if (savedW > 0 && savedH > 0) {
+    initialSize = wxSize(savedW, savedH);
+  }
+  const wxSize minSize = FromDIP(wxSize(360, 240));
+  const wxRect displayRect = wxGetClientDisplayRect();
+  initialSize.SetWidth(std::max(initialSize.GetWidth(), minSize.GetWidth()));
+  initialSize.SetHeight(std::max(initialSize.GetHeight(), minSize.GetHeight()));
+  if (displayRect.GetWidth() > 0 && displayRect.GetHeight() > 0) {
+    initialSize.SetWidth(std::min(initialSize.GetWidth(), displayRect.GetWidth()));
+    initialSize.SetHeight(std::min(initialSize.GetHeight(), displayRect.GetHeight()));
+  }
+
+  wxDialog dlg(this, wxID_ANY,
+               wxString::Format(_("Preview: %ls"), att.meta.filename.c_str()),
+               wxDefaultPosition, initialSize,
+               wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER);
+  dlg.SetMinSize(minSize);
+  wxSize trackedSize = initialSize;
+  dlg.Bind(wxEVT_SIZE, [&dlg, &trackedSize](wxSizeEvent &evt) {
+    if (dlg.IsShown() && !dlg.IsIconized()) {
+      const wxSize sz = dlg.GetSize();
+      if (sz.GetWidth() > 0 && sz.GetHeight() > 0) {
+        trackedSize = sz;
+      }
+    }
+    evt.Skip();
+  });
+  wxBoxSizer *sizer = new wxBoxSizer(wxVERTICAL);
+
+  wxStaticText *infoLbl = new wxStaticText(
+      &dlg, wxID_ANY,
+      wxString::Format(_("%ls — %llu lines, %llu words (read-only in-memory preview)"),
+                       FormatByteSize(att.meta.size).wc_str(),
+                       static_cast<unsigned long long>(att.meta.lineCount),
+                       static_cast<unsigned long long>(att.meta.wordCount)));
+  sizer->Add(infoLbl, 0, wxALL | wxEXPAND, 8);
+
+  wxTextCtrl *textCtrl = new wxTextCtrl(
+      &dlg, wxID_ANY, previewText, wxDefaultPosition, wxDefaultSize,
+      wxTE_MULTILINE | wxTE_READONLY | wxHSCROLL);
+  wxFont monoFont(wxFontInfo().Family(wxFONTFAMILY_TELETYPE));
+  textCtrl->SetFont(monoFont);
+  sizer->Add(textCtrl, 1, wxLEFT | wxRIGHT | wxBOTTOM | wxEXPAND, 8);
+
+  wxBoxSizer *btnSizer = new wxBoxSizer(wxHORIZONTAL);
+  wxButton *copyBtn = new wxButton(&dlg, wxID_ANY, _("Copy Text to Clipboard"));
+  copyBtn->Bind(wxEVT_BUTTON, [&att](wxCommandEvent &) {
+    wxString wxTxt;
+    if (!att.data.empty()) {
+      wxTxt = wxString::FromUTF8(reinterpret_cast<const char *>(att.data.data()),
+                                 att.data.size());
+    }
+    StringX sx = tostringx(wxTxt);
+    PWSclipboard::GetInstance()->SetData(sx);
+    if (!sx.empty()) {
+      sodium_memzero(&sx[0], sx.size() * sizeof(StringX::value_type));
+    }
+  });
+  btnSizer->Add(copyBtn, 0, wxRIGHT, 8);
+  btnSizer->AddStretchSpacer(1);
+  wxButton *closeBtn = new wxButton(&dlg, wxID_CLOSE, _("Close"));
+  closeBtn->Bind(wxEVT_BUTTON, [&dlg](wxCommandEvent &) { dlg.EndModal(wxID_CLOSE); });
+  btnSizer->Add(closeBtn, 0, 0, 0);
+  sizer->Add(btnSizer, 0, wxLEFT | wxRIGHT | wxBOTTOM | wxEXPAND, 8);
+
+  dlg.SetSizer(sizer);
+  dlg.SetSize(initialSize);
+  dlg.CentreOnParent();
+  dlg.ShowModal();
+  if (trackedSize.GetWidth() > 0 && trackedSize.GetHeight() > 0) {
+    prefs->SetPref(PWSprefs::AttPreviewDlgWidth,
+                   static_cast<unsigned int>(trackedSize.GetWidth()));
+    prefs->SetPref(PWSprefs::AttPreviewDlgHeight,
+                   static_cast<unsigned int>(trackedSize.GetHeight()));
+    prefs->SaveApplicationPreferences();
+  }
+  textCtrl->ChangeValue(wxEmptyString);
+}
+
+void AddEditPropSheet::OnAttCopyHashesClick(wxCommandEvent & /*event*/)
+{
+  const long sel = GetSelectedAttachmentIndex();
+  if (sel < 0 || static_cast<size_t>(sel) >= m_attachments.size()) {
+    return;
+  }
+
+  const PWSAttachment::AttachmentMetadata &meta = m_attachments[static_cast<size_t>(sel)].meta;
+  wxString text;
+  if (meta.hasSha256) {
+    text << wxT("SHA-256: ") << wxString::FromAscii(meta.Sha256Hex().c_str()) << wxT("\n");
+  }
+  if (meta.hasBlake2b) {
+    text << wxT("BLAKE2b: ") << wxString::FromAscii(meta.Blake2bHex().c_str()) << wxT("\n");
+  }
+  if (meta.hasBlake3) {
+    text << wxT("BLAKE3: ") << wxString::FromAscii(meta.Blake3Hex().c_str()) << wxT("\n");
+  }
+  text.Trim(true);
+  if (!text.IsEmpty()) {
+    PWSclipboard::GetInstance()->SetData(tostringx(text));
+  }
+}
+
+void AddEditPropSheet::OnAttRemoveClick(wxCommandEvent & /*event*/)
+{
+  if (m_type == VIEW || m_core.IsReadOnly()) {
+    return;
+  }
+  const long sel = GetSelectedAttachmentIndex();
+  if (sel < 0 || static_cast<size_t>(sel) >= m_attachments.size()) {
+    return;
+  }
+
+  const wxString fname(m_attachments[static_cast<size_t>(sel)].meta.filename);
+  if (wxMessageBox(wxString::Format(_("Remove attachment \"%ls\"?"), fname.wc_str()),
+                   _("Confirm Remove Attachment"),
+                   wxYES_NO | wxNO_DEFAULT | wxICON_QUESTION, this) != wxYES) {
+    return;
+  }
+
+  m_attachments[static_cast<size_t>(sel)].Clear();
+  m_attachments.erase(m_attachments.begin() + sel);
+  m_attachmentsModified = true;
+  RefreshAttachmentsList();
+}
+
 

@@ -110,6 +110,10 @@ class wxBookCtrlEvent;
 #define ID_APPEARANCE_MODE 10197
 #define ID_ICON_SCALE 10198
 #define ID_MASK_PINNED_TOTP 10199
+#define ID_SPINCTRL_ATT_MAX_MIB 10200
+#define ID_CHECKBOX_ATT_SHA256 10201
+#define ID_CHECKBOX_ATT_BLAKE2B 10202
+#define ID_CHECKBOX_ATT_BLAKE3 10203
 #define ID_PANEL6 10137
 #define ID_CHECKBOX30 10182
 #define ID_SPINCTRL13 10183
@@ -378,6 +382,10 @@ public:
   wxSpinCtrl* m_hashMemMiBSB;
   wxSlider* m_hashPassesSliderCtrl;
   wxSpinCtrl* m_hashPassesSB;
+  wxSpinCtrl* m_attMaxSizeMiBSB;
+  wxCheckBox* m_attRecordSha256CB;
+  wxCheckBox* m_attRecordBlake2bCB;
+  wxCheckBox* m_attRecordBlake3CB;
   wxCheckBox* m_sysusesystrayCB;
   wxRadioBox* m_systrayclosediconcolourRB;
   wxSpinCtrl* m_sysmaxREitemsSB;

@@ -26,6 +26,7 @@
 #include "os/UUID.h"
 
 #include <algorithm>
+#include <sodium/utils.h>
 
 extern const TCHAR *GROUPTITLEUSERINCHEVRONS;
 
@@ -35,6 +36,7 @@ using pws_os::CUUID;
 XMLFileHandlers::XMLFileHandlers()
 {
   m_cur_entry = NULL;
+  m_in_attachment = false;
   m_cur_pwhistory_entry = NULL;
   m_sxElemContent = _T("");
 
@@ -129,8 +131,15 @@ bool XMLFileHandlers::ProcessStartElement(const int icurrent_element)
       m_cur_entry->ucprotected = 0;
       m_cur_entry->bnote = false;
       m_cur_entry->bpinned = false;
+      m_cur_entry->attachments.clear();
       m_cur_entry->entrytype = NORMAL;
       m_cur_entry->bforce_normal_entry = false;
+      break;
+    case XLE_ATTACHMENT:
+      if (m_bValidation)
+        return false;
+      m_in_attachment = true;
+      m_cur_attachment = xml_attachment_entry{};
       break;
     case XLE_HISTORY_ENTRY:
       if (m_bValidation)
@@ -408,6 +417,40 @@ void XMLFileHandlers::ProcessEndElement(const int icurrent_element)
     case XLE_PINNED:
       if (m_sxElemContent == _T("1") || m_sxElemContent == _T("true"))
         m_cur_entry->bpinned = true;
+      break;
+    case XLE_ATT_FILENAME:
+      if (m_in_attachment) m_cur_attachment.filename = m_sxElemContent;
+      break;
+    case XLE_ATT_SOURCE_PATH:
+      if (m_in_attachment) m_cur_attachment.source_path = m_sxElemContent;
+      break;
+    case XLE_ATT_SHA256:
+      if (m_in_attachment) m_cur_attachment.sha256 = Trim(m_sxElemContent);
+      break;
+    case XLE_ATT_BLAKE2B:
+      if (m_in_attachment) m_cur_attachment.blake2b = Trim(m_sxElemContent);
+      break;
+    case XLE_ATT_BLAKE3:
+      if (m_in_attachment) m_cur_attachment.blake3 = Trim(m_sxElemContent);
+      break;
+    case XLE_ATT_IS_TEXT:
+      if (m_in_attachment) m_cur_attachment.is_text = Trim(m_sxElemContent);
+      break;
+    case XLE_ATT_LINES:
+      if (m_in_attachment) m_cur_attachment.lines = Trim(m_sxElemContent);
+      break;
+    case XLE_ATT_WORDS:
+      if (m_in_attachment) m_cur_attachment.words = Trim(m_sxElemContent);
+      break;
+    case XLE_ATT_DATA:
+      if (m_in_attachment) m_cur_attachment.data_b64 = m_sxElemContent;
+      break;
+    case XLE_ATTACHMENT:
+      if (m_in_attachment && m_cur_entry != NULL) {
+        m_cur_entry->attachments.push_back(std::move(m_cur_attachment));
+        m_cur_attachment = xml_attachment_entry{};
+        m_in_attachment = false;
+      }
       break;
     case XLE_STATUS:
       i = _ttoi(m_sxElemContent.c_str());
@@ -748,6 +791,76 @@ void XMLFileHandlers::AddXMLEntries()
 
     if (cur_entry->bpinned)
       ci_temp.SetPinned(true);
+
+    if (!cur_entry->attachments.empty()) {
+      PWSAttachment::AttachmentList importedAtts;
+      importedAtts.reserve(cur_entry->attachments.size());
+      for (const auto &xa : cur_entry->attachments) {
+        std::string b64;
+        b64.reserve(xa.data_b64.size());
+        for (const wchar_t ch : xa.data_b64) {
+          if (ch >= 0 && ch <= 0x7f) {
+            b64.push_back(static_cast<char>(ch));
+          }
+        }
+        std::vector<uint8_t> rawBytes;
+        if (!PWSAttachment::DecodeBase64(b64, rawBytes)) {
+          if (!b64.empty()) {
+            sodium_memzero(&b64[0], b64.size());
+          }
+          continue;
+        }
+        if (!b64.empty()) {
+          sodium_memzero(&b64[0], b64.size());
+        }
+
+        const auto wideToAscii = [](const StringX &sx) {
+          std::string s;
+          s.reserve(sx.size());
+          for (const wchar_t ch : sx) {
+            if (ch >= 0 && ch <= 0x7f) {
+              s.push_back(static_cast<char>(ch));
+            }
+          }
+          return s;
+        };
+
+        PWSAttachment::HashOptions hopt;
+        hopt.recordSha256 = !xa.sha256.empty();
+        hopt.recordBlake2b = !xa.blake2b.empty();
+        hopt.recordBlake3 = !xa.blake3.empty();
+
+        PWSAttachment::AttachmentItem built;
+        std::wstring buildErr;
+        if (PWSAttachment::BuildAttachment(
+                std::wstring(xa.filename.c_str()),
+                rawBytes.data(), rawBytes.size(),
+                hopt, built, buildErr)) {
+          // Preserve recorded BLAKE3 hash from XML even when compiled without libblake3
+          if (!xa.blake3.empty() && !built.meta.hasBlake3) {
+            std::array<uint8_t, PWSAttachment::kDigestBytes> parsedB3{};
+            if (PWSAttachment::HexToDigest32(wideToAscii(xa.blake3), parsedB3)) {
+              built.meta.blake3 = parsedB3;
+              built.meta.hasBlake3 = true;
+            }
+          }
+          if (!xa.source_path.empty()) {
+            std::wstring normSource;
+            if (PWSAttachment::NormalizeSourcePath(
+                    std::wstring(xa.source_path.c_str()), normSource)) {
+              built.meta.sourcePath = std::move(normSource);
+            }
+          }
+          importedAtts.push_back(std::move(built));
+        }
+        if (!rawBytes.empty()) {
+          sodium_memzero(rawBytes.data(), rawBytes.size());
+        }
+      }
+      if (!importedAtts.empty()) {
+        ci_temp.SetAttachments(importedAtts);
+      }
+    }
 
     if (cur_entry->policyname.empty()) {
       // Not using a named password policy

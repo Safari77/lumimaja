@@ -25,6 +25,7 @@ include(CheckIPOSupported)
 
 option(NO_YUBI "Disable YubiKey support" OFF)
 option(NO_QR "Disable QR code support" OFF)
+option(NO_BLAKE3 "Disable BLAKE3 attachment hashing support" OFF)
 option(LUMIMAJA_NATIVE_ARCH "Optimize Release builds for the host CPU (-march=native)" ON)
 
 check_ipo_supported(RESULT LUMIMAJA_IPO_SUPPORTED OUTPUT _lumimaja_ipo_error)
@@ -60,6 +61,26 @@ if(NOT NO_QR)
   pkg_check_modules(QRENCODE REQUIRED IMPORTED_TARGET libqrencode)
 else()
   message(STATUS "QR code support disabled (-DNO_QR=ON)")
+endif()
+
+set(LUMIMAJA_HAVE_BLAKE3 FALSE)
+if(NOT NO_BLAKE3)
+  pkg_check_modules(BLAKE3 IMPORTED_TARGET libblake3)
+  if(BLAKE3_FOUND)
+    set(LUMIMAJA_HAVE_BLAKE3 TRUE)
+    message(STATUS "BLAKE3 support enabled (libblake3 via pkg-config)")
+  else()
+    find_path(BLAKE3_INCLUDE_DIR NAMES blake3.h)
+    find_library(BLAKE3_LIBRARY NAMES blake3)
+    if(BLAKE3_INCLUDE_DIR AND BLAKE3_LIBRARY)
+      set(LUMIMAJA_HAVE_BLAKE3 TRUE)
+      message(STATUS "BLAKE3 support enabled (${BLAKE3_LIBRARY})")
+    else()
+      message(STATUS "BLAKE3 hashing disabled (libblake3 not found; recorded BLAKE3 hashes remain searchable)")
+    endif()
+  endif()
+else()
+  message(STATUS "BLAKE3 hashing disabled (-DNO_BLAKE3=ON; recorded BLAKE3 hashes remain searchable)")
 endif()
 
 if(NOT DEFINED wxWidgets_CONFIG_EXECUTABLE)
@@ -132,6 +153,9 @@ if(NOT YKPERS_FOUND)
 endif()
 if(NO_QR)
   target_compile_definitions(lumimaja_build_settings INTERFACE NO_QR)
+endif()
+if(LUMIMAJA_HAVE_BLAKE3)
+  target_compile_definitions(lumimaja_build_settings INTERFACE HAVE_BLAKE3)
 endif()
 
 target_compile_options(lumimaja_build_settings INTERFACE
@@ -346,6 +370,7 @@ list(APPEND LUMIMAJA_GENERATED_UI_ASSETS "${_lumimaja_help_content}")
 # ---------------------------------------------------------------------------
 
 set(LUMIMAJA_CORE_SRCS
+  src/core/Attachment.cpp
   src/core/CheckVersion.cpp
   src/core/Command.cpp
   src/core/CoreImpExp.cpp
@@ -438,6 +463,14 @@ target_link_libraries(lumimaja_core
     PkgConfig::XTST
     Threads::Threads
 )
+if(LUMIMAJA_HAVE_BLAKE3)
+  if(BLAKE3_FOUND)
+    target_link_libraries(lumimaja_core PUBLIC PkgConfig::BLAKE3)
+  else()
+    target_include_directories(lumimaja_core PRIVATE "${BLAKE3_INCLUDE_DIR}")
+    target_link_libraries(lumimaja_core PUBLIC "${BLAKE3_LIBRARY}")
+  endif()
+endif()
 if(LUMIMAJA_IPO_SUPPORTED)
   set_target_properties(lumimaja_core PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
 endif()
@@ -577,6 +610,11 @@ if(BUILD_TESTING)
   lumimaja_add_test(pinned_tests src/test/pinned_tests.cpp)
   target_compile_definitions(pinned_tests PRIVATE
     LUMIMAJA_XSD_PATH="${CMAKE_CURRENT_SOURCE_DIR}/xml/lumimaja.xsd"
+  )
+  lumimaja_add_test(attachment_tests src/test/attachment_tests.cpp)
+  target_compile_definitions(attachment_tests PRIVATE
+    LUMIMAJA_XSD_PATH="${CMAKE_CURRENT_SOURCE_DIR}/xml/lumimaja.xsd"
+    LUMIMAJA_TEST_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}"
   )
   lumimaja_add_test(passphrase_tests src/test/passphrase_tests.cpp)
 endif()

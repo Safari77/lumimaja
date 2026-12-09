@@ -126,6 +126,9 @@ public:
     NotesMonospace,
     ClearClipboardAfterTimeout,
     MaskPinnedTotp,
+    AttachmentRecordSha256,
+    AttachmentRecordBlake2b,
+    AttachmentRecordBlake3,
     NumBoolPrefs};
 
   enum IntPrefs {Column1Width, Column2Width, Column3Width, Column4Width,
@@ -141,6 +144,8 @@ public:
     AppearanceMode,
     IconScale,
     HelpDlgWidth, HelpDlgHeight, HelpDlgSashPos,
+    AttachmentMaxSizeMiB,
+    AttPreviewDlgWidth, AttPreviewDlgHeight,
     NumIntPrefs};
 
   enum StringPrefs {CurrentBackup, CurrentFile, LastView, DefaultUsername,
@@ -150,6 +155,7 @@ public:
     LastUsedKeyboard, VKeyboardFontName, VKSampleText, AltNotesEditor,
     LanguageFile, DefaultSymbols, NotesFont, NotesSampleText, AutotypeTaskDelays,
     NotesMonoFont,
+    AttListColWidths,
     NumStringPrefs};
 
   // for DoubleClickAction and ShiftDoubleClickAction

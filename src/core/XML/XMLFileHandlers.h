@@ -21,6 +21,18 @@
 // Entry types
 enum {NORMAL = 0, ALIAS, SHORTCUT};
 
+struct xml_attachment_entry {
+  StringX filename;
+  StringX source_path;
+  StringX sha256;
+  StringX blake2b;
+  StringX blake3;
+  StringX is_text;
+  StringX lines;
+  StringX words;
+  StringX data_b64;
+};
+
 // New imported entry
 struct pw_entry {
   int id;
@@ -50,6 +62,7 @@ struct pw_entry {
   unsigned char ucprotected;
   bool bnote;
   bool bpinned;
+  std::vector<xml_attachment_entry> attachments;
   PWPolicy pwp;
   int entrytype;
   bool bforce_normal_entry;
@@ -116,6 +129,8 @@ protected:
 
   vdb_entries m_ventries;
   pw_entry *m_cur_entry;
+  bool m_in_attachment;
+  xml_attachment_entry m_cur_attachment;
 
   StringX m_sxElemContent;
   stringT m_strErrorMessage;

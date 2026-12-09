@@ -22,6 +22,7 @@
 #include "ItemField.h"
 #include "PWSprefs.h"
 #include "PWPolicy.h"
+#include "Attachment.h"
 #include "os/UUID.h"
 #include "StringX.h"
 
@@ -90,6 +91,7 @@ public:
     RESERVED_ATTREF = 0x1a, // Reserved (attachment reference in V4)
     TWOFACTORKEY = 0x1b,    // Base32-encoded TOTP-SHA1 secret key
     ENTRYFLAGS = 0x1c,      // 1-byte bitfield (Note, Pinned, ...)
+    ATTACHMENTS = 0x1d,     // Encrypted inline attachments blob
     LAST,        // Start of unknown fields!
     END = 0xff,
     // Internal fields only - used in filters
@@ -218,6 +220,10 @@ public:
   StringX GetEntryFlagsString() const;
   bool IsNote() const { return (GetEntryFlags() & EF_NOTE) != 0; }
   bool IsPinned() const { return (GetEntryFlags() & EF_PINNED) != 0; }
+  bool GetAttachments(PWSAttachment::AttachmentList &out) const;
+  bool GetAttachmentsMetadata(std::vector<PWSAttachment::AttachmentMetadata> &out) const;
+  StringX GetAttachmentsSearchText() const;
+  StringX GetAttachmentsPlaintextSummary() const;
   std::vector<FieldType> GetNonNoteFieldsSet() const;
   bool ConvertToNote(bool appendNonSecretToNotes = false);
 
@@ -283,6 +289,7 @@ public:
   void SetEntryFlags(const StringX &value);
   void SetNote(bool bOnOff);
   void SetPinned(bool bOnOff);
+  bool SetAttachments(const PWSAttachment::AttachmentList &items);
 
   void SetFieldValue(FieldType ft, const StringX &value);
 
@@ -336,6 +343,7 @@ public:
   bool IsKBShortcutSet() const             { return IsFieldSet(KBSHORTCUT);}
   bool IsTwoFactorKeySet() const           { return IsFieldSet(TWOFACTORKEY);}
   bool IsEntryFlagsSet() const             { return IsFieldSet(ENTRYFLAGS); }
+  bool IsAttachmentsSet() const            { return IsFieldSet(ATTACHMENTS); }
     
   bool IsGroupEmpty() const                { return !IsGroupSet();         }
   bool IsUserEmpty() const                 { return !IsUserSet();          }
@@ -431,6 +439,7 @@ inline bool CItemData::IsTextField(unsigned char t)
     t == XTIME_INT  ||
     t == RESERVED   || t == DCA    || t == SHIFTDCA || t == PROTECTED ||
     t == KBSHORTCUT || t == RESERVED_ATTREF || t == ENTRYFLAGS ||
+    t == ATTACHMENTS ||
     t >= LAST);
 }
 #endif /* __ITEMDATA_H */

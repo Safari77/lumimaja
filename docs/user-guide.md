@@ -49,6 +49,14 @@ When built with `ykpers-1` support, Lumimaja can combine your master passkey wit
 - Generate high-entropy Diceware passphrases with selectable wordlist (English EFF, German, Latin), word count, separator, and capitalization.
 - Define reusable character-set policies under **Manage → Password Policies** and assign them per entry or as the database default.
 
+### Encrypted Attachments
+
+- Attach one or more files to any **Entry** or **Secure Note** under the **Attachments** tab in the Edit dialog. Filenames and original absolute source paths are NFC-normalized via `utf8proc`, payloads are encrypted inside the `LuM3` vault, and UTF-8 text attachments precalculate line and word counts for display without opening the file.
+- Use **Refresh from Disk** next to **Add File...** to reload an attachment from its stored original path; Lumimaja compares the current attachment against the file on disk (showing byte-size differences for binary files, and size, line, and word count deltas for UTF-8 text files) before replacing it.
+- Configure the maximum attachment file size (default `10 MiB`) and optional searchable hash recording (**SHA-256**, **BLAKE2b**, and **BLAKE3** when built with `libblake3`) under **Options → Security**. Recorded hashes and attachment filenames are matched directly by `Ctrl+F` search without re-hashing (including previously recorded BLAKE3 hashes even if Lumimaja is later built without `libblake3`).
+- Small UTF-8 text attachments (up to `1 MiB`) can be previewed and copied safely in memory without writing temporary files to disk; Lumimaja remembers both the **Preview Text** window size and the **Attachments** list column widths across sessions.
+- **Save As...** enforces strict destination checks: symlinks, special files, non-user-owned directories, world-writable directories, and `/tmp`, `/var/tmp`, `/dev/shm` are hard-blocked; paths outside `$HOME` or on network/FUSE mounts require explicit confirmation; files are written atomically with `0600` permissions, verified against their BLAKE2b integrity digest, `fsync`ed, and atomically renamed into place.
+
 ## Autotype
 
 Autotype types credentials directly into the previously focused X11 window using `Xtst` (**Edit → Perform Autotype**, `Ctrl+T`).

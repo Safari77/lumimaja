@@ -39,6 +39,7 @@
 #include "./pwsmenushortcuts.h"
 #include "pwsafeapp.h" // for set/get hashMemKiB / hashPasses
 #include "../../core/PWSfileV3.h"
+#include "core/Attachment.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -224,6 +225,10 @@ void COptions::Init()
   m_hashMemMiBSB = NULL;
   m_hashPassesSliderCtrl = NULL;
   m_hashPassesSB = NULL;
+  m_attMaxSizeMiBSB = nullptr;
+  m_attRecordSha256CB = nullptr;
+  m_attRecordBlake2bCB = nullptr;
+  m_attRecordBlake3CB = nullptr;
   m_sysusesystrayCB = NULL;
   m_systrayclosediconcolourRB = NULL;
   m_sysmaxREitemsSB = NULL;
@@ -722,6 +727,34 @@ void COptions::CreateControls()
                                                       wxDefaultPosition, wxDefaultSize, 0 );
   itemBoxSizer101->Add(itemStaticText104, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
+  wxStaticBox* attBox = new wxStaticBox(itemPanel86, wxID_ANY, _("Encrypted Attachments"));
+  wxStaticBoxSizer* attSizer = new wxStaticBoxSizer(attBox, wxVERTICAL);
+  itemBoxSizer87->Add(attSizer, 0, wxGROW|wxALL, 5);
+
+  wxBoxSizer* attSizeRow = new wxBoxSizer(wxHORIZONTAL);
+  attSizer->Add(attSizeRow, 0, wxGROW|wxALL, 2);
+  attSizeRow->Add(new wxStaticText(itemPanel86, wxID_STATIC, _("Maximum file size:")),
+                  0, wxALIGN_CENTER_VERTICAL|wxALL, 4);
+  m_attMaxSizeMiBSB = new wxSpinCtrl(itemPanel86, ID_SPINCTRL_ATT_MAX_MIB, wxT("10"),
+                                     wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 1, 100, 10);
+  attSizeRow->Add(m_attMaxSizeMiBSB, 0, wxALIGN_CENTER_VERTICAL|wxALL, 4);
+  attSizeRow->Add(new wxStaticText(itemPanel86, wxID_STATIC, _("MiB per attachment")),
+                  0, wxALIGN_CENTER_VERTICAL|wxALL, 4);
+
+  wxBoxSizer* attHashRow = new wxBoxSizer(wxHORIZONTAL);
+  attSizer->Add(attHashRow, 0, wxGROW|wxALL, 2);
+  attHashRow->Add(new wxStaticText(itemPanel86, wxID_STATIC, _("Record searchable hashes:")),
+                  0, wxALIGN_CENTER_VERTICAL|wxALL, 4);
+  m_attRecordSha256CB = new wxCheckBox(itemPanel86, ID_CHECKBOX_ATT_SHA256, _("SHA-256"));
+  attHashRow->Add(m_attRecordSha256CB, 0, wxALIGN_CENTER_VERTICAL|wxALL, 4);
+  m_attRecordBlake2bCB = new wxCheckBox(itemPanel86, ID_CHECKBOX_ATT_BLAKE2B, _("BLAKE2b"));
+  attHashRow->Add(m_attRecordBlake2bCB, 0, wxALIGN_CENTER_VERTICAL|wxALL, 4);
+  const wxString b3Label = PWSAttachment::IsBlake3Available()
+      ? _("BLAKE3")
+      : _("BLAKE3 (libblake3 not compiled in)");
+  m_attRecordBlake3CB = new wxCheckBox(itemPanel86, ID_CHECKBOX_ATT_BLAKE3, b3Label);
+  m_attRecordBlake3CB->Enable(PWSAttachment::IsBlake3Available());
+  attHashRow->Add(m_attRecordBlake3CB, 0, wxALIGN_CENTER_VERTICAL|wxALL, 4);
 
   GetBookCtrl()->AddPage(itemPanel86, _("Security"));
 
@@ -1040,6 +1073,21 @@ void COptions::PrefsToPropSheet()
   m_hashMemModified = false;
   m_hashPassesModified = false;
 
+  if (m_attMaxSizeMiBSB != nullptr) {
+    m_attMaxSizeMiBSB->SetValue(
+        std::clamp<int>(static_cast<int>(prefs->GetPref(PWSprefs::AttachmentMaxSizeMiB)), 1, 100));
+  }
+  if (m_attRecordSha256CB != nullptr) {
+    m_attRecordSha256CB->SetValue(prefs->GetPref(PWSprefs::AttachmentRecordSha256));
+  }
+  if (m_attRecordBlake2bCB != nullptr) {
+    m_attRecordBlake2bCB->SetValue(prefs->GetPref(PWSprefs::AttachmentRecordBlake2b));
+  }
+  if (m_attRecordBlake3CB != nullptr) {
+    m_attRecordBlake3CB->SetValue(PWSAttachment::IsBlake3Available() &&
+                                  prefs->GetPref(PWSprefs::AttachmentRecordBlake3));
+  }
+
   // System preferences
   m_sysmaxREitemsSB->SetValue(prefs->GetPref(PWSprefs::MaxREItems));
   m_sysusesystrayCB->SetValue(prefs->GetPref(PWSprefs::UseSystemTray));
@@ -1170,6 +1218,20 @@ void COptions::PropSheetToPrefs()
         static_cast<uint32>(std::max(0, m_hashMemMiBSB->GetValue())),
         minHashMemMiB, m_maxHashMemMiB);
     app->SetHashMemKiB(memMiB * 1024U);
+  }
+
+  if (m_attMaxSizeMiBSB != nullptr) {
+    prefs->SetPref(PWSprefs::AttachmentMaxSizeMiB,
+                   static_cast<unsigned int>(std::clamp(m_attMaxSizeMiBSB->GetValue(), 1, 100)));
+  }
+  if (m_attRecordSha256CB != nullptr) {
+    prefs->SetPref(PWSprefs::AttachmentRecordSha256, m_attRecordSha256CB->GetValue());
+  }
+  if (m_attRecordBlake2bCB != nullptr) {
+    prefs->SetPref(PWSprefs::AttachmentRecordBlake2b, m_attRecordBlake2bCB->GetValue());
+  }
+  if (m_attRecordBlake3CB != nullptr && PWSAttachment::IsBlake3Available()) {
+    prefs->SetPref(PWSprefs::AttachmentRecordBlake3, m_attRecordBlake3CB->GetValue());
   }
 
   // System preferences

@@ -28,7 +28,9 @@
 #include "wx/statline.h"
 #include "wx/tglbtn.h"
 #include "wx/timer.h"
+#include "wx/listctrl.h"
 ////@end includes
+#include "core/Attachment.h"
 #include "core/ItemData.h"
 #include "core/PWScore.h"
 
@@ -75,6 +77,14 @@ class UIInterFace;
 #define ID_NOTES_MONO_BTN 10220
 #define ID_PASSPHRASE_BTN 10221
 #define ID_TOTP_QR_BTN 10222
+#define ID_PANEL_ATTACHMENTS 10223
+#define ID_ATT_LIST 10224
+#define ID_ATT_ADD_BTN 10225
+#define ID_ATT_REFRESH_BTN 10230
+#define ID_ATT_SAVE_BTN 10226
+#define ID_ATT_PREVIEW_BTN 10227
+#define ID_ATT_COPY_HASHES_BTN 10228
+#define ID_ATT_REMOVE_BTN 10229
 #define ID_TEXTCTRL7 10098
 #define ID_PANEL_ADDITIONAL 10085
 #define ID_TEXTCTRL6 10094
@@ -178,6 +188,15 @@ public:
   void OnTotpTimer( wxTimerEvent& event );
   void OnNotesMonoToggle( wxCommandEvent& event );
   void OnSize( wxSizeEvent& event );
+  void OnAttAddClick( wxCommandEvent& event );
+  void OnAttRefreshClick( wxCommandEvent& event );
+  void OnAttSaveClick( wxCommandEvent& event );
+  void OnAttPreviewClick( wxCommandEvent& event );
+  void OnAttCopyHashesClick( wxCommandEvent& event );
+  void OnAttRemoveClick( wxCommandEvent& event );
+  void OnAttSelectionChanged( wxListEvent& event );
+  void OnAttItemActivated( wxListEvent& event );
+  void OnAttColEndDrag( wxListEvent& event );
 
   /// wxEVT_SET_FOCUS event handler for ID_TEXTCTRL7
   void OnNoteSetFocus( wxFocusEvent& event );
@@ -365,7 +384,23 @@ private:
   bool m_isNote;
   bool m_convertingNoteToEntry;
   CItemData m_item;
+  wxListCtrl* m_attListCtrl{nullptr};
+  wxButton* m_attAddBtn{nullptr};
+  wxButton* m_attRefreshBtn{nullptr};
+  wxButton* m_attSaveBtn{nullptr};
+  wxButton* m_attPreviewBtn{nullptr};
+  wxButton* m_attCopyHashesBtn{nullptr};
+  wxButton* m_attRemoveBtn{nullptr};
+  wxStaticText* m_attDetailsLabel{nullptr};
+  PWSAttachment::AttachmentList m_attachments;
+  bool m_attachmentsModified{false};
+  size_t m_attachmentsPageIdx{static_cast<size_t>(-1)};
   void ItemFieldsToPropSheet();
+  void RefreshAttachmentsList();
+  void UpdateAttachmentControls();
+  void RestoreAttachmentColumnWidths();
+  void SaveAttachmentColumnWidths() const;
+  long GetSelectedAttachmentIndex() const;
   void SetupDCAComboBoxes(wxComboBox *pcbox, short &iDCA, bool isShift);
   void SetXTime(wxObject *src);
   void UpdatePWPolicyControls(const PWPolicy& pwp);

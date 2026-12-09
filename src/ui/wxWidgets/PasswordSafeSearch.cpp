@@ -676,6 +676,11 @@ void PasswordSafeSearch::FindMatches(const StringX& searchText, bool fCaseSensit
           found = fCaseSensitive? str.find(token) != StringX::npos: FindNoCase(token, str);
       }
 
+      if (!found && bsFields.test(CItemData::ATTACHMENTS) && afn(itr).IsAttachmentsSet()) {
+          const StringX str = afn(itr).GetAttachmentsSearchText();
+          found = fCaseSensitive? str.find(token) != StringX::npos: FindNoCase(token, str);
+      }
+
       if (!found && bsFields.test(CItemData::PWHIST)) {
           size_t pwh_max, err_num;
           PWHistList pwhistlist;

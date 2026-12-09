@@ -499,7 +499,7 @@ int PWSfileV3::ReadRecord(CItemData &item)
   return item.Read(this);
 }
 
-const uint16 VersionNum = 0x030F;
+const uint16 VersionNum = 0x0310;
 
 int PWSfileV3::WriteHeader()
 {

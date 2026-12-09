@@ -150,7 +150,7 @@ void TestV3RoundTripAndValidation()
     EXPECT(loaded.ReadFile(PathToStringX(dbPath), masterPass, true, 0, &rpt) ==
            PWScore::SUCCESS);
     EXPECT(loaded.GetHeader().m_nCurrentMajorVersion == 0x03);
-    EXPECT(loaded.GetHeader().m_nCurrentMinorVersion == 0x0F);
+    EXPECT(loaded.GetHeader().m_nCurrentMinorVersion >= 0x0F);
     EXPECT(loaded.GetNumEntries() == 2);
 
     bool foundNote = false;

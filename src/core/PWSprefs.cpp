@@ -131,6 +131,9 @@ const PWSprefs::boolPref PWSprefs::m_bool_prefs[NumBoolPrefs] = {
   {_T("NotesMonospace"), false, ptApplication},             //application
   {_T("ClearClipboardAfterTimeout"), true, ptApplication},  //application
   {_T("MaskPinnedTotp"), false, ptApplication},             //application
+  {_T("AttachmentRecordSha256"), true, ptApplication},      //application
+  {_T("AttachmentRecordBlake2b"), false, ptApplication},    //application
+  {_T("AttachmentRecordBlake3"), false, ptApplication},     //application
 };
 
 // Default value = -1 means set at runtime
@@ -178,6 +181,9 @@ const PWSprefs::intPref PWSprefs::m_int_prefs[NumIntPrefs] = {
   {_T("HelpDlgWidth"), 0, ptApplication, 0, 16384},                   // application
   {_T("HelpDlgHeight"), 0, ptApplication, 0, 16384},                  // application
   {_T("HelpDlgSashPos"), 0, ptApplication, 0, 16384},                 // application
+  {_T("AttachmentMaxSizeMiB"), 10, ptApplication, 1, 100},            // application
+  {_T("AttPreviewDlgWidth"), 0, ptApplication, 0, 16384},             // application
+  {_T("AttPreviewDlgHeight"), 0, ptApplication, 0, 16384},            // application
 };
 
 const PWSprefs::stringPref PWSprefs::m_string_prefs[NumStringPrefs] = {
@@ -207,6 +213,7 @@ const PWSprefs::stringPref PWSprefs::m_string_prefs[NumStringPrefs] = {
   {_T("NotesSampleText"), _T("AaBbYyZz 0O1IlL"), ptApplication},    // application
   {_T("AutotypeTaskDelays"), _T("100,100,100"), ptApplication},     // application
   {_T("NotesMonoFont"), _T(""), ptApplication},                     // application
+  {_T("AttListColWidths"), _T(""), ptApplication},                    // application
 };
 
 PWSprefs *PWSprefs::GetInstance()

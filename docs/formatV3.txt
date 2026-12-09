@@ -321,6 +321,7 @@ Password Policy Name        0x18        Text          Y              [19]
 Entry keyboard shortcut     0x19        4 bytes       Y              [20]
 Two Factor Key (Base32)     0x1b        Text          Y
 Entry Flags (bitfield)      0x1c        1 byte        Y              [23]
+Attachments (inline blob)   0x1d        Binary        Y              [24]
 End of Entry                0xff        [empty]       Y              [22]
 
 [1] Per-record UUID to assist in sync, merge, etc. Representation is
@@ -492,6 +493,15 @@ without breaking backwards compatability.
   0x01 - Secure Note entry (Password field is optional and omitted when empty)
   0x02 - Pinned entry (displayed in Pinned quick-access strip, tree, and tray)
 When all bits are zero, the field is omitted on write.
+
+[24] Inline Encrypted Attachments introduced in format version 0x0310.
+Contains a versioned binary sequence (version = 1 or 2, uint32 count) of
+attachments, each storing an NFC-normalized UTF-8 filename, flags (UTF-8 text /
+SHA-256 / BLAKE2b / BLAKE3 / SourcePath [v2]), precalculated uint64 line and
+word counts, mandatory 32-byte BLAKE2b-256 integrity digest, optional 32-byte
+search digests, optional NFC-normalized original absolute source path (v2,
+when flag 0x10 is set), and raw payload bytes. Encrypted in memory via
+CItemField and on disk inside the LuM3 AEAD stream.
 
 4. Extensibility
 

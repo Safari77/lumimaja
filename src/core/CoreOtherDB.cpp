@@ -235,6 +235,7 @@ void PWScore::Compare(PWScore *pothercore,
         CompareField(CItemData::EMAIL, bsFields, currentItem, compItem, bsConflicts);
         CompareField(CItemData::PROTECTED, bsFields, currentItem, compItem, bsConflicts);
         CompareField(CItemData::ENTRYFLAGS, bsFields, currentItem, compItem, bsConflicts);
+        CompareField(CItemData::ATTACHMENTS, bsFields, currentItem, compItem, bsConflicts);
 
         if (bsFields.test(CItemData::KBSHORTCUT) &&
             currentItem.GetKBShortcut() != compItem.GetKBShortcut())
