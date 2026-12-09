@@ -5,24 +5,22 @@ new random IV (TwoFish CBC mode), but all the records are written in one go
 (simplified code a lot).
 
 To build release version:
-  rm -rf build && mkdir build && cd build && cmake -DCMAKE_BUILD_TYPE=Release .. && make -j4
+  rm -rf build && mkdir build && cd build && cmake -DCMAKE_BUILD_TYPE=Release .. && make -j $(nproc)
 To build debug version:
-  rm -rf build && mkdir build && cd build && cmake -DCMAKE_BUILD_TYPE=Debug .. && make -j4
+  rm -rf build && mkdir build && cd build && cmake -DCMAKE_BUILD_TYPE=Debug .. && make -j $(nproc)
 To change compiler:
   cmake -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ ..
   To use clang-analyzer, also do "scan-build --use-cc=clang --use-c++=clang++ make -j4"
   instead of "make -j4" (example for Fedora 29).
 
 Check if release binary is hardened as expected:
-  hardening-check build/lumimaja
+  checksec --file=build/lumimaja
 
 Yubikey support (ykpers) is autodetected,
   "cmake -D NO_YUBI=1"
 to disable it.
 
-For new databases, Argon2_d version 1.3 is used.
-For backwards compatibility lumimaja supports reading version 1.0 databases
-with Argon2_d/Argon2_i types.
+For new databases, Argon2id version 1.3 is used.
 
 Remember to change Argon2 parameters at
   Manage → Options → Security → Argon2 memory usage / passes
