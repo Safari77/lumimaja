@@ -99,7 +99,6 @@ class PasswordSafeSearch;
 #define ID_RESTORE 10058
 #define ID_PWDPOLSM 10215
 #define ID_YUBIKEY_MNG 10010
-#define ID_LANGUAGEMENU 10011
 #define ID_VISITWEBSITE 10012
 #define SYMBOL_PASSWORDSAFEFRAME_STYLE wxCAPTION|wxRESIZE_BORDER|wxSYSTEM_MENU|wxMINIMIZE_BOX|wxMAXIMIZE_BOX|wxCLOSE_BOX
 #define SYMBOL_PASSWORDSAFEFRAME_TITLE _("Lumimaja")
@@ -131,23 +130,7 @@ enum {
   ID_TRAYRECENT_ENTRY_HELP2,
   ID_TOOLBAR_NEW,
   ID_TOOLBAR_CLASSIC,
-  ID_SYNCHRONIZE,
-
-  // languages
-  ID_LANGUAGE_BEGIN,
-  ID_LANGUAGE_CHINESE,
-  ID_LANGUAGE_DANISH,
-  ID_LANGUAGE_DUTCH,
-  ID_LANGUAGE_ENGLISH,
-  ID_LANGUAGE_FRENCH,
-  ID_LANGUAGE_GERMAN,
-  ID_LANGUAGE_ITALIAN,
-  ID_LANGUAGE_KOREAN,
-  ID_LANGUAGE_POLISH,
-  ID_LANGUAGE_RUSSIAN,
-  ID_LANGUAGE_SPANISH,
-  ID_LANGUAGE_SWEDISH,
-  ID_LANGUAGE_END
+  ID_SYNCHRONIZE
 };
 
 /*!
@@ -260,9 +243,6 @@ public:
 
   /// wxEVT_COMMAND_MENU_SELECTED event handler for ID_PWDPOLSM
   void OnPwdPolsMClick( wxCommandEvent& evt);
-
-  /// wxEVT_COMMAND_MENU_SELECTED event handler for ID_LANGUAGEMENU
-  void OnLanguageClick( wxCommandEvent& evt);
 
   /// wxEVT_COMMAND_MENU_SELECTED event handler for wxID_ABOUT
   void OnAboutClick( wxCommandEvent& evt);
@@ -532,12 +512,6 @@ public:
   template <class ExportType>
   void DoExportText();
 
-  /// Adds a sub menu with all supported languages to a given wxMenu
-  void AddLanguageMenu(wxMenu* parent);
-
-  /// Adds a language to internal list of supported languages by this application
-  void AddLanguage(int menu_id, wxLanguage lang_id, const wxString& lang_name);
-
   PWScore &m_core;
   enum {TREE, GRID} m_currentView;
   PasswordSafeSearch* m_search;
@@ -553,17 +527,6 @@ public:
   // top-level windows that we hid while locking the UI
   wxWindowList hiddenWindows;
 
-  /*
-   * The map associates menu item id's with language specific data represented by a tuple.
-   * The tuple consists of the wxWidgets language identifier, the language name as wxString
-   * as it should appear in the menu and of an indicator whether the language can be
-   * activated or not.
-   */
-  std::map<int, std::tuple<wxLanguage, wxString, bool> > m_languages;
-
-  // The selected language menu id
-  int m_selectedLanguage;
-  void RegisterLanguageMenuItems();
   // we need to prevent multiple call to db (un)locker and UI hider
   // These mutexes must not be recursive!
   wxMutex m_dblockMutex, m_hideUIMutex;

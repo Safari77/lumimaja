@@ -108,16 +108,13 @@ public:
     wxHtmlHelpController* m_helpController;
     wxIconBundle m_appIcons;
     wxLocale *m_locale; // set in Init(), deleted in d'tor, unused elsewhere
-    bool ActivateHelp(wxLanguage language);
+    bool ActivateHelp();
  public:
     CRecentDBList &recentDatabases();
     uint32 GetHashPasses() const {return m_core.GetHashPasses();}
     void SetHashPasses(uint32 value) {m_core.SetHashPasses(value);}
     uint32 GetHashMemKiB() const {return m_core.GetHashMemKiB();}
     void SetHashMemKiB(uint32 value) {m_core.SetHashMemKiB(value);}
-    bool ActivateLanguage(wxLanguage language, bool tryOnly);
-    wxLanguage GetSystemLanguage();
-    wxLanguage GetSelectedLanguage();
 };
 
 /*!

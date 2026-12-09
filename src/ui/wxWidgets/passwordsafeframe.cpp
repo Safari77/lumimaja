@@ -146,8 +146,6 @@ BEGIN_EVENT_TABLE( PasswordSafeFrame, wxFrame )
   EVT_MENU( ID_YUBIKEY_MNG, PasswordSafeFrame::OnYubikeyMngClick )
 #endif
 
-  EVT_MENU_RANGE( ID_LANGUAGE_BEGIN, ID_LANGUAGE_END, PasswordSafeFrame::OnLanguageClick )
-
   EVT_MENU( wxID_ABOUT, PasswordSafeFrame::OnAboutClick )
 
 ////@end PasswordSafeFrame event table entries
@@ -356,43 +354,6 @@ void PasswordSafeFrame::Init()
   m_grid = NULL;
   m_tree = NULL;
 ////@end PasswordSafeFrame member initialisation
-  RegisterLanguageMenuItems();
-}
-
-/**
- Register menu items for available languages
-*/
-void PasswordSafeFrame::RegisterLanguageMenuItems() {
-  // Using unlocalized language names here, it will be translated in AddLanguageMenu
-  AddLanguage( ID_LANGUAGE_CHINESE, wxLANGUAGE_CHINESE, L"Chinese"  );  /* code: 'zh' */
-  AddLanguage( ID_LANGUAGE_DANISH,  wxLANGUAGE_DANISH,  L"Danish"   );  /* code: 'da' */
-  AddLanguage( ID_LANGUAGE_DUTCH,   wxLANGUAGE_DUTCH,   L"Dutch"    );  /* code: 'nl' */
-  AddLanguage( ID_LANGUAGE_ENGLISH, wxLANGUAGE_ENGLISH, L"English"  );  /* code: 'en' */
-  AddLanguage( ID_LANGUAGE_FRENCH,  wxLANGUAGE_FRENCH,  L"French"   );  /* code: 'fr' */
-  AddLanguage( ID_LANGUAGE_GERMAN,  wxLANGUAGE_GERMAN,  L"German"   );  /* code: 'de' */
-  AddLanguage( ID_LANGUAGE_ITALIAN, wxLANGUAGE_ITALIAN, L"Italian"  );  /* code: 'it' */
-  AddLanguage( ID_LANGUAGE_KOREAN,  wxLANGUAGE_KOREAN,  L"Korean"   );  /* code: 'ko' */
-  AddLanguage( ID_LANGUAGE_POLISH,  wxLANGUAGE_POLISH,  L"Polish"   );  /* code: 'pl' */
-  AddLanguage( ID_LANGUAGE_RUSSIAN, wxLANGUAGE_RUSSIAN, L"Russian"  );  /* code: 'ru' */
-  AddLanguage( ID_LANGUAGE_SPANISH, wxLANGUAGE_SPANISH, L"Spanish"  );  /* code: 'es' */
-  AddLanguage( ID_LANGUAGE_SWEDISH, wxLANGUAGE_SWEDISH, L"Swedish"  );  /* code: 'sv' */
-
-  m_selectedLanguage = ID_LANGUAGE_ENGLISH;
-  wxLanguage current_language = wxGetApp().GetSelectedLanguage();
-  for (auto &item : m_languages) {
-    if (get<0>(item.second) == current_language) {
-      m_selectedLanguage = item.first;
-      pws_os::Trace(L"Found user-preferred language: menu id= %d, lang id= %d\n", m_selectedLanguage, current_language);
-    }
-    // Mark whether language can be activated
-    get<2>(item.second) = wxGetApp().ActivateLanguage(get<0>(item.second), true);
-  }
-  // Don't activate language here!
-  // 1st - selected language already activated
-  // 2nd - when we called from constructor, its caption parameter points
-  //       to string located inside previously selected global translation object
-  //       (leads to crash in Release, but works in Debug)
-  pws_os::Trace(L"Selected language: menu id= %d\n", m_selectedLanguage);
 }
 
 /**
@@ -511,8 +472,6 @@ void PasswordSafeFrame::CreateMenubar()
   itemMenu72->AppendSeparator();
   itemMenu72->Append(ID_YUBIKEY_MNG, _("YubiKey..."), _T("Configure and backup YubiKeys"), wxITEM_NORMAL);
 #endif
-  itemMenu72->AppendSeparator();
-  AddLanguageMenu( itemMenu72 );
 
   menuBar->Append(itemMenu72, _("&Manage"));
   wxMenu* itemMenu79 = new wxMenu;
@@ -534,8 +493,6 @@ void PasswordSafeFrame::CreateMenubar()
   // Update menu selections
   GetMenuBar()->Check( (m_currentView == TREE) ? ID_TREE_VIEW : ID_LIST_VIEW, true);
   GetMenuBar()->Check( PWSprefs::GetInstance()->GetPref(PWSprefs::UseNewToolbar) ? ID_TOOLBAR_NEW: ID_TOOLBAR_CLASSIC, true );
-  if ((m_selectedLanguage > ID_LANGUAGE_BEGIN) && (m_selectedLanguage < ID_LANGUAGE_END))
-    GetMenuBar()->Check( m_selectedLanguage, true );
 }
 
 /**
@@ -570,61 +527,6 @@ void PasswordSafeFrame::CreateControls()
   const CRecentDBList& rdb = wxGetApp().recentDatabases();
   Connect(rdb.GetBaseId(), rdb.GetBaseId() + rdb.GetMaxFiles() - 1, wxEVT_COMMAND_MENU_SELECTED,
             wxCommandEventHandler(PasswordSafeFrame::OnOpenRecentDB));
-}
-
-/**
- * Creates the language sub menu.
- *
- * \param parent the parent to which the sub-menu should be added
- */
-void PasswordSafeFrame::AddLanguageMenu(wxMenu* parent)
-{
-  if (parent == nullptr)
-    return;
-  wxMenu* child = new wxMenu;
-  wxMenuItem* menu_item = nullptr;
-  wxLanguage system_language = wxGetApp().GetSystemLanguage();
-
-  for (auto &item : m_languages) {
-    wxString lang_name = _(get<1>(item.second));
-    if (get<0>(item.second) == system_language) {
-      lang_name = L"[ " + lang_name + L" ]";
-    }
-    if (m_selectedLanguage != ID_LANGUAGE_ENGLISH && item.first == ID_LANGUAGE_ENGLISH) {
-      // duplicate English label to simplify switching to it  in case of wrong selection
-      lang_name += L" (English)";
-    }
-
-    menu_item = child->Append(
-        item.first,               /* The key of the map that holds menu item id's */
-        lang_name, /* The value of the map is a tuple.
-                                     The tuple consists of three elements.
-                                     Index 0: the language id as wxLanguage
-                                     Index 1: the language literal as wxString
-                                     Index 2: the indicator whether the language can be activated
-                                     */
-        L"",                   /* The menu items tooltip */
-        wxITEM_CHECK
-        );
-
-    if (menu_item != nullptr)
-      menu_item->Enable(get<2>(item.second));
-  }
-  // duplicate English label to simplify switching language in case of wrong selection
-  parent->Append(ID_LANGUAGEMENU, _("Select Language") + L" (Select Language)", child);
-}
-
-/**
- * Adds language specific data to internal map
- * for language switching functionality.
- *
- * \param menu_id the id of the language menu item
- * \param lang_id the wx framework specific language id
- * \param lang_name the textual language representation on the menu
- */
-void PasswordSafeFrame::AddLanguage(int menu_id, wxLanguage lang_id, const wxString& lang_name)
-{
-    m_languages[menu_id] = make_tuple(lang_id, lang_name, false);
 }
 
 /**
@@ -1556,46 +1458,6 @@ void PasswordSafeFrame::OnCloseWindow( wxCloseEvent& evt )
 #else
     HideUI(lockOnMinimize);
 #endif
-  }
-}
-
-/**
- * Changes the language on the fly to one of the supported languages.
- *
- * \see PasswordSafeFrame::Init() for currently supported languages.
- */
-void PasswordSafeFrame::OnLanguageClick(wxCommandEvent& evt)
-{
-  auto id = evt.GetId();
-  // First, uncheck all language menu items, hence the previously selected but also the new one
-  for (size_t menu_id = ID_LANGUAGE_BEGIN+1; menu_id<ID_LANGUAGE_END; menu_id++)
-    GetMenuBar()->Check( menu_id, false );
-
-  // If a new language has been selected successfully we have to
-  // recreate the UI so that the language change takes effect
-  wxLanguage userLang=get<0>(m_languages[id]);
-  if (wxGetApp().ActivateLanguage(userLang, false)) {
-    m_selectedLanguage = id;
-    wxString userLangName=wxLocale::GetLanguageCanonicalName(userLang);
-    if (!userLangName.IsEmpty()){
-      PWSprefs::GetInstance()->SetPref(PWSprefs::LanguageFile, tostringx(userLangName));
-      pws_os::Trace(L"Saved user-preferred language: name= %ls\n", ToStr(userLangName));
-    }
-
-    // Recreate menubar
-    CreateMenubar();
-
-    // Recreate toolbar
-    ReCreateMainToolbar();
-
-    // Recreate dragbar
-    ReCreateDragToolbar();
-
-    // Recreate search bar
-    wxCHECK_RET(m_search, wxT("Search object not created so far"));
-    m_search->ReCreateSearchBar();
-  } else {
-    GetMenuBar()->Check( m_selectedLanguage, true );
   }
 }
 

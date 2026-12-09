@@ -7,9 +7,7 @@
 # when compiles OK.
 #
 
-HELP_DIRS := default pwsafeDE pwsafeFR pwsafeRU pwsafeES
-# pwsafePL -- nothing there :-(
-# pwsafeZH -- currently breaks my hhc :-(
+HELP_DIRS := default
 
 HHC = /cygdrive/c/local/HTMLHelpWorkshop/hhc.exe
 

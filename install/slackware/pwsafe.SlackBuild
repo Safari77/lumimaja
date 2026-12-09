@@ -37,7 +37,6 @@ BINDIR=$(pwd)/../../src/ui/wxWidgets/GCCUnicodeRelease
 DOCSRCDIR=$(pwd)/../../docs
 XMLSRCDIR=$(pwd)/../../xml
 HELPSRCDIR=$(pwd)/../../help
-ISRCDIR=$(pwd)/../../src/ui/wxWidgets/I18N
 ##
 PKGNAME=${PRGNAM}-${VERSION/-/.}-$ARCH-$BUILD_ID$BUILDER_ID
 ##
@@ -48,7 +47,6 @@ XMLDIR=$PREFIX/share/$PRGNAM/xml
 MANDIR=$PREFIX/man
 PIXMAPDIR=$PREFIX/share/pixmaps
 APPDIR=$PREFIX/share/applications
-IDIR=$PREFIX/share/locale
 ##
 OPTIMIZE="-O2"
 DATE=$(LC_ALL=C /bin/date +%d-%b-%Y)
@@ -121,9 +119,6 @@ cp $HELPSRCDIR/help*.zip $PKG/$HELPDIR
 #move man pages to mandir
 mkdir -p $PKG/$MANDIR/man1
 mv $PKG/$DOCDIR/*.1 $PKG/$MANDIR/man1
-#copy lang
-mkdir -p $PKG/$IDIR
-cp -R $ISRCDIR/mos/* $PKG/$IDIR
 #copy XML files
 mkdir -p $PKG/$XMLDIR
 cp $XMLSRCDIR/* $PKG/$XMLDIR

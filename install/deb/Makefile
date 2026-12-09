@@ -22,7 +22,6 @@ RELDIR  := ../../src/ui/wxWidgets/GCCUnicodeRelease
 DOCSDIR := ../../docs
 XMLDIR  := ../../xml
 HELPDIR := ../../help
-MODIR   := ../../src/ui/wxWidgets/I18N/mos
 
 LUMIMAJA-BIN := $(RELDIR)/lumimaja
 DOCS := ../../README.txt $(DOCSDIR)/ReleaseNotes.txt \
@@ -73,7 +72,6 @@ debtree:
 	@$(MKDIR) debian/usr/share/lumimaja/xml
 	@$(MKDIR) debian/usr/share/doc/lumimaja/help
 	@$(MKDIR) debian/usr/share/man/man1
-	@$(MKDIR) debian/usr/share/locale
 	@$(CP) $(LUMIMAJA-BIN) debian/usr/bin
 	@$(CHMOD) 0755 debian/usr/bin/lumimaja
 	@strip debian/usr/bin/lumimaja
@@ -87,7 +85,6 @@ debtree:
 	@gzip -9 debian/usr/share/man/man1/lumimaja.1
 	@$(CP) $(XMLFILES) debian/usr/share/lumimaja/xml
 	@$(CP) $(HELPFILES) debian/usr/share/doc/lumimaja/help
-	@$(CP) -r $(MODIR)/* debian/usr/share/locale
 	@$(MKDIR) debian/DEBIAN
 	@$(SED) s/VERSION/$(RELEASENAME)/ < control > debian/DEBIAN/control
 	@$(CP) ../desktop/lumimaja.desktop debian/usr/share/lumimaja

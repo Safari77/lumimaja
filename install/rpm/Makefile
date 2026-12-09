@@ -17,7 +17,6 @@ CHMOD = /bin/chmod
 DOCSDIR := ../../docs
 XMLDIR  := ../../xml
 HELPDIR := ../../help
-MODIR   := ../../src/ui/wxWidgets/I18N/mos
 # I'd prefer the rpm build to be done under this directory,
 # but rpmbuild's default is ~/rpmbuild, and life's too short to find out
 # where to change this.

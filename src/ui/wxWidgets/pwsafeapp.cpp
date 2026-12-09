@@ -357,12 +357,6 @@ PwsafeApp::~PwsafeApp()
 void PwsafeApp::Init()
 {
   m_locale = new wxLocale;
-  wxLocale::AddCatalogLookupPathPrefix(L"/usr/share/locale");
-  wxLocale::AddCatalogLookupPathPrefix(L"/usr");
-  wxLocale::AddCatalogLookupPathPrefix(L"/usr/local");
-#if defined(_DEBUG) || defined(DEBUG)
-  wxLocale::AddCatalogLookupPathPrefix(L"../I18N/mos");
-#endif
 
 ////@begin PwsafeApp member initialisation
 ////@end PwsafeApp member initialisation
@@ -382,20 +376,8 @@ void PwsafeApp::OnAssertFailure(const wxChar *file, int line, const wxChar *func
 #endif
 
 
-/** Activate help subsystem for given language
-* @param language help language for activation (if not found, default will be used)
-*/
-bool PwsafeApp::ActivateHelp(wxLanguage language) {
-  wxString fileNameBase = L"help", fileExt=L".zip", defaultSuffix=L"EN"+fileExt;
-  wxString langSuffix = wxLocale::GetLanguageCanonicalName(language);
-  // Get only two letters
-  if (langSuffix.length() >= 2) {
-    langSuffix = langSuffix.substr(0, 2).Upper() + fileExt;
-  }
-  else { // English is default
-    langSuffix = defaultSuffix;
-  }
-
+/** Activate English help subsystem */
+bool PwsafeApp::ActivateHelp() {
   // Destroy current instance if any
   if (m_helpController) {
     m_helpController->Quit();
@@ -403,14 +385,10 @@ bool PwsafeApp::ActivateHelp(wxLanguage language) {
     m_helpController = nullptr;
   }
 
-  wxFileName helpFileName = wxFileName(towxstring(pws_os::gethelpdir()), fileNameBase+langSuffix);
+  const wxFileName helpFileName(towxstring(pws_os::gethelpdir()), L"helpEN.zip");
   if (!helpFileName.IsFileReadable()) {
-    pws_os::Trace(L"Help file for selected language %ls unavailable. Will retry with default.", ToStr(helpFileName.GetFullPath()));
-    helpFileName = wxFileName(towxstring(pws_os::gethelpdir()), fileNameBase+defaultSuffix);
-    if (!helpFileName.IsFileReadable()) {
-      pws_os::Trace(L"Help file for default language %ls unavailable.", ToStr(helpFileName.GetFullPath()));
-      return false;
-    }
+    pws_os::Trace(L"Help file %ls unavailable.", ToStr(helpFileName.GetFullPath()));
+    return false;
   }
 
   m_helpController = new wxHtmlHelpController(wxHF_DEFAULT_STYLE|wxHF_FRAME, nullptr);
@@ -520,12 +498,9 @@ bool PwsafeApp::OnInit()
   // OK to load prefs now
   PWSprefs *prefs = PWSprefs::GetInstance();
 
-  // Initialize language only after parsing cmd_cfg and instantiating prefs,
-  // otherwise GetSelectedLanguage()&Co will instantiate prefs singleton and it
-  // will ignore config file parameter
-  wxLanguage selectedLang = GetSelectedLanguage();
-  m_locale->Init(selectedLang);
-  ActivateLanguage(selectedLang, false);
+  // Initialize English locale and help subsystem
+  m_locale->Init(wxLANGUAGE_ENGLISH);
+  ActivateHelp();
 
   // if filename passed in command line, it takes precedence
   // over that in preference:
@@ -650,97 +625,6 @@ bool PwsafeApp::OnInit()
  * to determine the system default language and
  * activate this one for the application.
  */
-wxLanguage PwsafeApp::GetSystemLanguage()
-{
-  int language = wxLocale::GetSystemLanguage();
-
-#if defined(__UNIX__) && !defined(__WXMAC__) && wxCHECK_VERSION( 2, 8, 0 )
-  // Workaround for wx bug 15006 that has been fixed in wxWidgets 2.8
-  if (language == wxLANGUAGE_UNKNOWN) {
-    std::wcerr << L"Couldn't detect locale. Trying to skip empty env. variables." << std::endl;
-    // Undefine empty environment variables and try again
-    wxString langFull;
-    if (wxGetEnv(wxT("LC_ALL"), &langFull) && !langFull) {
-      wxUnsetEnv(wxT("LC_ALL"));
-      std::wcerr << L"Empty LC_ALL variable was dropped" << std::endl;
-    }
-    if (wxGetEnv(wxT("LC_MESSAGES"), &langFull) && !langFull) {
-      wxUnsetEnv(wxT("LC_MESSAGES"));
-      std::wcerr << L"Empty LC_MESSAGES variable was dropped" << std::endl;
-    }
-    if (wxGetEnv(wxT("LANG"), &langFull) && !langFull) {
-      wxUnsetEnv(wxT("LANG"));
-      std::wcerr << L"Empty LANG variable was dropped" << std::endl;
-    }
-    language = wxLocale::GetSystemLanguage();
-  }
-#endif
-  return static_cast<wxLanguage>(language);
-}
-
-/* Get selected language (user preference or system) */
-wxLanguage PwsafeApp::GetSelectedLanguage() {
-  StringX sxUserLang=PWSprefs::GetInstance()->GetPref(PWSprefs::LanguageFile);
-  const wxLanguageInfo* langInfo=wxLocale::FindLanguageInfo(towxstring(sxUserLang));
-  if (langInfo && ActivateLanguage(static_cast<wxLanguage>(langInfo->Language), true)){
-    pws_os::Trace(L"Found user-preferred language: id= %d, name= %ls\n", langInfo->Language, sxUserLang.c_str());
-    return static_cast<wxLanguage>(langInfo->Language);
-  }
-  else{
-      // language settings found, but wasn't activated
-#ifdef DEBUG
-      if (langInfo) {
-        pws_os::Trace(L"User-preferred language can't be activated: id= %d, name= %ls\n", langInfo->Language, sxUserLang.c_str());
-      }
-#endif
-    return GetSystemLanguage();
-  }
-}
-
-
-/*!
- * Activates a language.
- *
- * \param language the wxWidgets specific enumeration of type wxLanguage representing a supported language
- * \see http://docs.wxwidgets.org/trunk/language_8h.html#a7d1c74ce43b2fb7acf7a6fa438c0ee86
- * \param tryOnly only try to load locale without resettings global instance
- */
-bool PwsafeApp::ActivateLanguage(wxLanguage language, bool tryOnly)
-{
-  static wxString DOMAIN_(L"lumimaja");
-
-  if (tryOnly && language == wxLANGUAGE_ENGLISH) {
-    return true;
-  }
-
-  bool bRes = true;
-
-  wxTranslations *translations = new wxTranslations;
-  translations->SetLanguage(language);
-
-  if (language != wxLANGUAGE_ENGLISH) {
-    if ( !translations->AddStdCatalog() ) {
-      pws_os::Trace(L"Couldn't load default language catalog for %ls\n", ToStr(wxLocale::GetLanguageName(language)));
-    }
-
-    if ( !translations->AddCatalog(DOMAIN_) ) {
-      pws_os::Trace(L"Couldn't load %ls language catalog for %ls\n", ToStr(DOMAIN_), ToStr(wxLocale::GetLanguageName(language)));
-      translations->SetLanguage(wxLANGUAGE_ENGLISH);
-    }
-    bRes = translations->IsLoaded(DOMAIN_);
-  }
-
-  if (tryOnly) {
-    delete translations;
-  }
-  else {
-    // (re)set global translation and take care of occupied memory by wxTranslations
-    wxTranslations::Set(translations);
-    ActivateHelp(language);
-  }
-  return bRes;
-}
-
 /*!
  * Cleanup for PwsafeApp
  */
