@@ -139,6 +139,7 @@ public:
     ClearClipboardTimeoutSeconds,
     AppearanceMode,
     IconScale,
+    HelpDlgWidth, HelpDlgHeight, HelpDlgSashPos,
     NumIntPrefs};
 
   enum StringPrefs {CurrentBackup, CurrentFile, LastView, DefaultUsername,

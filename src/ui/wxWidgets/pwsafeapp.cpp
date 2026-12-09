@@ -55,15 +55,16 @@ using namespace std;
 #include "pwsclip.h"
 #include <wx/gauge.h>
 #include <wx/timer.h>
-#include <wx/html/helpctrl.h>
 #include "../../os/dir.h"
 #include <wx/tokenzr.h>
 #include <wx/fs_arc.h>
+#include <wx/bookctrl.h>
 #include <wx/propdlg.h>
 #include <wx/textfile.h>
 #include <wx/snglinst.h>
 #include "../../core/PWSLog.h"
 #include "./pwsmenushortcuts.h"
+#include "HelpDialog.h"
 #include "IconProvider.h"
 #include "ThemeManager.h"
 
@@ -326,7 +327,7 @@ IMPLEMENT_CLASS( PwsafeApp, wxApp )
 
 PwsafeApp::PwsafeApp() : m_idleTimer(new wxTimer(this, IDLE_TIMER_ID)),
                          m_frame(0), m_recentDatabases(0),
-       m_helpController(nullptr), m_locale(nullptr)
+                         m_locale(nullptr)
 {
   Init();
 }
@@ -344,7 +345,6 @@ PwsafeApp::~PwsafeApp()
   PWSLog::DeleteLog();
   PWSclipboard::DeleteInstance();
 
-  delete m_helpController;
   delete m_locale;
 }
 
@@ -373,30 +373,6 @@ void PwsafeApp::OnAssertFailure(const wxChar *file, int line, const wxChar *func
 }
 #endif
 
-
-/** Activate English help subsystem */
-bool PwsafeApp::ActivateHelp() {
-  // Destroy current instance if any
-  if (m_helpController) {
-    m_helpController->Quit();
-    delete m_helpController;
-    m_helpController = nullptr;
-  }
-
-  const wxFileName helpFileName(towxstring(pws_os::gethelpdir()), L"helpEN.zip");
-  if (!helpFileName.IsFileReadable()) {
-    pws_os::Trace(L"Help file %ls unavailable.", ToStr(helpFileName.GetFullPath()));
-    return false;
-  }
-
-  m_helpController = new wxHtmlHelpController(wxHF_DEFAULT_STYLE|wxHF_FRAME, nullptr);
-  if (!m_helpController->Initialize(helpFileName.GetFullPath())){
-    delete m_helpController;
-    m_helpController = NULL;
-    return false;
-  }
-  return true;
-}
 
 /*!
  * Initialisation for PwsafeApp
@@ -499,9 +475,8 @@ bool PwsafeApp::OnInit()
   // Initialize appearance (automatic dark/light mode or user override)
   ThemeManager::Initialize();
 
-  // Initialize English locale and help subsystem
+  // Initialize English locale
   m_locale->Init(wxLANGUAGE_ENGLISH);
-  ActivateHelp();
 
   // if filename passed in command line, it takes precedence
   // over that in preference:
@@ -548,27 +523,6 @@ bool PwsafeApp::OnInit()
   }
 
   m_appIcons = IconProvider::GetAppIconBundle();
-
-
-  if (!m_helpController){ // helpController (re)created  on language activation
-    std::wcerr << L"Could not initialize help subsystem." << std::endl;
-    if (!prefs->GetPref(PWSprefs::IgnoreHelpLoadError) && !cmd_silent) {
-#if wxCHECK_VERSION(2,9,2)
-      wxRichMessageDialog dlg(NULL,
-        _("Could not initialize help subsystem. Help will not be available."),
-        _("Lumimaja: Error initializing help"), wxCENTRE|wxOK|wxICON_EXCLAMATION);
-      dlg.ShowCheckBox(_("Don't show this warning again"));
-      dlg.ShowModal();
-      if (dlg.IsCheckBoxChecked()) {
-        prefs->SetPref(PWSprefs::IgnoreHelpLoadError, true);
-        prefs->SaveApplicationPreferences();
-      }
-#else
-      wxMessageBox(_("Could not initialize help subsystem. Help will not be available."),
-      _("Lumimaja: Error initializing help"), wxOK | wxICON_ERROR);
-#endif
-    }
-  }
 
   if (!cmd_closed && !cmd_silent && !cmd_minimized) {
     // Get the file, r/w mode and password from user
@@ -814,70 +768,73 @@ int PwsafeApp::FilterEvent(wxEvent& evt) {
   return wxApp::FilterEvent(evt);
 }
 
-void PwsafeApp::OnHelp(wxCommandEvent& evt)
+std::vector<PwsafeApp::CliOptionInfo> PwsafeApp::GetCommandLineHelp()
 {
-  if (!m_helpController)
-    return;
-  wxWindow* win = wxDynamicCast(evt.GetEventObject(), wxWindow);
-  if (win) {
-    //The window associated with the event is typically the Help button.  Fail if
-    //we can't get to its parent
-    if (win->GetId() == wxID_HELP) {
-      win = win->GetParent();
-      if (win == nullptr)
-        return;
+  std::vector<CliOptionInfo> result;
+  for (size_t i = 0; cmdLineDesc[i].kind != wxCMD_LINE_NONE; ++i) {
+    CliOptionInfo info;
+    if (cmdLineDesc[i].shortName != nullptr) {
+      info.shortOpt = wxString(cmdLineDesc[i].shortName);
     }
-
-    wxString keyName, msg;
-    //Is this a property sheet?
-    wxPropertySheetDialog* propSheet = wxDynamicCast(win, wxPropertySheetDialog);
-    if (propSheet) {
-      const wxString dlgName = win->GetClassInfo()->GetClassName();
-      const wxString pageName = propSheet->GetBookCtrl()->GetPageText(propSheet->GetBookCtrl()->GetSelection());
-      keyName = dlgName + wxT('#') + pageName;
-      msg << _("Missing help definition for page \"") << pageName
-          << _("\" of \"") << dlgName
-          << wxT("\".\n");
-    } else { // !propSheet
-      keyName = win->GetClassInfo()->GetClassName();
-      msg << _("Missing help definition for window \"") << keyName
-          << wxT("\".\n");
+    if (cmdLineDesc[i].longName != nullptr) {
+      info.longOpt = wxString(cmdLineDesc[i].longName);
     }
-
-    StringToStringMap& helpmap = GetHelpMap();
-    StringToStringMap::iterator itr = helpmap.find(keyName);
-    if (itr != helpmap.end()) {
-      m_helpController->DisplaySection(itr->second);
+    if (cmdLineDesc[i].description != nullptr) {
+      info.description = wxString(cmdLineDesc[i].description);
     }
-    else {
-#ifdef __WXDEBUG__
-      msg << _("Please inform the developers.");
-      wxMessageBox(msg, _("Help Undefined"), wxOK | wxICON_EXCLAMATION);
-#endif
-    } // keyName not found in map
-  } else {
-    //just display the main page.  Could happen if the click came from a menu instead of
-    //a button, like for the top-level frame
-    m_helpController->DisplayContents();
+    result.push_back(std::move(info));
   }
+  return result;
 }
 
-PwsafeApp::StringToStringMap& PwsafeApp::GetHelpMap()
+void PwsafeApp::OnHelp(wxCommandEvent& evt)
 {
-  //may be its worth defining a class and doing all this in its ctor, but
-  //I don't want to introduce yet another set of source/header files just for this
-  static StringToStringMap helpMap;
-  static bool initialized = false;
-
-  if (!initialized) {
-#define DLG_HELP(dlgname, htmlfile) helpMap[wxSTRINGIZE_T(dlgname)] = wxSTRINGIZE_T(htmlfile);
-#define PROPSHEET_HELP(sheet, page, htmlfile) helpMap[wxString(wxSTRINGIZE_T(sheet) wxT("#")) + page] = wxSTRINGIZE_T(htmlfile);
-#include "./helpmap.h"
-#undef DLG_HELP
-#undef PROPSHEET_HELP
-    initialized = true;
+  wxWindow* win = wxDynamicCast(evt.GetEventObject(), wxWindow);
+  wxWindow* topWin = (win != nullptr) ? wxGetTopLevelParent(win) : GetTopWindow();
+  if (topWin == nullptr) {
+    topWin = GetTopWindow();
   }
-  return helpMap;
+
+  HelpDialog::Section section = HelpDialog::Section::Overview;
+  if (topWin != nullptr) {
+    const wxString cls = topWin->GetClassInfo()->GetClassName();
+    if (auto* propSheet = dynamic_cast<wxPropertySheetDialog*>(topWin); propSheet != nullptr) {
+      const int pageIdx = propSheet->GetBookCtrl()->GetSelection();
+      const wxString pageName = (pageIdx != wxNOT_FOUND)
+                                    ? propSheet->GetBookCtrl()->GetPageText(static_cast<size_t>(pageIdx))
+                                    : wxString();
+      if (cls == wxT("COptions")) {
+        if (pageName == _("Backups")) {
+          section = HelpDialog::Section::ImportExport;
+        } else if (pageName == _("Display")) {
+          section = HelpDialog::Section::Appearance;
+        } else if (pageName == _("Misc.")) {
+          section = HelpDialog::Section::Autotype;
+        } else if (pageName == _("Password Policy") || pageName == _("Password History")) {
+          section = HelpDialog::Section::Entries;
+        } else if (pageName == _("Security")) {
+          section = HelpDialog::Section::Security;
+        } else if (pageName == _("Shortcuts")) {
+          section = HelpDialog::Section::Shortcuts;
+        }
+      } else if (cls == wxT("AddEditPropSheet")) {
+        section = HelpDialog::Section::Entries;
+      }
+    } else if (cls == wxT("CSafeCombinationEntry") || cls == wxT("CSafeCombinationPrompt") ||
+               cls == wxT("CSafeCombinationSetup") || cls == wxT("CSafeCombinationChange") ||
+               cls == wxT("CYubiCfgDlg")) {
+      section = HelpDialog::Section::Security;
+    } else if (cls == wxT("CManagePasswordPolicies") || cls == wxT("CPasswordPolicy") ||
+               cls == wxT("PassphraseGenDlg") || cls == wxT("CreateShortcutDlg") ||
+               cls == wxT("EditShortcutDlg")) {
+      section = HelpDialog::Section::Entries;
+    } else if (cls == wxT("CImportTextDlg") || cls == wxT("CImportXMLDlg") ||
+               cls == wxT("CExportTextWarningDlgBase") || cls == wxT("MergeDlg")) {
+      section = HelpDialog::Section::ImportExport;
+    }
+  }
+
+  HelpDialog::Show(topWin, section);
 }
 
 /**

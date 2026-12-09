@@ -23,6 +23,7 @@
 ////@end includes
 #include "core/PWScore.h"
 #include "./RecentDBList.h"
+#include <vector>
 
 /*!
  * Forward declarations
@@ -32,7 +33,6 @@
 ////@end forward declarations
 class wxTimer;
 class PasswordSafeFrame;
-class wxHtmlHelpController;
 class wxLocale;
 
 /*!
@@ -93,6 +93,13 @@ public:
   //virtual override from some ancestor, to handle Help commands from all windows
   virtual int FilterEvent(wxEvent& evt);
 
+  struct CliOptionInfo {
+    wxString shortOpt;
+    wxString longOpt;
+    wxString description;
+  };
+  static std::vector<CliOptionInfo> GetCommandLineHelp();
+
   wxIconBundle GetAppIcons() const { return m_appIcons; }
 
  private:
@@ -102,13 +109,8 @@ public:
     enum { IDLE_TIMER_ID = 33 } ;
     CRecentDBList *m_recentDatabases;
 
-    //A map of dialog titles (or tab names) vs help sections
-    WX_DECLARE_STRING_HASH_MAP( wxString, StringToStringMap );
-    StringToStringMap& GetHelpMap();
-    wxHtmlHelpController* m_helpController;
     wxIconBundle m_appIcons;
     wxLocale *m_locale; // set in Init(), deleted in d'tor, unused elsewhere
-    bool ActivateHelp();
  public:
     CRecentDBList &recentDatabases();
     uint32 GetHashPasses() const {return m_core.GetHashPasses();}

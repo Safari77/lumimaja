@@ -323,6 +323,20 @@ add_custom_command(
 )
 list(APPEND LUMIMAJA_GENERATED_UI_ASSETS "${_lumimaja_svg_catalog}")
 
+set(_lumimaja_help_content "${CMAKE_CURRENT_BINARY_DIR}/generated/help_content.inc")
+add_custom_command(
+  OUTPUT "${_lumimaja_help_content}"
+  COMMAND "${CMAKE_COMMAND}"
+          "-DINPUT_MD=${CMAKE_CURRENT_SOURCE_DIR}/docs/user-guide.md"
+          "-DOUTPUT=${_lumimaja_help_content}"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenHelpContent.cmake"
+  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/docs/user-guide.md"
+          "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenHelpContent.cmake"
+  COMMENT "Generating embedded HTML help guide from docs/user-guide.md"
+  VERBATIM
+)
+list(APPEND LUMIMAJA_GENERATED_UI_ASSETS "${_lumimaja_help_content}")
+
 # ---------------------------------------------------------------------------
 # Core OBJECT library (avoids gcc-ar LTO segfault on static archives)
 # ---------------------------------------------------------------------------
@@ -435,6 +449,7 @@ set(LUMIMAJA_UI_SRCS
   src/ui/wxWidgets/DbSelectionPanel.cpp
   src/ui/wxWidgets/ExportTextWarningDlg.cpp
   src/ui/wxWidgets/ExternalKeyboardButton.cpp
+  src/ui/wxWidgets/HelpDialog.cpp
   src/ui/wxWidgets/IconProvider.cpp
   src/ui/wxWidgets/ImportTextDlg.cpp
   src/ui/wxWidgets/ImportXmlDlg.cpp

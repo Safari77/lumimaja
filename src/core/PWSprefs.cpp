@@ -174,6 +174,9 @@ const PWSprefs::intPref PWSprefs::m_int_prefs[NumIntPrefs] = {
                          minAppearanceMode, maxAppearanceMode},       // application
   {_T("IconScale"), defaultIconScale, ptApplication,
                     minIconScale, maxIconScale},                      // application
+  {_T("HelpDlgWidth"), 0, ptApplication, 0, 16384},                   // application
+  {_T("HelpDlgHeight"), 0, ptApplication, 0, 16384},                  // application
+  {_T("HelpDlgSashPos"), 0, ptApplication, 0, 16384},                 // application
 };
 
 const PWSprefs::stringPref PWSprefs::m_string_prefs[NumStringPrefs] = {

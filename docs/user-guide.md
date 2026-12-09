@@ -1,0 +1,84 @@
+## Overview
+
+**Lumimaja** is a Linux desktop password manager hardened with modern authenticated cryptography. All vault entries, notes, TOTP secrets, and metadata are encrypted in a single authenticated payload on disk (`LuM3` V3 format).
+
+### Key Capabilities
+
+- **Modern Cryptography:** Argon2id v1.3 key derivation with `libsodium` ChaCha20-Poly1305-IETF authenticated encryption and Unicode NFC passkey normalization.
+- **TOTP 2FA & QR Codes:** RFC 6238 time-based one-time passwords with `otpauth://` URI import/export and QR code display.
+- **Diceware Passphrases:** Cryptographically random passphrase generator with embedded English (EFF), German, and Latin wordlists.
+- **Clipboard Safety:** Automatic clipboard clearing and `x-kde-passwordManagerHint` MIME hint to keep secrets out of clipboard managers.
+- **Hardware & Desktop Integration:** Optional YubiKey HMAC-SHA1 challenge-response, X11 Autotype, system tray locking, and automatic Light/Dark mode with HiDPI vector icons.
+
+## Security & Encryption
+
+### Vault Cryptography
+
+- **Key Derivation (KDF):** Argon2id v1.3 by default for new databases (Argon2d and Argon2i v1.3 are also supported when opening existing databases). Configure memory cost and pass count under **Options → Security**.
+- **Authenticated Encryption (AEAD):** `libsodium` `crypto_aead_chacha20poly1305_ietf` encrypts and authenticates the entire vault payload so tampering is detected before decryption.
+- **Passkey Handling:** Master passkeys are NFC-normalized via `utf8proc`. Sensitive buffers use secure memory allocation and are zeroized with `sodium_memzero` on exit.
+- **Atomic Saves & Locks:** Vault saves write to a temporary file and atomically replace the target only after verification. A `.plk` lock file prevents concurrent writes from another instance.
+
+### YubiKey Challenge-Response
+
+When built with `ykpers-1` support, Lumimaja can combine your master passkey with a YubiKey HMAC-SHA1 challenge-response slot. Configure YubiKey slots under **Manage → YubiKey** and click the YubiKey button on the unlock or passphrase-change dialogs.
+
+### Clipboard & Idle Locking
+
+- Enable **Options → Security → Clear clipboard after timeout** to automatically wipe copied passwords and TOTP codes.
+- Enable **Lock password database on idle** or **Lock on minimize** to protect an open vault when stepping away.
+
+## Entries, TOTP & Passphrases
+
+### Organizing Entries
+
+- Entries can be viewed as a **Nested Tree** (grouped by dot-separated group paths such as `Work.Email`) or a **Flattened List** (**View** menu).
+- **Aliases** share the password of a base entry; **Shortcuts** mirror a base entry in another group.
+- Tree icons highlight entries nearing password expiration (amber badge) and expired passwords (red badge).
+
+### TOTP Two-Factor Authentication
+
+- Open an entry and add a Base32 TOTP secret or paste an `otpauth://totp/...` URI.
+- Copy the current 6/8-digit code from **Edit → Copy TOTP Auth Code to Clipboard** (`Ctrl+Shift+T`) or display a scannable QR code from the entry menu.
+
+### Diceware Passphrases & Password Policies
+
+- Generate high-entropy Diceware passphrases with selectable wordlist (English EFF, German, Latin), word count, separator, and capitalization.
+- Define reusable character-set policies under **Manage → Password Policies** and assign them per entry or as the database default.
+
+## Autotype
+
+Autotype types credentials directly into the previously focused X11 window using `Xtst` (**Edit → Perform Autotype**, `Ctrl+T`).
+
+### Common Autotype Tokens
+
+- `\u` — Username
+- `\p` — Password
+- `\t` — Tab key
+- `\n` or `\r` — Enter / Return key
+- `\dNNN` — Set inter-key delay to `NNN` milliseconds
+- `\wNNN` — Pause for `NNN` milliseconds (`\WNNN` pauses for `NNN` seconds)
+- `\b` — Backspace
+- `\\` — Literal backslash
+
+The default Autotype sequence is `\u\t\p\n` and can be customized globally under **Options → Misc.** or per entry in the **Additional** tab.
+
+## Import, Export & Backups
+
+### Backups & Sync
+
+- Configure automatic timestamped or numbered backups before saving under **Options → Backups**.
+- Use **File → Merge**, **File → Compare**, and **File → Synchronize** to reconcile changes between two vault files safely.
+
+### XML & Text Import / Export
+
+- **XML Import / Export** validates against `lumimaja.xsd` via Xerces-C, preserving groups, policies, TOTP settings, and metadata.
+- **Plain Text Import / Export** supports delimited fields for migration. Delete any exported plaintext or unencrypted XML files immediately after use.
+
+## Appearance & Display
+
+### Theme & HiDPI Icon Scaling
+
+- Open **Options → Display → Appearance** to choose **Theme** (**Automatic (System)**, **Light**, or **Dark**). Automatic mode follows GTK3 and the XDG Desktop Portal color-scheme preference live.
+- Use **Icon scale** (`75%`–`300%`) to resize toolbar, search bar, dragbar, tree view, system tray, and button vector icons immediately without restarting.
+- Customize tree/list, password, and notes fonts via **View → Change Font** and **Options → Display → Notes Fonts**.
