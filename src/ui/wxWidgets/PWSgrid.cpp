@@ -59,6 +59,7 @@ BEGIN_EVENT_TABLE( PWSGrid, wxGrid )
   EVT_CHAR( PWSGrid::OnChar )
   EVT_CONTEXT_MENU(PWSGrid::OnContextMenu)
   EVT_CUSTOM(wxEVT_GUI_DB_PREFS_CHANGE, wxID_ANY, PWSGrid::OnDBGUIPrefsChange)
+  EVT_SYS_COLOUR_CHANGED(PWSGrid::OnSysColourChanged)
 ////@end PWSGrid event table entries
 
 END_EVENT_TABLE()
@@ -110,6 +111,17 @@ PWSGrid::~PWSGrid()
 {
 ////@begin PWSGrid destruction
 ////@end PWSGrid destruction
+}
+
+void PWSGrid::OnSysColourChanged(wxSysColourChangedEvent& evt)
+{
+  SetDefaultCellBackgroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW));
+  SetDefaultCellTextColour(wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT));
+  SetLabelBackgroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE));
+  SetLabelTextColour(wxSystemSettings::GetColour(wxSYS_COLOUR_BTNTEXT));
+  SetGridLineColour(wxSystemSettings::GetColour(wxSYS_COLOUR_BTNSHADOW));
+  ForceRefresh();
+  evt.Skip();
 }
 
 

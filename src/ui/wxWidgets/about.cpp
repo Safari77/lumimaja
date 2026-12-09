@@ -26,6 +26,7 @@
 ////@end includes
 
 #include "about.h"
+#include "ThemeManager.h"
 #include "version.h"
 #include "passwordsafeframe.h"
 #include "core/CheckVersion.h"
@@ -156,7 +157,7 @@ void CAbout::CreateControls()
   rightSizer->Add(copyrightStaticText, 0, wxALIGN_LEFT|wxALL, 5);
 
   m_newVerStatus = new wxTextCtrl(aboutDialog, ID_TEXTCTRL, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxTE_READONLY|wxNO_BORDER); //wxSize(aboutDialog->ConvertDialogToPixels(wxSize(120, -1)).x, -1)
-  m_newVerStatus->SetBackgroundColour(wxColour(230, 231, 232));
+  m_newVerStatus->SetBackgroundColour(ThemeManager::GetSubtlePanelBackgroundColour());
   rightSizer->Add(m_newVerStatus, 0, wxALIGN_LEFT|wxALL|wxEXPAND|wxRESERVE_SPACE_EVEN_IF_HIDDEN, 5);
   m_newVerStatus->Hide();
 

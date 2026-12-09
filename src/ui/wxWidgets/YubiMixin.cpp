@@ -24,6 +24,7 @@
 #include <sstream>
 
 #include "YubiMixin.h"
+#include "ThemeManager.h"
 #include "os/linux/PWYubi.h"
 #include "os/sleep.h"
 
@@ -163,15 +164,15 @@ bool CYubiMixin::PerformChallengeResponse(wxWindow *win,
       retval = true;
     } else {
       if (status == PWYubi::TIMEOUT) {
-        m_status->SetForegroundColour(*wxRED);
+        m_status->SetForegroundColour(ThemeManager::GetErrorTextColour());
         m_status->SetLabel(_("Timeout - please try again"));
       } else { // error
-        m_status->SetForegroundColour(*wxRED);
+        m_status->SetForegroundColour(ThemeManager::GetErrorTextColour());
         m_status->SetLabel(_("Error: Bad response from YubiKey"));
       }
     }
   } else {
-    m_status->SetForegroundColour(*wxRED);
+    m_status->SetForegroundColour(ThemeManager::GetErrorTextColour());
     m_status->SetLabel(_("Error: Unconfigured YubiKey?"));
   }
   return retval;

@@ -23,6 +23,7 @@
 #endif
 
 #include "./PwsSync.h"
+#include "ThemeManager.h"
 #include "./OpenFilePickerValidator.h"
 #include "./SafeCombinationCtrl.h"
 #include "./DbSelectionPanel.h"
@@ -454,7 +455,7 @@ SyncOptionsSummaryPage::SyncOptionsSummaryPage(wxWizard* parent, SyncData* data)
 
   const wxString warning(_("WARNING!!\n\nIf you continue, fields will be updated in your existing database\nfrom your selected input database"));
   wxStaticText* txtWarn = new wxStaticText(this, wxID_ANY, warning);
-  txtWarn->SetForegroundColour(*wxRED);
+  txtWarn->SetForegroundColour(ThemeManager::GetErrorTextColour());
   sizer->Add(txtWarn, flags.Proportion(0).Bottom());
 
   SetSizerAndFit(sizer);

@@ -429,7 +429,7 @@ wxGridCellAttr* MultiSafeCompareGridTable::GetAttr(int row, int col, wxGridCellA
   int idx = row/2;
   if (m_compData->at(idx).bsDiffs.test(ColumnToField(col))) {
     wxGridCellAttr* diffAttr = attr->Clone();
-    diffAttr->SetTextColour(*wxRED);
+    diffAttr->SetTextColour(ThemeManager::GetErrorTextColour());
     return diffAttr;
   }
   else {

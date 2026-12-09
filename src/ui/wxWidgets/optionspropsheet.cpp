@@ -42,6 +42,7 @@
 #include <algorithm>
 #include <cmath>
 #include "pwsclip.h"
+#include "ThemeManager.h"
 
 #ifdef __WXMSW__
 #include <wx/msw/msvcrt.h>
@@ -201,6 +202,7 @@ void COptions::Init()
   m_notesMonoFontLBL = NULL;
   m_notesNormalFontResetBN = NULL;
   m_notesMonoFontResetBN = NULL;
+  m_appearanceRB = nullptr;
   m_DCACB = NULL;
   m_SDCACB = NULL;
   m_defusernameTXT = NULL;
@@ -381,6 +383,16 @@ void COptions::CreateControls()
   wxRadioBox* itemRadioBox43 = new wxRadioBox( itemPanel29, ID_RADIOBOX, _("Initial Tree View"), wxDefaultPosition, wxDefaultSize, itemRadioBox43Strings, 1, wxRA_SPECIFY_COLS );
   itemRadioBox43->SetSelection(0);
   itemBoxSizer30->Add(itemRadioBox43, 0, wxGROW|wxALL, 5);
+
+  wxArrayString appearanceStrings;
+  appearanceStrings.Add(_("Automatic (System)"));
+  appearanceStrings.Add(_("Light"));
+  appearanceStrings.Add(_("Dark"));
+  m_appearanceRB = new wxRadioBox(itemPanel29, ID_APPEARANCE_MODE, _("Appearance"),
+                                  wxDefaultPosition, wxDefaultSize,
+                                  appearanceStrings, 3, wxRA_SPECIFY_COLS);
+  m_appearanceRB->SetSelection(PWSprefs::AppearanceSystem);
+  itemBoxSizer30->Add(m_appearanceRB, 0, wxGROW|wxALL, 5);
 
   wxStaticBox* notesFontsBox = new wxStaticBox(itemPanel29, wxID_ANY, _("Notes Fonts"));
   wxStaticBoxSizer* notesFontsSizer = new wxStaticBoxSizer(notesFontsBox, wxVERTICAL);
@@ -703,7 +715,7 @@ void COptions::CreateControls()
 
   m_systrayWarning = new wxStaticText( itemPanel104, wxID_STATIC, _("There appears to be no system tray support in your current environment.\nAny related functionality may not work as expected."), wxDefaultPosition, wxDefaultSize, 0 );
   itemStaticBoxSizer106->Add(m_systrayWarning, 0, wxALIGN_LEFT|wxALL|wxEXPAND, 5);
-  m_systrayWarning->SetForegroundColour(*wxRED);
+  m_systrayWarning->SetForegroundColour(ThemeManager::GetErrorTextColour());
   m_systrayWarning->Hide();
 
   wxStaticBox* itemStaticBoxSizer113Static = new wxStaticBox(itemPanel104, wxID_ANY, _("Recent Lumimaja Databases"));
@@ -878,6 +890,12 @@ void COptions::PrefsToPropSheet()
   m_preexpirywarndaysSB->SetValue(prefs->GetPref(PWSprefs::PreExpiryWarnDays));
   m_preexpirywarndaysSB->Enable(m_preexpirywarn);
   m_inittreeview = prefs->GetPref(PWSprefs::TreeDisplayStatusAtOpen);
+  if (m_appearanceRB != nullptr) {
+    const int mode = std::clamp<int>(
+        static_cast<int>(prefs->GetPref(PWSprefs::AppearanceMode)),
+        PWSprefs::minAppearanceMode, PWSprefs::maxAppearanceMode);
+    m_appearanceRB->SetSelection(mode);
+  }
   m_notesFontDesc = towxstring(prefs->GetPref(PWSprefs::NotesFont));
   m_notesMonoFontDesc = towxstring(prefs->GetPref(PWSprefs::NotesMonoFont));
   UpdateNotesFontLabels();
@@ -1030,6 +1048,13 @@ void COptions::PropSheetToPrefs()
                    m_preexpirywarndaysSB->GetValue());
   prefs->SetPref(PWSprefs::NotesFont, tostringx(m_notesFontDesc));
   prefs->SetPref(PWSprefs::NotesMonoFont, tostringx(m_notesMonoFontDesc));
+  if (m_appearanceRB != nullptr) {
+    const int mode = std::clamp<int>(
+        m_appearanceRB->GetSelection(),
+        PWSprefs::minAppearanceMode, PWSprefs::maxAppearanceMode);
+    prefs->SetPref(PWSprefs::AppearanceMode, static_cast<unsigned int>(mode));
+    ThemeManager::ApplyMode(mode);
+  }
 
   // Misc. preferences
   prefs->SetPref(PWSprefs::DeleteQuestion, !m_confirmdelete);

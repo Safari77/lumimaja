@@ -64,6 +64,7 @@ using namespace std;
 #include <wx/snglinst.h>
 #include "../../core/PWSLog.h"
 #include "./pwsmenushortcuts.h"
+#include "ThemeManager.h"
 
 
 #include <wx/spinctrl.h>
@@ -498,6 +499,9 @@ bool PwsafeApp::OnInit()
   // OK to load prefs now
   PWSprefs *prefs = PWSprefs::GetInstance();
 
+  // Initialize appearance (automatic dark/light mode or user override)
+  ThemeManager::Initialize();
+
   // Initialize English locale and help subsystem
   m_locale->Init(wxLANGUAGE_ENGLISH);
   ActivateHelp();
@@ -631,6 +635,7 @@ bool PwsafeApp::OnInit()
 
 int PwsafeApp::OnExit()
 {
+  ThemeManager::Shutdown();
   PWSfileV3::SetArgon2Runner(nullptr);
   m_idleTimer->Stop();
   recentDatabases().Save();

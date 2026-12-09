@@ -58,6 +58,7 @@ All in-application GUI icons are **compiled-in XPM C arrays** under `src/ui/wxWi
 
 - CMake, C++17 compiler (GCC or Clang)
 - wxWidgets 3.2 (`wx-config-3.2`, components `adv`, `base`, `core`, `html`)
+- `gtk+-3.0` (GTK3 + GIO/GDBus, used for automatic dark/light mode and XDG Desktop Portal color-scheme integration)
 - `libsodium` (required)
 - `XercesC` (required)
 - `libuuid`, `libXtst`, `libX11`, `Threads` (required on Linux)

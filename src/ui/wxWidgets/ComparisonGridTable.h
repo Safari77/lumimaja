@@ -16,9 +16,10 @@
 
 #include "../../core/DBCompareData.h"
 #include "../../core/UIinterface.h"
+#include "ThemeManager.h"
 
-inline const wxColour &GetCurrentBackgroundColor() { return *wxWHITE; }
-inline const wxColour &GetComparisonBackgroundColor() { return *wxWHITE; }
+inline wxColour GetCurrentBackgroundColor() { return ThemeManager::GetComparisonBackgroundColour(); }
+inline wxColour GetComparisonBackgroundColor() { return ThemeManager::GetComparisonBackgroundColour(); }
 
 
 struct SelectionCriteria;

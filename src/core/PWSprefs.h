@@ -137,6 +137,7 @@ public:
     AutotypeSelectAllKeyCode, AutotypeSelectAllModMask, //X only
     AddEditDlgWidth, AddEditDlgHeight,
     ClearClipboardTimeoutSeconds,
+    AppearanceMode,
     NumIntPrefs};
 
   enum StringPrefs {CurrentBackup, CurrentFile, LastView, DefaultUsername,
@@ -169,6 +170,15 @@ public:
 
   // for System Tray icon color
   enum {stiBlack = 0, stiBlue = 1, stiWhite = 2, stiYellow = 3};
+
+  // for AppearanceMode (Options > Display)
+  enum {
+    minAppearanceMode = 0,
+    AppearanceSystem = 0,
+    AppearanceLight = 1,
+    AppearanceDark = 2,
+    maxAppearanceMode = 2
+  };
 
   // For Password Policy
   // Preferences changed (Database or Application or Shortcuts)

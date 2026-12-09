@@ -107,6 +107,7 @@ class wxBookCtrlEvent;
 #define ID_BTN_NOTES_MONO_FONT_RESET 10194
 #define ID_CHECKBOX_CLRCLP_TIMEOUT 10195
 #define ID_SPINCTRL_CLRCLP_SECS 10196
+#define ID_APPEARANCE_MODE 10197
 #define ID_PANEL6 10137
 #define ID_CHECKBOX30 10182
 #define ID_SPINCTRL13 10183
@@ -355,6 +356,7 @@ public:
   wxStaticText* m_notesMonoFontLBL;
   wxButton* m_notesNormalFontResetBN;
   wxButton* m_notesMonoFontResetBN;
+  wxRadioBox* m_appearanceRB;
   wxComboBox* m_DCACB;
   wxComboBox* m_SDCACB;
   wxTextCtrl* m_defusernameTXT;

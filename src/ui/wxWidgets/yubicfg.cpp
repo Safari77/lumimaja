@@ -28,6 +28,7 @@
 
 #include <wx/timer.h>
 #include "yubicfg.h"
+#include "ThemeManager.h"
 #include "YubiMixin.h" // for POLLING_INTERVAL
 #include "./wxutils.h"
 
@@ -185,7 +186,7 @@ void YubiCfgDlg::CreateControls()
   m_SKSizer->Add(m_SKCtrl, 0, wxGROW|wxALL, 5);
 
   m_ykstatus = new wxStaticText( itemDialog1, wxID_STATIC, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
-  m_ykstatus->SetForegroundColour(wxColour(165, 42, 42));
+  m_ykstatus->SetForegroundColour(ThemeManager::GetWarningTextColour());
   m_SKSizer->Add(m_ykstatus, 0, wxGROW|wxALL, 5);
 
   wxBoxSizer* itemBoxSizer9 = new wxBoxSizer(wxHORIZONTAL);

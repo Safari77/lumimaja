@@ -22,6 +22,7 @@
 
 #include "SafeCombinationCtrl.h"
 #include "ExportTextWarningDlg.h"
+#include "ThemeManager.h"
 #include "./SelectionCriteria.h"
 
 #include <wx/statline.h>
@@ -54,7 +55,7 @@ CExportTextWarningDlgBase::CExportTextWarningDlgBase(wxWindow* parent) : wxDialo
 
   wxStaticText* rt = new wxStaticText(this, wxID_ANY, warningTxt + wxT("\n\n") + warningTxt2, wxDefaultPosition,
                                               wxSize(-1, 200));
-  rt->SetForegroundColour(*wxRED);
+  rt->SetForegroundColour(ThemeManager::GetErrorTextColour());
   dlgSizer->Add(rt, wxSizerFlags().Border(wxLEFT|wxRIGHT, SideMargin).Proportion(1).Expand());
   dlgSizer->AddSpacer(RowSeparation);
 

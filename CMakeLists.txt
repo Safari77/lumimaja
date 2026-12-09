@@ -44,6 +44,7 @@ pkg_check_modules(SODIUM REQUIRED IMPORTED_TARGET libsodium)
 pkg_check_modules(UUID REQUIRED IMPORTED_TARGET uuid)
 pkg_check_modules(X11 REQUIRED IMPORTED_TARGET x11)
 pkg_check_modules(XTST REQUIRED IMPORTED_TARGET xtst)
+pkg_check_modules(GTK3 REQUIRED IMPORTED_TARGET gtk+-3.0)
 
 if(NOT NO_YUBI)
   pkg_check_modules(YKPERS IMPORTED_TARGET ykpers-1)
@@ -356,6 +357,7 @@ set(LUMIMAJA_UI_SRCS
   src/ui/wxWidgets/SelectionCriteria.cpp
   src/ui/wxWidgets/SizeRestrictedPanel.cpp
   src/ui/wxWidgets/SystemTray.cpp
+  src/ui/wxWidgets/ThemeManager.cpp
   src/ui/wxWidgets/TimedTaskChain.cpp
   src/ui/wxWidgets/ViewReport.cpp
   src/ui/wxWidgets/about.cpp
@@ -399,7 +401,7 @@ if(NOT NO_QR)
 endif()
 
 add_executable(lumimaja ${LUMIMAJA_UI_SRCS})
-target_link_libraries(lumimaja PRIVATE lumimaja_core)
+target_link_libraries(lumimaja PRIVATE lumimaja_core PkgConfig::GTK3)
 if(YKPERS_FOUND)
   target_link_libraries(lumimaja PRIVATE PkgConfig::YKPERS)
 endif()

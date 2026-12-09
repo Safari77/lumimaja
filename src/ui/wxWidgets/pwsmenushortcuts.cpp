@@ -13,6 +13,7 @@
 #endif
 
 #include "pwsmenushortcuts.h"
+#include "ThemeManager.h"
 
 #include "./RecentDBList.h"
 #include "./pwsafeapp.h"
@@ -566,7 +567,7 @@ void PWSMenuShortcuts::OnShortcutChange(wxGridEvent& evt)
     return;
   wxAcceleratorEntry newAccel;
   if (!newAccel.FromString(wxT('\t') + newStr)) {
-    grid->SetCellTextColour(cell.GetRow(), cell.GetCol(), *wxRED);
+    grid->SetCellTextColour(cell.GetRow(), cell.GetCol(), ThemeManager::GetErrorTextColour());
   }
   else {
     m_shortcutGridStatus[cell.GetRow()].setchanged();

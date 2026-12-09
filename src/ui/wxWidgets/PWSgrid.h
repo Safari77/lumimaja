@@ -105,6 +105,7 @@ public:
   void OnChar( wxKeyEvent& evt);
 
   void OnDBGUIPrefsChange(wxEvent& evt);
+  void OnSysColourChanged(wxSysColourChangedEvent& evt);
 ////@end PWSGrid event handler declarations
 
 ////@begin PWSGrid member function declarations
