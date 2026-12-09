@@ -314,6 +314,8 @@ set(LUMIMAJA_SVG_ICON_NAMES
   tree-abase-exp
   tree-abase-warn
   tree-alias
+  tree-att-binary
+  tree-att-text
   tree-entry
   tree-entry-exp
   tree-entry-warn

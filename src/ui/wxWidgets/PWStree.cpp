@@ -65,7 +65,33 @@ enum {
   SHORTCUT_II,     // 11
   NOTE_II,         // 12
   PINNED_GROUP_II, // 13
+  NUM_BASE_TREE_ICONS
 };
+
+constexpr int kAttMaskNone   = 0;
+constexpr int kAttMaskText   = 1;
+constexpr int kAttMaskBinary = 2;
+constexpr int kAttMaskBoth   = 3;
+constexpr int kNumAttMasks   = 4;
+
+int GetAttachmentTypeMask(const CItemData &item)
+{
+  if (!item.IsAttachmentsSet()) {
+    return kAttMaskNone;
+  }
+  std::vector<PWSAttachment::AttachmentMetadata> metas;
+  if (!item.GetAttachmentsMetadata(metas) || metas.empty()) {
+    return kAttMaskNone;
+  }
+  int mask = kAttMaskNone;
+  for (const auto &meta : metas) {
+    mask |= meta.isUtf8Text ? kAttMaskText : kAttMaskBinary;
+    if (mask == kAttMaskBoth) {
+      break;
+    }
+  }
+  return mask;
+}
 
 // We use/need this ID to re-post to AddPendingEvent the wxTreeEvent from END_LABEL notification.
 // We need to re-post as we cannot touch the wxTreeCtrl at all in the actual notification. So we have
@@ -186,8 +212,8 @@ void PWSTreeCtrl::CreateControls()
 
 void PWSTreeCtrl::RefreshImages()
 {
-  // Order must match the ABASE_EXP_II .. SHORTCUT_II enum indices above.
-  static constexpr IconProvider::IconId kTreeIcons[] = {
+  // Order must match the ABASE_EXP_II .. PINNED_GROUP_II enum indices above.
+  static constexpr IconProvider::IconId kTreeIcons[NUM_BASE_TREE_ICONS] = {
       IconProvider::IconId::TreeAliasBaseExpired,    // 0: ABASE_EXP_II
       IconProvider::IconId::TreeAliasBaseWarn,       // 1: ABASE_WARN_II
       IconProvider::IconId::TreeAliasBase,           // 2: ABASE_II
@@ -205,9 +231,26 @@ void PWSTreeCtrl::RefreshImages()
   };
 
   wxVector<wxBitmapBundle> images;
-  images.reserve(sizeof(kTreeIcons) / sizeof(kTreeIcons[0]));
-  for (const IconProvider::IconId id : kTreeIcons) {
-    images.push_back(IconProvider::GetIcon(id, IconProvider::kTreeIconPx));
+  images.reserve(static_cast<size_t>(kNumAttMasks) *
+                 static_cast<size_t>(NUM_BASE_TREE_ICONS));
+
+  for (int attMask = 0; attMask < kNumAttMasks; ++attMask) {
+    for (int i = 0; i < NUM_BASE_TREE_ICONS; ++i) {
+      if (attMask == kAttMaskNone || i == NODE_II || i == PINNED_GROUP_II) {
+        images.push_back(IconProvider::GetIcon(kTreeIcons[i], IconProvider::kTreeIconPx));
+      } else {
+        std::vector<IconProvider::IconId> ids;
+        ids.reserve(3);
+        ids.push_back(kTreeIcons[i]);
+        if ((attMask & kAttMaskText) != 0) {
+          ids.push_back(IconProvider::IconId::TreeAttachmentText);
+        }
+        if ((attMask & kAttMaskBinary) != 0) {
+          ids.push_back(IconProvider::IconId::TreeAttachmentBinary);
+        }
+        images.push_back(IconProvider::GetCompositeIcon(ids, IconProvider::kTreeIconPx));
+      }
+    }
   }
   SetImages(images);
   Refresh();
@@ -387,7 +430,7 @@ void PWSTreeCtrl::UpdateItemField(const CItemData &item, CItemData::FieldType ft
   }
   //these are the only items ever shown in the tree
   else if (ft == CItemData::TITLE || ft == CItemData::START ||
-       ft == CItemData::ENTRYFLAGS ||
+       ft == CItemData::ENTRYFLAGS || ft == CItemData::ATTACHMENTS ||
        (ft == CItemData::USER && prefs->GetPref(PWSprefs::ShowUsernameInTree)) ||
        (ft == CItemData::PASSWORD && prefs->GetPref(PWSprefs::ShowPasswordInTree))) {
     wxTreeItemId ti = Find(item);
@@ -396,6 +439,9 @@ void PWSTreeCtrl::UpdateItemField(const CItemData &item, CItemData::FieldType ft
       SetItemImage(ti, item);
     }
     SyncPinnedMirror(item);
+    if (ft == CItemData::ATTACHMENTS) {
+      Refresh();
+    }
   }
 }
 
@@ -602,7 +648,8 @@ void PWSTreeCtrl::SetItemImage(const wxTreeItemId &node,
     default: ASSERT(0);
     }
   }
-  wxTreeCtrl::SetItemImage(node, i);
+  const int attMask = GetAttachmentTypeMask(item);
+  wxTreeCtrl::SetItemImage(node, attMask * NUM_BASE_TREE_ICONS + i);
 }
 
 /*!

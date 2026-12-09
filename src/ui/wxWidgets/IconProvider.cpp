@@ -148,6 +148,8 @@ std::string_view LookupSvgTemplate(IconProvider::IconId id) {
     case IconId::TreeShortcutBase:      return kSvg_tree_sbase;
     case IconId::TreeShortcutBaseWarn:  return kSvg_tree_sbase_warn;
     case IconId::TreeShortcutBaseExpired: return kSvg_tree_sbase_exp;
+    case IconId::TreeAttachmentText:    return kSvg_tree_att_text;
+    case IconId::TreeAttachmentBinary:  return kSvg_tree_att_binary;
     case IconId::Lock:                  return kSvg_lock;
     case IconId::Unlock:                return kSvg_unlock;
     case IconId::About:                 return kSvg_info;
@@ -164,6 +166,25 @@ std::string_view LookupSvgTemplate(IconProvider::IconId id) {
   return {};
 }
 
+std::string GetFgHex(IconProvider::IconTone tone) {
+  const wxColour textColour = wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT);
+  const wxColour bgColour = wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE);
+  const wxColour fgColour = (tone == IconProvider::IconTone::Disabled)
+                                ? BlendColours(textColour, bgColour, 0.36)
+                                : textColour;
+  return ColourToHex(fgColour);
+}
+
+std::string_view ExtractSvgBody(std::string_view svg) {
+  const size_t openEnd = svg.find('>');
+  const size_t closeStart = svg.rfind("</svg>");
+  if (openEnd == std::string_view::npos || closeStart == std::string_view::npos ||
+      closeStart <= openEnd) {
+    return {};
+  }
+  return svg.substr(openEnd + 1, closeStart - openEnd - 1);
+}
+
 std::string RenderThemedSvg(IconProvider::IconId id, IconProvider::IconTone tone) {
   const std::string_view tmpl = LookupSvgTemplate(id);
   if (tmpl.empty()) {
@@ -173,13 +194,7 @@ std::string RenderThemedSvg(IconProvider::IconId id, IconProvider::IconTone tone
   std::string svg(tmpl);
 
   const bool dark = ThemeManager::IsDarkMode();
-  const wxColour textColour = wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT);
-  const wxColour bgColour = wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE);
-
-  const wxColour fgColour = (tone == IconProvider::IconTone::Disabled)
-                                ? BlendColours(textColour, bgColour, 0.36)
-                                : textColour;
-  const std::string fgHex = ColourToHex(fgColour);
+  const std::string fgHex = GetFgHex(tone);
 
   ReplaceAll(svg, "currentColor", fgHex);
 
@@ -191,6 +206,8 @@ std::string RenderThemedSvg(IconProvider::IconId id, IconProvider::IconTone tone
     ReplaceAll(svg, "#DANGER#", fgHex);
     ReplaceAll(svg, "#SHORTCUT#", fgHex);
     ReplaceAll(svg, "#YUBI#", fgHex);
+    ReplaceAll(svg, "#ATT_TEXT#", fgHex);
+    ReplaceAll(svg, "#ATT_BIN#", fgHex);
   } else {
     ReplaceAll(svg, "#FOLDER#", dark ? "#FBBF24" : "#D97706");
     ReplaceAll(svg, "#INFO#", dark ? "#60A5FA" : "#2563EB");
@@ -199,6 +216,8 @@ std::string RenderThemedSvg(IconProvider::IconId id, IconProvider::IconTone tone
     ReplaceAll(svg, "#DANGER#", dark ? "#F87171" : "#DC2626");
     ReplaceAll(svg, "#SHORTCUT#", dark ? "#2DD4BF" : "#0D9488");
     ReplaceAll(svg, "#YUBI#", dark ? "#4ADE80" : "#15803D");
+    ReplaceAll(svg, "#ATT_TEXT#", dark ? "#2DD4BF" : "#0D9488");
+    ReplaceAll(svg, "#ATT_BIN#", dark ? "#C084FC" : "#7C3AED");
   }
 
   switch (id) {
@@ -328,6 +347,60 @@ wxBitmapBundle GetIcon(IconId id, const wxSize &baseLogicalSize, IconTone tone) 
 
 wxBitmapBundle GetIcon(IconId id, int baseLogicalPx, IconTone tone) {
   return GetIcon(id, wxSize(baseLogicalPx, baseLogicalPx), tone);
+}
+
+wxBitmapBundle GetCompositeIcon(const std::vector<IconId> &ids,
+                                int baseLogicalPx, IconTone tone) {
+  if (ids.empty()) {
+    return wxBitmapBundle();
+  }
+  if (ids.size() == 1) {
+    return GetIcon(ids[0], baseLogicalPx, tone);
+  }
+  const int scaledH = GetScaledPx(baseLogicalPx);
+  if (scaledH <= 0) {
+    return wxBitmapBundle();
+  }
+#ifdef wxHAS_SVG
+  constexpr int kCellUnits = 24;
+  constexpr int kGapUnits = 2;
+  const int count = static_cast<int>(ids.size());
+  const int totalUnits = count * kCellUnits + (count - 1) * kGapUnits;
+  const int scaledW = std::max(
+      1, static_cast<int>(std::lround(
+             static_cast<double>(scaledH) * static_cast<double>(totalUnits) /
+             static_cast<double>(kCellUnits))));
+
+  const std::string fgHex = GetFgHex(tone);
+  std::string composed;
+  composed.reserve(ids.size() * 320 + 160);
+  composed += "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"";
+  composed += std::to_string(totalUnits);
+  composed += "\" height=\"24\" viewBox=\"0 0 ";
+  composed += std::to_string(totalUnits);
+  composed += " 24\" fill=\"none\" stroke=\"";
+  composed += fgHex;
+  composed += "\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">";
+
+  for (size_t i = 0; i < ids.size(); ++i) {
+    const std::string rendered = RenderThemedSvg(ids[i], tone);
+    const std::string_view body = ExtractSvgBody(rendered);
+    if (body.empty()) {
+      continue;
+    }
+    const int offset = static_cast<int>(i) * (kCellUnits + kGapUnits);
+    composed += "<g transform=\"translate(";
+    composed += std::to_string(offset);
+    composed += ",0)\">";
+    composed.append(body.data(), body.size());
+    composed += "</g>";
+  }
+  composed += "</svg>";
+  return wxBitmapBundle::FromSVG(composed.c_str(), wxSize(scaledW, scaledH));
+#else
+  (void)tone;
+  return wxBitmapBundle();
+#endif
 }
 
 } // namespace IconProvider

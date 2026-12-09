@@ -9,6 +9,8 @@
 #ifndef LUMIMAJA_ICONPROVIDER_H
 #define LUMIMAJA_ICONPROVIDER_H
 
+#include <vector>
+
 #include <wx/bmpbndl.h>
 #include <wx/gdicmn.h>
 #include <wx/iconbndl.h>
@@ -74,6 +76,8 @@ enum class IconId {
   TreeShortcutBase,
   TreeShortcutBaseWarn,
   TreeShortcutBaseExpired,
+  TreeAttachmentText,
+  TreeAttachmentBinary,
 
   // System tray & tray menu
   Lock,
@@ -142,6 +146,15 @@ wxBitmapBundle GetIcon(IconId id, const wxSize &baseLogicalSize,
  */
 wxBitmapBundle GetIcon(IconId id, int baseLogicalPx = kToolbarIconPx,
                        IconTone tone = IconTone::Normal);
+
+/**
+ * Composes multiple 24x24 vector icons horizontally side-by-side into a single
+ * HiDPI-aware wxBitmapBundle, scaled by IconScale and tinted for the active
+ * light/dark theme.
+ */
+wxBitmapBundle GetCompositeIcon(const std::vector<IconId> &ids,
+                                int baseLogicalPx = kTreeIconPx,
+                                IconTone tone = IconTone::Normal);
 
 } // namespace IconProvider
 
