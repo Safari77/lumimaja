@@ -13,38 +13,99 @@ permissions:
 
 jobs:
   prepare:
-    name: Resolve Tag & Check Collisions
+    name: Verify Signed Tag & Check Collisions
     runs-on: ubuntu-latest
     outputs:
-      tag: ${{ steps.resolve.outputs.tag }}
-      dry_run: ${{ steps.resolve.outputs.dry_run }}
+      tag: ${{ steps.verify.outputs.tag }}
+      commit_sha: ${{ steps.verify.outputs.commit_sha }}
+      dry_run: ${{ steps.verify.outputs.dry_run }}
     steps:
-      - name: Resolve release tag
-        id: resolve
+      - name: Verify signed release tag
+        id: verify
         env:
+          GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            TAG="${GITHUB_REF_NAME}"
-          else
-            TAG="v$(date -u +%Y%m%d)"
-          fi
-
-          if ! printf '%s\n' "${TAG}" | grep -Eq '^[A-Za-z0-9._-]+$'; then
-            echo "::error::Invalid release tag: '${TAG}'"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            echo "::error::Release builds must be dispatched from a signed git tag (vYYYYMMDD or vYYYYMMDD.HHMMSS), not '${GITHUB_REF}' (type=${GITHUB_REF_TYPE})."
             exit 1
           fi
 
-          echo "Resolved release tag: ${TAG} (ref_type=${GITHUB_REF_TYPE}, ref=${GITHUB_REF_NAME}, dry_run=${DRY_RUN})"
+          TAG="${GITHUB_REF_NAME}"
+          if ! printf '%s\n' "${TAG}" | grep -Eq '^v[0-9]{8}(\.[0-9]{6})?$'; then
+            echo "::error::Tag '${TAG}' does not match required format 'vYYYYMMDD' or 'vYYYYMMDD.HHMMSS' (UTC)."
+            exit 1
+          fi
+
+          DATE_PART="${TAG#v}"
+          YYYY="${DATE_PART:0:4}"
+          MM="${DATE_PART:4:2}"
+          DD="${DATE_PART:6:2}"
+          if [ "${#DATE_PART}" -eq 8 ]; then
+            PARSED="$(date -u -d "${YYYY}-${MM}-${DD}" +%Y%m%d 2>/dev/null || true)"
+            if [ "${PARSED}" != "${DATE_PART}" ]; then
+              echo "::error::Tag '${TAG}' contains an invalid UTC calendar date."
+              exit 1
+            fi
+          else
+            TIME_PART="${DATE_PART:9:6}"
+            HH="${TIME_PART:0:2}"
+            MI="${TIME_PART:2:2}"
+            SS="${TIME_PART:4:2}"
+            PARSED="$(date -u -d "${YYYY}-${MM}-${DD} ${HH}:${MI}:${SS}" +%Y%m%d.%H%M%S 2>/dev/null || true)"
+            if [ "${PARSED}" != "${DATE_PART}" ]; then
+              echo "::error::Tag '${TAG}' contains an invalid UTC date/time."
+              exit 1
+            fi
+          fi
+
+          REF_JSON="$(gh api "/repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}")"
+          REF_OBJ_TYPE="$(printf '%s' "${REF_JSON}" | jq -r '.object.type')"
+          REF_OBJ_SHA="$(printf '%s' "${REF_JSON}" | jq -r '.object.sha')"
+
+          if [ "${REF_OBJ_TYPE}" != "tag" ]; then
+            echo "::error::Tag '${TAG}' is a lightweight tag (object.type=${REF_OBJ_TYPE}), not a signed annotated tag. Create a signed tag with 'git tag -s'."
+            exit 1
+          fi
+
+          TAG_JSON="$(gh api "/repos/${GITHUB_REPOSITORY}/git/tags/${REF_OBJ_SHA}")"
+          TAG_OBJ_NAME="$(printf '%s' "${TAG_JSON}" | jq -r '.tag')"
+          TAG_TARGET_TYPE="$(printf '%s' "${TAG_JSON}" | jq -r '.object.type')"
+          TAG_COMMIT_SHA="$(printf '%s' "${TAG_JSON}" | jq -r '.object.sha')"
+          VERIFIED="$(printf '%s' "${TAG_JSON}" | jq -r '.verification.verified')"
+          REASON="$(printf '%s' "${TAG_JSON}" | jq -r '.verification.reason')"
+
+          if [ "${TAG_OBJ_NAME}" != "${TAG}" ]; then
+            echo "::error::Annotated tag name '${TAG_OBJ_NAME}' does not match ref '${TAG}'."
+            exit 1
+          fi
+
+          if [ "${TAG_TARGET_TYPE}" != "commit" ]; then
+            echo "::error::Signed tag '${TAG}' must point to a commit (got '${TAG_TARGET_TYPE}')."
+            exit 1
+          fi
+
+          if [ "${TAG_COMMIT_SHA}" != "${GITHUB_SHA}" ]; then
+            echo "::error::Signed tag '${TAG}' points to commit '${TAG_COMMIT_SHA}', which does not match dispatched commit '${GITHUB_SHA}'."
+            exit 1
+          fi
+
+          if [ "${VERIFIED}" != "true" ] || [ "${REASON}" != "valid" ]; then
+            echo "::error::Tag '${TAG}' does not have a GitHub-verified signature (verified=${VERIFIED}, reason=${REASON})."
+            exit 1
+          fi
+
+          echo "Verified signed tag '${TAG}' -> commit ${TAG_COMMIT_SHA} (reason=${REASON}, dry_run=${DRY_RUN})"
           echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "commit_sha=${TAG_COMMIT_SHA}" >> "${GITHUB_OUTPUT}"
           echo "dry_run=${DRY_RUN}" >> "${GITHUB_OUTPUT}"
 
       - name: Check for existing release assets
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.resolve.outputs.tag }}
-          DRY_RUN: ${{ steps.resolve.outputs.dry_run }}
+          TAG: ${{ steps.verify.outputs.tag }}
+          DRY_RUN: ${{ steps.verify.outputs.dry_run }}
         run: |
           set -euo pipefail
           if [ "${DRY_RUN}" = "true" ]; then
@@ -84,6 +145,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
 
       - name: Build and package Portable AppImage in Debian 13
         env:
@@ -191,6 +254,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
 
       - name: Build Alpine musl binary
         env:
@@ -268,6 +333,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
 
       - name: Build Fedora 44 binary
         env:
@@ -408,7 +475,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
-          target_commitish: ${{ github.sha }}
+          target_commitish: ${{ needs.prepare.outputs.commit_sha }}
           name: Lumimaja ${{ needs.prepare.outputs.tag }}
           draft: true
           generate_release_notes: true
