@@ -435,13 +435,12 @@ bool IsDarkMode()
 
 wxColour GetErrorTextColour()
 {
-  return wxSystemSettings::SelectLightDark(*wxRED, wxColour(255, 110, 110));
+  return IsDarkMode() ? wxColour(255, 110, 110) : *wxRED;
 }
 
 wxColour GetWarningTextColour()
 {
-  return wxSystemSettings::SelectLightDark(wxColour(165, 42, 42),
-                                           wxColour(255, 138, 128));
+  return IsDarkMode() ? wxColour(255, 138, 128) : wxColour(165, 42, 42);
 }
 
 wxColour GetComparisonBackgroundColour()
