@@ -142,6 +142,12 @@ void PWScore::SetApplicationNameAndVersion(const stringT &appName,
          nMajor, nMinor);
 }
 
+void PWScore::SetApplicationNameAndVersion(const stringT &appName,
+                                           const stringT &versionStr)
+{
+  Format(m_AppNameAndVersion, L"%ls %ls", appName.c_str(), versionStr.c_str());
+}
+
 // Return whether first [g:t:u] is greater than the second [g:t:u]
 // used in std::sort in SortDependents below.
 static bool GTUCompare(const StringX &elem1, const StringX &elem2)

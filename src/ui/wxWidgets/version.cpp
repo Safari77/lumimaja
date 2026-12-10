@@ -18,9 +18,7 @@
 
 const wxString pwsafeAppName(APPNAME);
 #ifndef _DEBUG
-const wxString pwsafeVersionString = wxString::Format(wxString(_T("v%d.%d %ls")),
-                                                      MAJORVERSION, MINORVERSION, SPECIALBUILD);
+const wxString pwsafeVersionString(LUMIMAJA_VERSION_STR);
 #else
-const wxString pwsafeVersionString = wxString::Format(wxString(_T("v%d.%d [debug] %ls")),
-                                                      MAJORVERSION, MINORVERSION, SPECIALBUILD);
+const wxString pwsafeVersionString = wxString(LUMIMAJA_VERSION_STR) + _T(" [debug]");
 #endif

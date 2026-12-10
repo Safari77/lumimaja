@@ -262,14 +262,7 @@ void CSafeCombinationEntry::CreateControls()
 ////@end CSafeCombinationEntry content construction
   m_combinationEntry->SetValidatorTarget(& m_password);
 
-#if (REVISION == 0)
-  m_version->SetLabel(wxString::Format(wxT("V%d.%d %ls"),
-                                       MAJORVERSION, MINORVERSION, SPECIALBUILD));
-#else
-  m_version->SetLabel(wxString::Format(wxT("V%d.%d.%d %ls"),
-                                       MAJORVERSION, MINORVERSION,
-                                       REVISION, SPECIALBUILD));
-#endif
+  m_version->SetLabel(pwsafeVersionString);
   wxArrayString recentFiles;
   wxGetApp().recentDatabases().GetAll(recentFiles);
   m_filenameCB->Append(recentFiles);

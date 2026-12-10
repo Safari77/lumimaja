@@ -297,6 +297,8 @@ public:
 
   // Set application data
   void SetApplicationNameAndVersion(const stringT &appName, DWORD dwMajorMinor);
+  void SetApplicationNameAndVersion(const stringT &appName,
+                                    const stringT &versionStr);
 
   // Return list of unique groups
   void GetUniqueGroups(std::vector<stringT> &vUniqueGroups) const;

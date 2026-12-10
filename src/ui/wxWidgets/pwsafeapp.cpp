@@ -386,7 +386,7 @@ bool PwsafeApp::OnInit()
   SetAppName(pwsafeAppName); // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks)
   SetClassName(wxT("lumimaja"));
   m_core.SetApplicationNameAndVersion(tostdstring(pwsafeAppName),
-                                      DWORD((MINORVERSION << 16) | MAJORVERSION));
+                                      tostdstring(pwsafeVersionString));
   PWSprefs::SetReporter(&aReporter);
   PWScore::SetReporter(&aReporter);
   PWScore::SetAsker(&anAsker);
@@ -487,7 +487,7 @@ bool PwsafeApp::OnInit()
   }
   m_core.SetCurFile(tostringx(filename));
   m_core.SetApplicationNameAndVersion(tostdstring(progName),
-                                      MAKEWORD(MINORVERSION, MAJORVERSION));
+                                      tostdstring(pwsafeVersionString));
 
   static wxSingleInstanceChecker appInstance;
   if (!prefs->GetPref(PWSprefs::MultipleInstances) &&

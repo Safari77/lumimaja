@@ -24,9 +24,7 @@
 #define MAJORVERSION @lumimaja_VERSION_MAJOR@
 #define MINORVERSION @lumimaja_VERSION_MINOR@
 #define REVISION     0
-
-// define following for custom/experimental versions
-#define SPECIALBUILD _T("beta")
+#define LUMIMAJA_VERSION_STR _T("@LUMIMAJA_VERSION_STRING@")
 
 #ifndef SPECIALBUILD
 #define SPECIALBUILD _T("")

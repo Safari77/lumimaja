@@ -27,6 +27,7 @@ option(NO_YUBI "Disable YubiKey support" OFF)
 option(NO_QR "Disable QR code support" OFF)
 option(NO_BLAKE3 "Disable BLAKE3 attachment hashing support" OFF)
 option(LUMIMAJA_NATIVE_ARCH "Optimize Release builds for the host CPU (-march=native)" ON)
+set(LUMIMAJA_VERSION_STRING "" CACHE STRING "Override displayed application version string (defaults to git describe)")
 
 check_ipo_supported(RESULT LUMIMAJA_IPO_SUPPORTED OUTPUT _lumimaja_ipo_error)
 if(NOT LUMIMAJA_IPO_SUPPORTED)
@@ -211,10 +212,30 @@ endif()
 # Generated files
 # ---------------------------------------------------------------------------
 
-configure_file(
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/wxWidgets/version.h.in"
-  "${CMAKE_CURRENT_BINARY_DIR}/version.h"
-  @ONLY
+set(_lumimaja_version_cmd
+  "${CMAKE_COMMAND}"
+  "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+  "-DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/src/ui/wxWidgets/version.h.in"
+  "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/version.h"
+  "-DFALLBACK_VERSION=v${PROJECT_VERSION}"
+  "-Dlumimaja_VERSION_MAJOR=${lumimaja_VERSION_MAJOR}"
+  "-Dlumimaja_VERSION_MINOR=${lumimaja_VERSION_MINOR}"
+  "-DVERSION_OVERRIDE=${LUMIMAJA_VERSION_STRING}"
+  -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenVersionHeader.cmake"
+)
+
+# Generate version.h immediately at configure time (for tooling/IDEs) and refresh on each build
+# (configure_file only rewrites version.h when its contents change).
+execute_process(COMMAND ${_lumimaja_version_cmd} RESULT_VARIABLE _lumimaja_version_rc)
+if(NOT _lumimaja_version_rc EQUAL 0)
+  message(FATAL_ERROR "Failed to generate version.h")
+endif()
+
+add_custom_target(lumimaja_version ALL
+  COMMAND ${_lumimaja_version_cmd}
+  BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/version.h"
+  COMMENT "Updating version.h"
+  VERBATIM
 )
 
 function(lumimaja_add_wordlist OUT_LIST INPUT_REL OUTPUT_NAME ARRAY_NAME COMMENT_TEXT)
@@ -553,6 +574,7 @@ if(NOT NO_QR)
 endif()
 
 add_executable(lumimaja ${LUMIMAJA_UI_SRCS} ${LUMIMAJA_GENERATED_UI_ASSETS})
+add_dependencies(lumimaja lumimaja_version)
 target_include_directories(lumimaja PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(lumimaja PRIVATE lumimaja_core PkgConfig::GTK3)
 if(YKPERS_FOUND)
