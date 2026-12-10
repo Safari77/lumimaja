@@ -1,0 +1,420 @@
+name: Release Binaries
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (test build only: bypass asset collision check and skip publishing)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Resolve Tag & Check Collisions
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      dry_run: ${{ steps.resolve.outputs.dry_run }}
+    steps:
+      - name: Resolve release tag
+        id: resolve
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v$(date -u +%Y%m%d)"
+          fi
+
+          if ! printf '%s\n' "${TAG}" | grep -Eq '^[A-Za-z0-9._-]+$'; then
+            echo "::error::Invalid release tag: '${TAG}'"
+            exit 1
+          fi
+
+          echo "Resolved release tag: ${TAG} (ref_type=${GITHUB_REF_TYPE}, ref=${GITHUB_REF_NAME}, dry_run=${DRY_RUN})"
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "dry_run=${DRY_RUN}" >> "${GITHUB_OUTPUT}"
+
+      - name: Check for existing release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.resolve.outputs.tag }}
+          DRY_RUN: ${{ steps.resolve.outputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ "${DRY_RUN}" = "true" ]; then
+            echo "Dry run enabled: bypassing release asset collision check for '${TAG}'."
+            exit 0
+          fi
+
+          RELEASES_JSON="$(gh api --paginate "/repos/${GITHUB_REPOSITORY}/releases" \
+            | jq -s --arg tag "${TAG}" '[add // [] | .[] | select(.tag_name == $tag)]')"
+
+          MATCH_COUNT="$(printf '%s' "${RELEASES_JSON}" | jq 'length')"
+          if [ "${MATCH_COUNT}" -gt 0 ]; then
+            ASSET_COUNT="$(printf '%s' "${RELEASES_JSON}" | jq '[.[].assets | length] | add // 0')"
+            PUBLISHED_COUNT="$(printf '%s' "${RELEASES_JSON}" | jq '[.[] | select(.draft == false)] | length')"
+
+            if [ "${ASSET_COUNT}" -gt 0 ]; then
+              echo "::error::Release '${TAG}' already has ${ASSET_COUNT} asset(s) uploaded:"
+              printf '%s' "${RELEASES_JSON}" | jq -r \
+                '.[] | "  - release id=\(.id) draft=\(.draft): " + ([.assets[].name] | join(", "))'
+              exit 1
+            fi
+
+            if [ "${PUBLISHED_COUNT}" -gt 0 ]; then
+              echo "::error::Published release '${TAG}' already exists. Refusing to modify a published release."
+              exit 1
+            fi
+
+            echo "Found existing empty draft release for '${TAG}' with 0 assets; continuing."
+          else
+            echo "No existing release found for '${TAG}'; safe to build."
+          fi
+
+  build-appimage:
+    name: Portable AppImage (x86_64)
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Build and package Portable AppImage in Debian 13
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/out"
+          docker run --rm \
+            -e RELEASE_TAG="${RELEASE_TAG}" \
+            -e HOST_UID="$(id -u)" \
+            -e HOST_GID="$(id -g)" \
+            -v "${GITHUB_WORKSPACE}:/src:ro" \
+            -v "${RUNNER_TEMP}/out:/out" \
+            debian:13 \
+            bash -euxo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                build-essential \
+                ca-certificates \
+                cmake \
+                curl \
+                desktop-file-utils \
+                file \
+                findutils \
+                libblake3-0 \
+                libblake3-dev \
+                libgirepository1.0-dev \
+                libglib2.0-bin \
+                libgtk-3-bin \
+                libgtk-3-dev \
+                libqrencode-dev \
+                librsvg2-common \
+                librsvg2-dev \
+                libsodium-dev \
+                libwxgtk3.2-dev \
+                libx11-dev \
+                libxerces-c-dev \
+                libxt-dev \
+                libxtst-dev \
+                libykpers-1-dev \
+                patchelf \
+                pkg-config \
+                uuid-dev
+
+              mkdir -p /root/build /root/AppDir /root/tools
+              chmod 0700 /root
+
+              export PKG_CONFIG_PATH="/usr/lib/x86_64-linux-gnu/pkgconfig"
+
+              cmake -S /src -B /root/build \
+                -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_INSTALL_PREFIX=/usr \
+                -DLUMIMAJA_NATIVE_ARCH=OFF
+              cmake --build /root/build -j"$(nproc)"
+              ctest --test-dir /root/build --output-on-failure
+
+              readelf -l /root/build/lumimaja | grep -F "GNU_RELRO" >/dev/null
+              readelf -d /root/build/lumimaja | grep -E "BIND_NOW|NOW" >/dev/null
+
+              DESTDIR=/root/AppDir cmake --install /root/build
+
+              curl -fsSL -o /root/tools/linuxdeploy-x86_64.AppImage \
+                https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+              curl -fsSL -o /root/tools/linuxdeploy-plugin-appimage-x86_64.AppImage \
+                https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-x86_64.AppImage
+              curl -fsSL -o /root/tools/linuxdeploy-plugin-gtk.sh \
+                https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/master/linuxdeploy-plugin-gtk.sh
+              chmod +x \
+                /root/tools/linuxdeploy-x86_64.AppImage \
+                /root/tools/linuxdeploy-plugin-appimage-x86_64.AppImage \
+                /root/tools/linuxdeploy-plugin-gtk.sh
+
+              export PATH="/root/tools:${PATH}"
+              export APPIMAGE_EXTRACT_AND_RUN=1
+              export DEPLOY_GTK_VERSION=3
+              export VERSION="${RELEASE_TAG}"
+              export LDAI_OUTPUT="/out/lumimaja-${RELEASE_TAG}-x86_64.AppImage"
+
+              /root/tools/linuxdeploy-x86_64.AppImage \
+                --appdir /root/AppDir \
+                --executable /root/AppDir/usr/bin/lumimaja \
+                --desktop-file /root/AppDir/usr/share/applications/lumimaja.desktop \
+                --icon-file /root/AppDir/usr/share/icons/hicolor/256x256/apps/lumimaja.png \
+                --plugin gtk \
+                --output appimage
+
+              test -s "${LDAI_OUTPUT}"
+              chmod 0755 "${LDAI_OUTPUT}"
+              chown "${HOST_UID}:${HOST_GID}" "${LDAI_OUTPUT}"
+              ls -lh "${LDAI_OUTPUT}"
+            '
+
+      - name: Upload AppImage artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: lumimaja-appimage
+          path: ${{ runner.temp }}/out/lumimaja-${{ needs.prepare.outputs.tag }}-x86_64.AppImage
+          if-no-files-found: error
+
+  build-alpine-musl:
+    name: Alpine musl Binary (x86_64)
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Build Alpine musl binary
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/out"
+          docker run --rm \
+            -e RELEASE_TAG="${RELEASE_TAG}" \
+            -e HOST_UID="$(id -u)" \
+            -e HOST_GID="$(id -g)" \
+            -v "${GITHUB_WORKSPACE}:/src:ro" \
+            -v "${RUNNER_TEMP}/out:/out" \
+            alpine:latest \
+            sh -eux -c '
+              apk add --no-cache \
+                binutils \
+                blake3-dev \
+                build-base \
+                cmake \
+                gtk+3.0-dev \
+                libqrencode-dev \
+                libsodium-dev \
+                libx11-dev \
+                libxt-dev \
+                libxtst-dev \
+                linux-headers \
+                pkgconf \
+                tar \
+                util-linux-dev \
+                wxwidgets-dev \
+                wxwidgets-gtk3 \
+                xerces-c-dev \
+                ykpers-dev
+
+              mkdir -p /root/build /root/stage
+              chmod 0700 /root
+
+              cmake -S /src -B /root/build \
+                -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_INSTALL_PREFIX=/usr \
+                -DLUMIMAJA_NATIVE_ARCH=OFF
+              cmake --build /root/build -j"$(nproc)"
+              ctest --test-dir /root/build --output-on-failure
+
+              ldd /root/build/lumimaja
+              readelf -l /root/build/lumimaja | grep -F "ld-musl" >/dev/null
+              readelf -l /root/build/lumimaja | grep -F "GNU_RELRO" >/dev/null
+              readelf -d /root/build/lumimaja | grep -E "BIND_NOW|NOW" >/dev/null
+
+              PKG_NAME="lumimaja-${RELEASE_TAG}-x86_64-linux-musl"
+              STAGE="/root/stage/${PKG_NAME}"
+              DESTDIR="${STAGE}" cmake --install /root/build --prefix /
+              strip --strip-unneeded "${STAGE}/bin/lumimaja"
+              cp /src/LICENSE /src/README "${STAGE}/"
+
+              OUT_FILE="/out/${PKG_NAME}.tar.gz"
+              tar -C /root/stage -czf "${OUT_FILE}" "${PKG_NAME}"
+              test -s "${OUT_FILE}"
+              chown "${HOST_UID}:${HOST_GID}" "${OUT_FILE}"
+              ls -lh "${OUT_FILE}"
+            '
+
+      - name: Upload Alpine musl artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: lumimaja-alpine-musl
+          path: ${{ runner.temp }}/out/lumimaja-${{ needs.prepare.outputs.tag }}-x86_64-linux-musl.tar.gz
+          if-no-files-found: error
+
+  build-fedora44:
+    name: Fedora 44 Binary (x86_64)
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Build Fedora 44 binary
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/out"
+          docker run --rm \
+            -e RELEASE_TAG="${RELEASE_TAG}" \
+            -e HOST_UID="$(id -u)" \
+            -e HOST_GID="$(id -g)" \
+            -v "${GITHUB_WORKSPACE}:/src:ro" \
+            -v "${RUNNER_TEMP}/out:/out" \
+            registry.fedoraproject.org/fedora:44 \
+            bash -euxo pipefail -c '
+              dnf install -y --setopt=install_weak_deps=False \
+                binutils \
+                blake3-devel \
+                cmake \
+                gcc-c++ \
+                gtk3-devel \
+                gzip \
+                libsodium-devel \
+                libuuid-devel \
+                libX11-devel \
+                libXt-devel \
+                libXtst-devel \
+                make \
+                pkgconf-pkg-config \
+                qrencode-devel \
+                tar \
+                wxGTK-devel \
+                xerces-c-devel \
+                ykpers-devel
+
+              mkdir -p /root/build /root/stage
+              chmod 0700 /root
+
+              cmake -S /src -B /root/build \
+                -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_INSTALL_PREFIX=/usr \
+                -DLUMIMAJA_NATIVE_ARCH=OFF
+              cmake --build /root/build -j"$(nproc)"
+              ctest --test-dir /root/build --output-on-failure
+
+              ldd /root/build/lumimaja
+              readelf -l /root/build/lumimaja | grep -F "GNU_RELRO" >/dev/null
+              readelf -d /root/build/lumimaja | grep -E "BIND_NOW|NOW" >/dev/null
+
+              PKG_NAME="lumimaja-${RELEASE_TAG}-x86_64-fedora44"
+              STAGE="/root/stage/${PKG_NAME}"
+              DESTDIR="${STAGE}" cmake --install /root/build --prefix /
+              strip --strip-unneeded "${STAGE}/bin/lumimaja"
+              cp /src/LICENSE /src/README "${STAGE}/"
+
+              OUT_FILE="/out/${PKG_NAME}.tar.gz"
+              tar -C /root/stage -czf "${OUT_FILE}" "${PKG_NAME}"
+              test -s "${OUT_FILE}"
+              chown "${HOST_UID}:${HOST_GID}" "${OUT_FILE}"
+              ls -lh "${OUT_FILE}"
+            '
+
+      - name: Upload Fedora 44 artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: lumimaja-fedora44
+          path: ${{ runner.temp }}/out/lumimaja-${{ needs.prepare.outputs.tag }}-x86_64-fedora44.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Attest & Create Draft Release
+    needs:
+      - prepare
+      - build-appimage
+      - build-alpine-musl
+      - build-fedora44
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Verify artifacts and generate SHA256SUMS
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          DRY_RUN: ${{ needs.prepare.outputs.dry_run }}
+        run: |
+          set -euo pipefail
+          APPIMAGE="lumimaja-${RELEASE_TAG}-x86_64.AppImage"
+          MUSL_TAR="lumimaja-${RELEASE_TAG}-x86_64-linux-musl.tar.gz"
+          FEDORA_TAR="lumimaja-${RELEASE_TAG}-x86_64-fedora44.tar.gz"
+
+          cd dist
+          for f in "${APPIMAGE}" "${MUSL_TAR}" "${FEDORA_TAR}"; do
+            test -s "${f}"
+          done
+
+          chmod 0755 "${APPIMAGE}"
+          sha256sum "${APPIMAGE}" "${MUSL_TAR}" "${FEDORA_TAR}" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+          {
+            echo "## Lumimaja Release Build (${RELEASE_TAG})"
+            echo ""
+            echo "- **Dry run:** \`${DRY_RUN}\`"
+            echo "- **Commit:** \`${GITHUB_SHA}\`"
+            echo ""
+            echo '```text'
+            cat SHA256SUMS.txt
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload combined release bundle artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: lumimaja-${{ needs.prepare.outputs.tag }}-dist
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Attest Build Provenance
+        if: ${{ needs.prepare.outputs.dry_run != 'true' }}
+        uses: actions/attest@v4.2.2
+        with:
+          subject-path: |
+            dist/lumimaja-${{ needs.prepare.outputs.tag }}-x86_64.AppImage
+            dist/lumimaja-${{ needs.prepare.outputs.tag }}-x86_64-linux-musl.tar.gz
+            dist/lumimaja-${{ needs.prepare.outputs.tag }}-x86_64-fedora44.tar.gz
+            dist/SHA256SUMS.txt
+
+      - name: Create Draft GitHub Release
+        if: ${{ needs.prepare.outputs.dry_run != 'true' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Lumimaja ${{ needs.prepare.outputs.tag }}
+          draft: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/lumimaja-${{ needs.prepare.outputs.tag }}-x86_64.AppImage
+            dist/lumimaja-${{ needs.prepare.outputs.tag }}-x86_64-linux-musl.tar.gz
+            dist/lumimaja-${{ needs.prepare.outputs.tag }}-x86_64-fedora44.tar.gz
+            dist/SHA256SUMS.txt
