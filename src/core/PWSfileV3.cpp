@@ -650,25 +650,25 @@ int PWSfileV3::WriteHeader()
   }
 
   if (!m_MapPSWDPLC.empty()) {
-    const size_t numPols = std::min<size_t>(m_MapPSWDPLC.size(), 255); // Do not exceed a single byte
+    const size_t maxPols = std::min<size_t>(m_MapPSWDPLC.size(), 255); // Do not exceed a single byte
 
     std::vector<unsigned char> buf;
-    buf.push_back(static_cast<unsigned char>(numPols));
+    buf.push_back(0); // placeholder for written policy count
 
     size_t writtenPols = 0;
     for (PSWDPolicyMapIter iter = m_MapPSWDPLC.begin();
-         iter != m_MapPSWDPLC.end() && writtenPols < numPols;
-         ++iter, ++writtenPols) {
+         iter != m_MapPSWDPLC.end() && writtenPols < maxPols;
+         ++iter) {
       size_t polNameLen = pws_os::wcstombs(NULL, 0, iter->first.c_str(), iter->first.length());
-      if (polNameLen > 255) // too bad if too long...
+      if (polNameLen == 0)
+        continue; // Skip unconvertible policy name
+      if (polNameLen > 255) // Do not exceed 1-byte length field
         polNameLen = 255;
       buf.push_back(static_cast<unsigned char>(polNameLen));
-      if (polNameLen > 0) {
-        const size_t nameOffset = buf.size();
-        buf.resize(nameOffset + polNameLen, 0);
-        pws_os::wcstombs(reinterpret_cast<char *>(buf.data() + nameOffset),
-                         polNameLen, iter->first.c_str(), iter->first.length());
-      }
+      const size_t nameOffset = buf.size();
+      buf.resize(nameOffset + polNameLen, 0);
+      pws_os::wcstombs(reinterpret_cast<char *>(buf.data() + nameOffset),
+                       polNameLen, iter->first.c_str(), iter->first.length());
 
       const PWPolicy &pwpol = iter->second;
       unsigned char fieldBuf[2];
@@ -684,7 +684,7 @@ int PWSfileV3::WriteHeader()
         size_t symSetLen = pws_os::wcstombs(NULL, 0,
                                             pwpol.symbols.c_str(),
                                             pwpol.symbols.length());
-        if (symSetLen > 65535) // too bad if too long...
+        if (symSetLen > 65535) // Do not exceed 2-byte length field
           symSetLen = 65535;
         putInt16(fieldBuf, uint16(symSetLen));
         buf.insert(buf.end(), fieldBuf, fieldBuf + sizeof(fieldBuf));
@@ -695,11 +695,13 @@ int PWSfileV3::WriteHeader()
                            symSetLen, pwpol.symbols.c_str(), pwpol.symbols.length());
         }
       }
+      ++writtenPols;
     } // for loop over policies
 
-    fprintf(stderr, "WriteRaw HDR_PSWDPOLICIES totlen=%zu\n", buf.size());
-
-    PWSfile::WriteRaw(HDR_PSWDPOLICIES, buf.data(), buf.size());
+    if (writtenPols > 0) {
+      buf[0] = static_cast<unsigned char>(writtenPols);
+      PWSfile::WriteRaw(HDR_PSWDPOLICIES, buf.data(), buf.size());
+    }
     trashMemory(buf.data(), buf.size());
   }
 
@@ -985,57 +987,59 @@ int PWSfileV3::ReadHeader()
 
     case HDR_PSWDPOLICIES:
       {
-        if (utf8Len < 1 + 1 + 1 + 2 + 2 + 2)
+        if (utf8 == NULL || utf8Len < 1 + 1 + 1 + 2 + 2 + 2)
           break; // Error
 
-        unsigned char *buf_ptr = utf8;
+        const unsigned char *buf_ptr = utf8;
         const unsigned char *max_ptr = utf8 + utf8Len; // for sanity checks
-        unsigned int num = *buf_ptr++; // policies
-        // HMMMM maybe protobuf, msgpack, ?!
+        const unsigned int num = *buf_ptr++; // policies
 
         // Get the policies and save them
         for (unsigned int n = 0; n < num; n++) {
+          if (buf_ptr >= max_ptr)
+            break; // Truncated policy entry
+
           StringX sxPolicyName;
           PWPolicy pwp;
 
-          unsigned int nameLen = *buf_ptr++;
-          fprintf(stderr, "HDR_PSWDPOLICIES n=%u num=%u nameLen=%u\n",
-                  n, num, nameLen);
-          // need to tack on null byte to name before conversion
-          unsigned char *nmbuf = new unsigned char[nameLen + 1];
-          memcpy(nmbuf, buf_ptr, nameLen); nmbuf[nameLen] = 0;
-          utf8status = m_utf8conv.FromUTF8(nmbuf, nameLen, sxPolicyName);
-          trashMemory(nmbuf, nameLen); delete[] nmbuf;
-          if (!utf8status)
-            continue;
+          const unsigned int nameLen = *buf_ptr++;
+          if (static_cast<size_t>(max_ptr - buf_ptr) < nameLen)
+            break; // Truncated policy name
+
+          // Tack on null byte to name before conversion
+          std::vector<unsigned char> nmbuf(nameLen + 1, 0);
+          if (nameLen > 0)
+            memcpy(nmbuf.data(), buf_ptr, nameLen);
+          utf8status = m_utf8conv.FromUTF8(nmbuf.data(), nameLen, sxPolicyName);
+          trashMemory(nmbuf.data(), nmbuf.size());
           buf_ptr += nameLen;
-          if (buf_ptr > max_ptr)
-            break; // Error
+
+          if (static_cast<size_t>(max_ptr - buf_ptr) < 6)
+            break; // Truncated policy flags/length/symLen
           pwp.flags = getInt16(buf_ptr);            buf_ptr += 2;
           pwp.length = getInt16(buf_ptr);           buf_ptr += 2;
-          if (buf_ptr > max_ptr)
-            break;
-          unsigned int symLen = getInt16(buf_ptr);  buf_ptr += 2;
-          fprintf(stderr, "  symLen=%u\n", symLen);
+          const unsigned int symLen = getInt16(buf_ptr);  buf_ptr += 2;
+
+          if (static_cast<size_t>(max_ptr - buf_ptr) < symLen)
+            break; // Truncated symbol set
+
+          bool symStatus = true;
           if (symLen > 0) {
-            if (buf_ptr > max_ptr - symLen) {
-              fprintf(stderr, "  symLen overflow\n");
-              break;
-            }
-            // need to tack on null byte to symbols before conversion
-            unsigned char *symbuf = new unsigned char[symLen + 1];
-            memcpy(symbuf, buf_ptr, symLen); symbuf[symLen] = 0;
-            utf8status = m_utf8conv.FromUTF8(symbuf, symLen, pwp.symbols);
-            trashMemory(symbuf, symLen); delete[] symbuf;
+            // Tack on null byte to symbols before conversion
+            std::vector<unsigned char> symbuf(symLen + 1, 0);
+            memcpy(symbuf.data(), buf_ptr, symLen);
+            symStatus = m_utf8conv.FromUTF8(symbuf.data(), symLen, pwp.symbols);
+            trashMemory(symbuf.data(), symbuf.size());
             buf_ptr += symLen;
-            if (!utf8status)
-              continue;
           }
-          if (buf_ptr > max_ptr)
-            break; // Error
+
+          if (!utf8status || !symStatus || sxPolicyName.empty())
+            continue;
+
           pair< map<StringX, PWPolicy>::iterator, bool > pr;
           pr = m_MapPSWDPLC.insert(PSWDPolicyMapPair(sxPolicyName, pwp));
-          if (pr.second == false) break; // Error
+          if (pr.second == false)
+            break; // Duplicate policy name
         } // iterate over named policies
       }
       break;

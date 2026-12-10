@@ -840,40 +840,42 @@ static void EnableSizerChildren(wxSizer *sizer, bool enable)
 
 void AddEditPropSheet::UpdatePWPolicyControls(const PWPolicy& pwp)
 {
-  bool bUseVal; // keep picky compiler happy, code readable
-
   EnableSizerChildren(m_pwMinsGSzr, true);
   m_pwpLenCtrl->SetValue(pwp.length);
-  bUseVal = (pwp.flags & PWPolicy::UseLowercase) != 0;
-  m_pwpUseLowerCtrl->SetValue(bUseVal);
-  bUseVal = (pwp.flags & PWPolicy::UseUppercase) != 0;
-  m_pwpUseUpperCtrl->SetValue(bUseVal);
-  bUseVal = (pwp.flags & PWPolicy::UseDigits) != 0;
-  m_pwpUseDigitsCtrl->SetValue(bUseVal);
+  m_pwpUseLowerCtrl->SetValue((pwp.flags & PWPolicy::UseLowercase) != 0);
+  m_pwpUseUpperCtrl->SetValue((pwp.flags & PWPolicy::UseUppercase) != 0);
+  m_pwpUseDigitsCtrl->SetValue((pwp.flags & PWPolicy::UseDigits) != 0);
+  m_pwpSymCtrl->SetValue((pwp.flags & PWPolicy::UseSymbols) != 0);
 
-  bUseVal = (pwp.flags & PWPolicy::UseSymbols) != 0;
-  m_pwpSymCtrl->SetValue(bUseVal);
+  const bool bPronounceable = (pwp.flags & PWPolicy::MakePronounceable) != 0;
+  m_pwpPronounceCtrl->SetValue(bPronounceable);
 
-  bUseVal = (pwp.flags & PWPolicy::MakePronounceable) != 0;
-  m_pwpPronounceCtrl->SetValue(bUseVal);
-
-  ShowPWPSpinners(!m_pwpPronounceCtrl->GetValue());
+  ShowPWPSpinners(!bPronounceable);
 
   if (!pwp.symbols.empty()) {
     m_symbols = pwp.symbols.c_str();
-    Validate(); TransferDataToWindow();
+  } else if (bPronounceable) {
+    m_symbols = CPasswordCharPool::GetPronounceableSymbols().c_str();
+  } else {
+    m_symbols = CPasswordCharPool::GetDefaultSymbols().c_str();
+  }
+  if (m_ownsymbols != NULL) {
+    m_ownsymbols->ChangeValue(m_symbols);
   }
 }
 
 void AddEditPropSheet::EnablePWPolicyControls(bool enable)
 {
-  m_pwpLenCtrl->Enable(enable);
-  EnableSizerChildren(m_pwMinsGSzr, enable);
-  if (enable) {
+  const bool allowEdit = enable && (m_type != VIEW);
+  m_pwpLenCtrl->Enable(allowEdit);
+  EnableSizerChildren(m_pwMinsGSzr, allowEdit);
+  if (allowEdit) {
     // Be more specific for character set controls
     bool useSyms = m_pwpSymCtrl->GetValue();
     m_ownsymbols->Enable(useSyms);
-    FindWindow(ID_RESET_SYMBOLS)->Enable(useSyms);
+    wxWindow *resetBtn = FindWindow(ID_RESET_SYMBOLS);
+    if (resetBtn != NULL)
+      resetBtn->Enable(useSyms);
   }
 }
 
@@ -1137,37 +1139,37 @@ void AddEditPropSheet::ItemFieldsToPropSheet()
   // Password policy
   PWPolicy policy;
   // Populate the policy names combo box:
+  m_cbxPolicyNames->Clear();
   m_cbxPolicyNames->Append(_("Default Policy"));
   m_core.GetPolicyNames(svec);
   for (sviter = svec.begin(); sviter != svec.end(); sviter++)
     m_cbxPolicyNames->Append(sviter->c_str());
-  // Does item use a named policy or item-specific policy?
-  //bool namedPwPolicy = !m_item.GetPolicyName().empty();
-  //UNREFERENCED_PARAMETER(namedPwPolicy); // Remove MS Compiler warning
 
-  bool specificPwPolicy = !m_item.GetPWPolicy().empty();
-  // triggered FIXME
-  // ASSERT(!(namedPwPolicy && specificPwPolicy)); // both cannot be true!
+  const bool specificPwPolicy = !m_item.GetPWPolicy().empty();
   m_defPWPRB->SetValue(!specificPwPolicy);
   m_ourPWPRB->SetValue(specificPwPolicy);
   if (specificPwPolicy) {
+    m_cbxPolicyNames->SetSelection(0);
     m_item.GetPWPolicy(policy);
-    policy.symbols = m_item.GetSymbols().c_str();
-    if (!policy.symbols.empty())
-      m_symbols = policy.symbols.c_str();
+    policy.symbols = m_item.GetSymbols();
   } else { // no item-specific policy, either default or named
     // Select item's named policy, or Default
     const wxString itemPolName = m_item.GetPolicyName().c_str();
-    if (!itemPolName.IsEmpty()) {
+    if (!itemPolName.IsEmpty() &&
+        m_core.GetPolicyFromName(tostringx(itemPolName), policy)) {
       m_cbxPolicyNames->SetValue(itemPolName);
-      m_core.GetPolicyFromName(tostringx(itemPolName), policy);
     } else {
-      m_cbxPolicyNames->SetValue(_("Default Policy"));
+      m_cbxPolicyNames->SetSelection(0);
       policy = prefs->GetDefaultPolicy();
     }
   }
   UpdatePWPolicyControls(policy);
   EnablePWPolicyControls(specificPwPolicy);
+  if (m_type == VIEW) {
+    m_defPWPRB->Enable(false);
+    m_ourPWPRB->Enable(false);
+    m_cbxPolicyNames->Enable(false);
+  }
 }
 
 /*!
@@ -1189,6 +1191,13 @@ void AddEditPropSheet::OnGenerateButtonClick( wxCommandEvent& /* evt */ )
 {
   if (Validate() && TransferDataFromWindow()) {
     PWPolicy pwp = GetSelectedPWPolicy();
+    const uint16 charFlags = PWPolicy::UseLowercase | PWPolicy::UseUppercase |
+                             PWPolicy::UseDigits | PWPolicy::UseSymbols;
+    if (m_ourPWPRB->GetValue() && (pwp.flags & charFlags) == 0) {
+      wxMessageBox(_("Couldn't generate password - invalid policy"),
+                   _("Error"), wxOK|wxICON_ERROR, this);
+      return;
+    }
     StringX password = pwp.MakeRandomPassword();
     if (password.empty()) {
       wxMessageBox(_("Couldn't generate password - invalid policy"),
@@ -1320,7 +1329,18 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
         return;
       }
 
-      switch (m_type) {
+      if (m_type != VIEW && m_ourPWPRB->GetValue()) {
+      const PWPolicy customPwp = GetPWPolicyFromUI();
+      const uint16 charFlags = PWPolicy::UseLowercase | PWPolicy::UseUppercase |
+                               PWPolicy::UseDigits | PWPolicy::UseSymbols;
+      if ((customPwp.flags & charFlags) == 0) {
+        wxMessageBox(_("At least one type of character (lowercase, uppercase, digits, or symbols) must be chosen"),
+                     _("Policy Error"), wxOK | wxICON_ERROR, this);
+        return;
+      }
+    }
+
+    switch (m_type) {
       case EDIT: {
         if (m_isNotesHidden)
           m_notes = m_item.GetNotes().c_str();
@@ -1456,6 +1476,17 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
       }
     }
 
+    if (m_type != VIEW && m_ourPWPRB->GetValue()) {
+      const PWPolicy customPwp = GetPWPolicyFromUI();
+      const uint16 charFlags = PWPolicy::UseLowercase | PWPolicy::UseUppercase |
+                               PWPolicy::UseDigits | PWPolicy::UseSymbols;
+      if ((customPwp.flags & charFlags) == 0) {
+        wxMessageBox(_("At least one type of character (lowercase, uppercase, digits, or symbols) must be chosen"),
+                     _("Policy Error"), wxOK | wxICON_ERROR, this);
+        return;
+      }
+    }
+
     switch (m_type) {
     case EDIT: {
       bool bIsModified, bIsPSWDModified;
@@ -1511,19 +1542,34 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
 
       wxASSERT_MSG(numEntries ==0, wxT("Could not save existing password history entries"));
 
-      PWPolicy oldPWP, pwp;
-      // get item's effective policy:
+      const bool oldSpecific = !m_item.GetPWPolicy().empty();
       const StringX oldPolName = m_item.GetPolicyName();
-      if (oldPolName.empty()) { // either item-specific or default:
-        if (m_item.GetPWPolicy().empty())
-          oldPWP = PWSprefs::GetInstance()->GetDefaultPolicy();
-        else
-          m_item.GetPWPolicy(oldPWP);
-      } else {
-        m_core.GetPolicyFromName(oldPolName, oldPWP);
+      const bool newSpecific = m_ourPWPRB->GetValue();
+      wxString newPolNameWx;
+      if (!newSpecific) {
+        newPolNameWx = m_cbxPolicyNames->GetValue();
+        if (newPolNameWx == _("Default Policy"))
+          newPolNameWx = wxEmptyString;
       }
-      // now get dbox's effecive policy:
-      pwp = GetSelectedPWPolicy();
+      const StringX newPolName = tostringx(newPolNameWx);
+
+      PWPolicy pwp;
+      bool policyChanged = (oldSpecific != newSpecific) || (oldPolName != newPolName);
+      if (newSpecific) {
+        pwp = GetPWPolicyFromUI();
+        if (oldSpecific) {
+          PWPolicy oldPWP;
+          m_item.GetPWPolicy(oldPWP);
+          oldPWP.symbols = m_item.GetSymbols();
+          if (oldPWP.symbols.empty() && (oldPWP.flags & PWPolicy::UseSymbols)) {
+            oldPWP.symbols = (oldPWP.flags & PWPolicy::MakePronounceable)
+                                 ? CPasswordCharPool::GetPronounceableSymbols().c_str()
+                                 : CPasswordCharPool::GetDefaultSymbols().c_str();
+          }
+          if (oldPWP != pwp)
+            policyChanged = true;
+        }
+      }
 
       bIsModified = (m_convertingNoteToEntry                         ||
                      m_attachmentsModified                           ||
@@ -1540,9 +1586,8 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
                      m_PWHistory  != m_item.GetPWHistory().c_str()   ||
                      m_tttXTime   != lastXtime                       ||
                      m_XTimeInt   != lastXTimeInt                    ||
-                     m_symbols    != m_item.GetSymbols().c_str()     ||
                      twoFactorKey != m_item.GetTwoFactorKey()        ||
-                     oldPWP       != pwp);
+                     policyChanged);
 
       bIsPSWDModified = (password != m_item.GetPassword());
 
@@ -1560,15 +1605,15 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
         m_item.SetAutoType(tostringx(m_autotype));
         m_item.SetRunCommand(tostringx(m_runcmd));
         m_item.SetPWHistory(tostringx(m_PWHistory));
-        wxString polName;
-        if (m_defPWPRB->GetValue()) {
-          polName = m_cbxPolicyNames->GetValue();
-          if (polName == _("Default Policy"))
-            polName = wxEmptyString;
-        } else {
+        if (newSpecific) {
           m_item.SetPWPolicy(pwp);
+          m_item.SetSymbols(pwp.symbols);
+          m_item.SetPolicyName(wxEmptyString);
+        } else {
+          m_item.SetPWPolicy(wxEmptyString);
+          m_item.SetSymbols(wxEmptyString);
+          m_item.SetPolicyName(newPolName);
         }
-        m_item.SetPolicyName(tostringx(polName));
         m_item.SetDCA(m_DCA);
         m_item.SetShiftDCA(m_ShiftDCA);
         if (m_attachmentsModified) {
@@ -1630,8 +1675,19 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
       m_item.SetXTime(m_tttXTime);
       if (m_XTimeInt > 0 && m_XTimeInt <= 3650)
         m_item.SetXTimeInt(m_XTimeInt);
-      if (m_ourPWPRB->GetValue())
-        m_item.SetPWPolicy(GetPWPolicyFromUI());
+      if (m_ourPWPRB->GetValue()) {
+        const PWPolicy pwp = GetPWPolicyFromUI();
+        m_item.SetPWPolicy(pwp);
+        m_item.SetSymbols(pwp.symbols);
+        m_item.SetPolicyName(wxEmptyString);
+      } else {
+        wxString polName = m_cbxPolicyNames->GetValue();
+        if (polName == _("Default Policy"))
+          polName = wxEmptyString;
+        m_item.SetPWPolicy(wxEmptyString);
+        m_item.SetSymbols(wxEmptyString);
+        m_item.SetPolicyName(tostringx(polName));
+      }
 
 #ifdef NOTYET
       if (m_AEMD.ibasedata > 0) {
@@ -1659,6 +1715,8 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
       if (m_item.IsAlias()) {
         m_item.SetXTime((time_t)0);
         m_item.SetPWPolicy(wxEmptyString);
+        m_item.SetSymbols(wxEmptyString);
+        m_item.SetPolicyName(wxEmptyString);
       } else {
         m_item.SetXTime(m_tttXTime);
       }
@@ -1773,7 +1831,17 @@ void AddEditPropSheet::OnRadiobuttonSelected( wxCommandEvent& evt )
 
 void AddEditPropSheet::OnPWPRBSelected( wxCommandEvent& evt )
 {
-  EnablePWPolicyControls(evt.GetEventObject() != m_defPWPRB);
+  const bool useCustom = (evt.GetEventObject() != m_defPWPRB);
+  if (!useCustom) {
+    PWPolicy policy;
+    const wxString polName = m_cbxPolicyNames->GetValue();
+    if (polName.IsEmpty() || polName == _("Default Policy") ||
+        !m_core.GetPolicyFromName(tostringx(polName), policy)) {
+      policy = PWSprefs::GetInstance()->GetDefaultPolicy();
+    }
+    UpdatePWPolicyControls(policy);
+  }
+  EnablePWPolicyControls(useCustom);
 }
 
 void AddEditPropSheet::ShowPWPSpinners(bool show)
@@ -1812,7 +1880,6 @@ void AddEditPropSheet::OnNoteSetFocus( wxFocusEvent& /* evt */ )
 
 PWPolicy AddEditPropSheet::GetPWPolicyFromUI()
 {
-  Validate(); TransferDataFromWindow();
   wxASSERT_MSG(m_ourPWPRB->GetValue() && !m_defPWPRB->GetValue(), wxT("Trying to get Password policy from UI when db defaults are to be used"));
 
   PWPolicy pwp;
@@ -1830,12 +1897,13 @@ PWPolicy AddEditPropSheet::GetPWPolicyFromUI()
   }
   if (m_pwpSymCtrl->GetValue()) {
     pwp.flags |= PWPolicy::UseSymbols;
+    if (m_ownsymbols != NULL)
+      m_symbols = m_ownsymbols->GetValue();
+    pwp.symbols = tostringx(m_symbols);
   }
 
   if (m_pwpPronounceCtrl->GetValue())
     pwp.flags |= PWPolicy::MakePronounceable;
-
-  pwp.symbols = m_symbols.c_str();
 
   return pwp;
 }
@@ -1845,9 +1913,13 @@ PWPolicy AddEditPropSheet::GetSelectedPWPolicy()
   PWPolicy pwp;
   if (m_defPWPRB->GetValue()) {
     const wxString polName = m_cbxPolicyNames->GetValue();
-    m_core.GetPolicyFromName(tostringx(polName), pwp);
-  } else
+    if (polName.IsEmpty() || polName == _("Default Policy") ||
+        !m_core.GetPolicyFromName(tostringx(polName), pwp)) {
+      pwp = PWSprefs::GetInstance()->GetDefaultPolicy();
+    }
+  } else {
     pwp = GetPWPolicyFromUI();
+  }
   return pwp;
 }
 

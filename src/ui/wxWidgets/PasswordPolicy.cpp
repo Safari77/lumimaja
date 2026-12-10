@@ -25,6 +25,7 @@
 
 #include "PasswordPolicy.h"
 #include "core/PWCharPool.h"
+#include "core/core.h"
 #include "./wxutils.h"
 
 ////@begin XPM images
@@ -93,13 +94,14 @@ void CPasswordPolicy::SetDefaultSymbolDisplay(bool restore_defaults)
   stringT symset;
   if (m_pwMakePronounceable)
     symset = CPasswordCharPool::GetPronounceableSymbols();
-  else {
-    if (restore_defaults)
-      CPasswordCharPool::ResetDefaultSymbols(); // restore the preference!
+  else if (restore_defaults && m_isDefault)
+    symset = CPasswordCharPool::GetStandardSymbols();
+  else
     symset = CPasswordCharPool::GetDefaultSymbols();
-  }
+
   m_Symbols = symset.c_str();
-  m_OwnSymbols->SetValue(m_Symbols);
+  if (m_OwnSymbols != NULL)
+    m_OwnSymbols->SetValue(m_Symbols);
 }
 
 /*!
@@ -128,6 +130,20 @@ void CPasswordPolicy::Init()
   m_OwnSymbols = NULL;
   m_pwpPronounceCtrl = NULL;
 ////@end CPasswordPolicy member initialisation
+  m_pwMakePronounceable = false;
+  m_pwUseDigits = false;
+  m_pwUseLowercase = false;
+  m_pwUseSymbols = false;
+  m_pwUseUppercase = false;
+  m_pwdefaultlength = 12;
+  m_oldpwdefaultlength = 12;
+  m_oldpwUseLowercase = false;
+  m_oldpwUseUppercase = false;
+  m_oldpwUseDigits = false;
+  m_oldpwUseSymbols = false;
+  m_oldpwMakePronounceable = false;
+  m_isDefault = false;
+  m_isInUse = false;
 }
 
 
@@ -144,17 +160,17 @@ void CPasswordPolicy::CreateControls()
   itemDialog1->SetSizer(itemBoxSizer2);
 
   wxBoxSizer* itemBoxSizer3 = new wxBoxSizer(wxHORIZONTAL);
-  itemBoxSizer2->Add(itemBoxSizer3, 0, wxALIGN_CENTER_HORIZONTAL|wxALL, 5);
+  itemBoxSizer2->Add(itemBoxSizer3, 0, wxEXPAND|wxALL, 5);
 
   wxStaticText* itemStaticText4 = new wxStaticText( itemDialog1, wxID_STATIC, _("Policy Name:"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer3->Add(itemStaticText4, 1, wxALIGN_CENTER_VERTICAL|wxALL, 10);
+  itemBoxSizer3->Add(itemStaticText4, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxTextCtrl* itemTextCtrl5 = new wxTextCtrl( itemDialog1, ID_POLICYNAME, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer3->Add(itemTextCtrl5, 2, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  wxTextCtrl* itemTextCtrl5 = new wxTextCtrl( itemDialog1, ID_POLICYNAME, wxEmptyString, wxDefaultPosition, FromDIP(wxSize(220, -1)), 0 );
+  itemBoxSizer3->Add(itemTextCtrl5, 1, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
   wxStaticBox* itemStaticBoxSizer6Static = new wxStaticBox(itemDialog1, wxID_ANY, _("Random password generation rules"));
   wxStaticBoxSizer* itemStaticBoxSizer6 = new wxStaticBoxSizer(itemStaticBoxSizer6Static, wxVERTICAL);
-  itemBoxSizer2->Add(itemStaticBoxSizer6, 0, wxALIGN_CENTER_HORIZONTAL|wxALL, 5);
+  itemBoxSizer2->Add(itemStaticBoxSizer6, 1, wxEXPAND|wxALL, 5);
 
   wxBoxSizer* itemBoxSizer7 = new wxBoxSizer(wxHORIZONTAL);
   itemStaticBoxSizer6->Add(itemBoxSizer7, 0, wxALIGN_LEFT|wxALL, 5);
@@ -184,8 +200,8 @@ void CPasswordPolicy::CreateControls()
   m_pwpSymCtrl->SetValue(false);
   m_pwMinsGSzr->Add(m_pwpSymCtrl, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
-  m_OwnSymbols = new wxTextCtrl( itemDialog1, IDC_OWNSYMBOLS, wxEmptyString, wxDefaultPosition, wxSize(220, -1), 0 );
-  m_pwMinsGSzr->Add(m_OwnSymbols, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL, 0);
+  m_OwnSymbols = new wxTextCtrl( itemDialog1, IDC_OWNSYMBOLS, wxEmptyString, wxDefaultPosition, FromDIP(wxSize(220, -1)), 0 );
+  m_pwMinsGSzr->Add(m_OwnSymbols, 0, wxEXPAND|wxALIGN_CENTER_VERTICAL|wxALL, 0);
 
   wxButton* itemButton32 = new wxButton( itemDialog1, ID_RESET_SYMBOLS, _("Reset"), wxDefaultPosition, wxDefaultSize, 0 );
   m_pwMinsGSzr->Add(itemButton32, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxRIGHT|wxTOP|wxBOTTOM, 5);
@@ -276,22 +292,39 @@ bool CPasswordPolicy::Verify()
     retval = false;
   }
 
-  if (m_polname.IsEmpty()) {
-    mess = _("Policy name cannot be blank");
-    id = ID_POLICYNAME;
-    retval = false;
-  } else if ((m_polname != m_oldpolname &&
-              (m_MapPSWDPLC.find(tostringx(m_polname)) != m_MapPSWDPLC.end()))) {
-    mess = _("Policy name is already in use");
-    id = ID_POLICYNAME;
-    retval = false;
+  if (!m_isDefault) {
+    StringX sxDefPolicyStr;
+    LoadAString(sxDefPolicyStr, IDSC_DEFAULT_POLICY);
+
+    if (m_polname.Strip(wxString::both).IsEmpty()) {
+      mess = _("Policy name cannot be blank");
+      id = ID_POLICYNAME;
+      retval = false;
+    } else if (m_polname.utf8_str().length() > 254) {
+      mess = _("Policy name is too long (maximum 254 UTF-8 bytes)");
+      id = ID_POLICYNAME;
+      retval = false;
+    } else if (m_polname == _("Default Policy") ||
+               tostringx(m_polname) == sxDefPolicyStr) {
+      mess = _("Policy name is reserved for the database default policy");
+      id = ID_POLICYNAME;
+      retval = false;
+    } else if (m_polname != m_oldpolname &&
+               m_MapPSWDPLC.find(tostringx(m_polname)) != m_MapPSWDPLC.end()) {
+      mess = _("Policy name is already in use");
+      id = ID_POLICYNAME;
+      retval = false;
+    }
   }
 
   if (!retval) {
     wxMessageDialog md(this, mess, _("Policy Error"), wxOK | wxICON_ERROR);
     md.ShowModal();
-    if (id != 0)
-      FindWindow(id)->SetFocus();
+    if (id != 0) {
+      wxWindow *win = FindWindow(id);
+      if (win != NULL)
+        win->SetFocus();
+    }
   }
   return retval;
 }
@@ -301,19 +334,22 @@ bool CPasswordPolicy::UpdatePolicy()
   if (Validate() && TransferDataFromWindow() && Verify()) {
 
     m_st_pp.flags = 0;
-    if (m_pwUseLowercase == TRUE)
+    if (m_pwUseLowercase)
       m_st_pp.flags |= PWPolicy::UseLowercase;
-    if (m_pwUseUppercase == TRUE)
+    if (m_pwUseUppercase)
       m_st_pp.flags |= PWPolicy::UseUppercase;
-    if (m_pwUseDigits == TRUE)
+    if (m_pwUseDigits)
       m_st_pp.flags |= PWPolicy::UseDigits;
-    if (m_pwUseSymbols == TRUE)
+    if (m_pwUseSymbols)
       m_st_pp.flags |= PWPolicy::UseSymbols;
-    if (m_pwMakePronounceable == TRUE)
+    if (m_pwMakePronounceable)
       m_st_pp.flags |= PWPolicy::MakePronounceable;
 
-    m_st_pp.length = m_pwdefaultlength;
-    m_st_pp.symbols = m_Symbols.c_str();
+    m_st_pp.length = static_cast<uint32>(m_pwdefaultlength);
+    if (m_pwUseSymbols)
+      m_st_pp.symbols = tostringx(m_Symbols);
+    else
+      m_st_pp.symbols.clear();
     return true;
   }
   return false;
@@ -325,8 +361,10 @@ bool CPasswordPolicy::UpdatePolicy()
 
 void CPasswordPolicy::OnOkClick( wxCommandEvent& )
 {
-  if (m_core.IsReadOnly())
+  if (m_core.IsReadOnly()) {
+    EndModal(wxID_CANCEL);
     return;
+  }
   if (!UpdatePolicy())
     return;
   EndModal(wxID_OK);
@@ -359,8 +397,12 @@ void CPasswordPolicy::OnHelpClick( wxCommandEvent& event )
 ////@end wxEVT_COMMAND_BUTTON_CLICKED event handler for wxID_HELP in CPasswordPolicy.
 }
 
-void CPasswordPolicy::SetPolicyData(const wxString &polname, const PWPolicy &pol)
+void CPasswordPolicy::SetPolicyData(const wxString &polname, const PWPolicy &pol,
+                                    bool isDefault, bool isInUse)
 {
+  m_st_pp = pol; // Preserve metadata such as usecount
+  m_isDefault = isDefault;
+  m_isInUse = isInUse;
   m_polname = m_oldpolname = polname;
 
   m_pwUseLowercase = m_oldpwUseLowercase =
@@ -378,7 +420,7 @@ void CPasswordPolicy::SetPolicyData(const wxString &polname, const PWPolicy &pol
   m_pwMakePronounceable = m_oldpwMakePronounceable =
     (pol.flags & PWPolicy::MakePronounceable) ==
                        PWPolicy::MakePronounceable;
-  m_pwdefaultlength = m_oldpwdefaultlength = pol.length;
+  m_pwdefaultlength = m_oldpwdefaultlength = static_cast<int>(pol.length);
 
   wxString symbols = pol.symbols.c_str();
   if (symbols.empty())
@@ -386,16 +428,43 @@ void CPasswordPolicy::SetPolicyData(const wxString &polname, const PWPolicy &pol
   else
     m_Symbols = symbols;
   m_oldSymbols = m_Symbols;
-}
 
-void CPasswordPolicy::CBox2Spin(wxCheckBox *cb, wxSpinCtrl *sp)
-{
-  Validate();
-  TransferDataFromWindow();
-  bool checked = cb->GetValue();
-  sp->Enable(checked);
-  Validate();
-  TransferDataFromWindow();
+  const bool readOnly = m_core.IsReadOnly();
+  wxWindow *nameCtrl = FindWindow(ID_POLICYNAME);
+  if (nameCtrl != NULL)
+    nameCtrl->Enable(!readOnly && !m_isDefault && !m_isInUse);
+
+  wxWindow *lenCtrl = FindWindow(ID_PWLENSB);
+  if (lenCtrl != NULL)
+    lenCtrl->Enable(!readOnly);
+  if (m_pwpUseLowerCtrl != NULL)
+    m_pwpUseLowerCtrl->Enable(!readOnly);
+  if (m_pwpUseUpperCtrl != NULL)
+    m_pwpUseUpperCtrl->Enable(!readOnly);
+  if (m_pwpUseDigitsCtrl != NULL)
+    m_pwpUseDigitsCtrl->Enable(!readOnly);
+  if (m_pwpSymCtrl != NULL)
+    m_pwpSymCtrl->Enable(!readOnly);
+  if (m_pwpPronounceCtrl != NULL)
+    m_pwpPronounceCtrl->Enable(!readOnly);
+
+  const bool enableSymbols = !readOnly && m_pwUseSymbols;
+  if (m_OwnSymbols != NULL)
+    m_OwnSymbols->Enable(enableSymbols);
+  wxWindow *resetBtn = FindWindow(ID_RESET_SYMBOLS);
+  if (resetBtn != NULL)
+    resetBtn->Enable(enableSymbols);
+
+  if (readOnly) {
+    wxWindow *cancelBtn = FindWindow(wxID_CANCEL);
+    if (cancelBtn != NULL) {
+      cancelBtn->Enable(false);
+      cancelBtn->Show(false);
+    }
+    wxWindow *okBtn = FindWindow(wxID_OK);
+    if (okBtn != NULL)
+      okBtn->SetLabel(_("Close"));
+  }
 }
 
 /*!
@@ -431,9 +500,11 @@ void CPasswordPolicy::OnPwPolUseDigits( wxCommandEvent& )
 
 void CPasswordPolicy::OnPwPolUseSymbols( wxCommandEvent& )
 {
-  bool checked = m_pwpSymCtrl->GetValue();
+  const bool checked = !m_core.IsReadOnly() && m_pwpSymCtrl->GetValue();
   m_OwnSymbols->Enable(checked);
-  FindWindow(ID_RESET_SYMBOLS)->Enable(checked);
+  wxWindow *resetBtn = FindWindow(ID_RESET_SYMBOLS);
+  if (resetBtn != NULL)
+    resetBtn->Enable(checked);
 }
 
 /*!
@@ -447,10 +518,10 @@ void CPasswordPolicy::OnResetSymbolsClick( wxCommandEvent& WXUNUSED(event) )
 
 
 /*!
- * wxEVT_COMMAND_CHECKBOX_CLICKED event handler for ID_CHECKBOX7
+ * wxEVT_COMMAND_CHECKBOX_CLICKED event handler for ID_CHECKBOX8
  */
 
-void CPasswordPolicy::OnPronouceableCBClick( wxCommandEvent& event )
+void CPasswordPolicy::OnPronouceableCBClick( wxCommandEvent& WXUNUSED(event) )
 {
   if (Validate() && TransferDataFromWindow())
     SetDefaultSymbolDisplay(false);

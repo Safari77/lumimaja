@@ -53,8 +53,8 @@ PWPolicy::PWPolicy(const StringX &str) : usecount(0)
   if (!(is_length >> std::hex >> length)) goto fail;
 
   // Sanity checks:
-  // Must be some flags
-  if (flags == 0 || length > 1024) {
+  // Must have valid character flags and non-zero length
+  if (flags == 0 || length == 0 || length > 1024) {
     goto fail;
   }
   return;
@@ -100,6 +100,11 @@ StringX PWPolicy::MakeRandomPassword() const
   PWPolicy pol(*this); // small price to keep constness
   if (flags == 0)
     pol = PWSprefs::GetInstance()->GetDefaultPolicy();
+
+  const uint16 charFlags = PWPolicy::UseLowercase | PWPolicy::UseUppercase |
+                           PWPolicy::UseDigits | PWPolicy::UseSymbols;
+  if (pol.length == 0 || (pol.flags & charFlags) == 0)
+    return StringX();
 
   CPasswordCharPool pwchars(pol);
   return pwchars.MakePassword();
@@ -163,16 +168,13 @@ void PWPolicy::Policy2Table(PWPolicy::RowPutter rp, void *table)
   if ((flags & PWPolicy::UseSymbols) != 0) {
     // Assume that when user selects Pronounceable
     // Then default appropriate symbol set loaded for user to change
+    stringT sym;
     if (bPR) {
-      stringT sym;
-      sym = symbols.empty() ? pronounceable_symbols.c_str() : symbols.c_str();
-      Format(col2, IDSC_YES);
+      sym = symbols.empty() ? pronounceable_symbols : symbols.c_str();
     } else {
-      stringT tmp, sym;
-      LoadAString(tmp, symbols.empty() ? IDSC_DEFAULTSYMBOLS : IDSC_SPECFICSYMBOLS);
-      sym = symbols.empty() ? std_symbols.c_str() : symbols.c_str();
-      Format(col2, IDSC_YES);
+      sym = symbols.empty() ? std_symbols : symbols.c_str();
     }
+    col2 = yes + _T(" (") + sym + _T(")");
   } else {
     col2 = no;
   }

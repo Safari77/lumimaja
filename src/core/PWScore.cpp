@@ -212,7 +212,7 @@ void PWScore::DoAddEntry(const CItemData &item)
   if (item.NumberUnknownFields() > 0)
     IncrementNumRecordsWithUnknownFields();
 
-  if (item.IsNormal() && item.IsPolicyNameSet()) {
+  if (!item.IsDependent() && item.IsPolicyNameSet()) {
     IncrementPasswordPolicy(item.GetPolicyName());
   }
 
@@ -309,7 +309,7 @@ void PWScore::DoDeleteEntry(const CItemData &item)
     if (item.NumberUnknownFields() > 0)
       DecrementNumRecordsWithUnknownFields();
 
-    if (item.IsNormal() && item.IsPolicyNameSet()) {
+    if (!item.IsDependent() && item.IsPolicyNameSet()) {
       DecrementPasswordPolicy(item.GetPolicyName());
     }
 
@@ -339,11 +339,11 @@ void PWScore::DoReplaceEntry(const CItemData &old_ci, const CItemData &new_ci)
       AddExpiryEntry(new_ci);
   }
 
-  if (old_ci.IsNormal() && old_ci.IsPolicyNameSet()) {
+  if (!old_ci.IsDependent() && old_ci.IsPolicyNameSet()) {
     DecrementPasswordPolicy(old_ci.GetPolicyName());
   }
 
-  if (new_ci.IsNormal() && new_ci.IsPolicyNameSet()) {
+  if (!new_ci.IsDependent() && new_ci.IsPolicyNameSet()) {
     IncrementPasswordPolicy(new_ci.GetPolicyName());
   }
 
@@ -1413,7 +1413,10 @@ void PWScore::GetPolicyNames(std::vector<stringT> &vNames) const
 bool PWScore::GetPolicyFromName(const StringX &sxPolicyName, PWPolicy &st_pp) const
 {
   // - An empty policy name is never valid.
-  ASSERT(!sxPolicyName.empty());
+  if (sxPolicyName.empty()) {
+    st_pp.Empty();
+    return false;
+  }
 
   // - The default policy is not stored in the map (but read from preferences)
   StringX sxDefPolicyStr;

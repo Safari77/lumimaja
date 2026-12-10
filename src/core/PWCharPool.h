@@ -43,6 +43,7 @@ public:
   static bool CheckPassword(const StringX &pwd, StringX &error);
   static bool CheckPasswordClasses(const StringX &pwd);
   static stringT GetDefaultSymbols();
+  static stringT GetStandardSymbols() {return std_symbol_chars;}
   static stringT GetPronounceableSymbols() {return pronounceable_symbol_chars;}
   static void ResetDefaultSymbols(); // reset the preference string
 

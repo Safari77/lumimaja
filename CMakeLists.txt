@@ -641,4 +641,5 @@ if(BUILD_TESTING)
     LUMIMAJA_TEST_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}"
   )
   lumimaja_add_test(passphrase_tests src/test/passphrase_tests.cpp)
+  lumimaja_add_test(policy_tests src/test/policy_tests.cpp)
 endif()

@@ -23,6 +23,9 @@
 ////@begin includes
 ////@end includes
 
+#include <algorithm>
+#include <tuple>
+
 #include "IconProvider.h"
 #include "ManagePwdPolicies.h"
 #include "PasswordPolicy.h"
@@ -87,7 +90,8 @@ CManagePasswordPolicies::CManagePasswordPolicies( wxWindow* parent,  PWScore &co
               const wxSize& size, long style )
 : m_core(core), m_iundo_pos(-1), m_curPolRow(-1),
   m_iSortNamesIndex(0), m_iSortEntriesIndex(0),
-  m_bSortNamesAscending(true), m_bSortEntriesAscending(true), m_bViewPolicy(true)
+  m_bSortNamesAscending(true), m_bSortEntriesAscending(true), m_bViewPolicy(true),
+  m_resizingColumns(false)
 {
   Init();
   Create(parent, id, caption, pos, size, style);
@@ -109,8 +113,17 @@ bool CManagePasswordPolicies::Create( wxWindow* parent, wxWindowID id, const wxS
   {
     GetSizer()->SetSizeHints(this);
   }
+  const wxSize preferredSize = FromDIP(wxSize(760, 580));
+  const wxSize bestSize = GetBestSize();
+  SetSize(wxSize(std::max(bestSize.GetWidth(), preferredSize.GetWidth()),
+                 std::max(bestSize.GetHeight(), preferredSize.GetHeight())));
   Centre();
 ////@end CManagePasswordPolicies creation
+  CallAfter([this]() {
+    ResizePolicyNamesColumns();
+    ResizePolicyDetailsColumns();
+    ResizePolicyEntriesColumns();
+  });
   return true;
 }
 
@@ -158,21 +171,19 @@ void CManagePasswordPolicies::CreateControls()
   itemDialog1->SetSizer(itemBoxSizer2);
 
   wxStaticText* itemStaticText3 = new wxStaticText( itemDialog1, wxID_STATIC, _("Available Password Policies:"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer2->Add(itemStaticText3, 0, wxALIGN_LEFT|wxALL, 5);
+  itemBoxSizer2->Add(itemStaticText3, 0, wxALIGN_LEFT|wxLEFT|wxRIGHT|wxTOP, 5);
 
   wxBoxSizer* itemBoxSizer4 = new wxBoxSizer(wxHORIZONTAL);
-  itemBoxSizer2->Add(itemBoxSizer4, 0, wxALIGN_CENTER_HORIZONTAL|wxALL, 5);
+  itemBoxSizer2->Add(itemBoxSizer4, 1, wxEXPAND|wxALL, 5);
 
-  m_PolicyNames = new wxGrid( itemDialog1, ID_POLICYLIST, wxDefaultPosition, wxSize(269, 150), wxSUNKEN_BORDER|wxHSCROLL|wxVSCROLL );
-  m_PolicyNames->SetDefaultColSize(100);
-  m_PolicyNames->SetDefaultRowSize(25);
-  m_PolicyNames->SetColLabelSize(25);
-  m_PolicyNames->SetRowLabelSize(50);
-  m_PolicyNames->CreateGrid(10, 2, wxGrid::wxGridSelectRows);
-  itemBoxSizer4->Add(m_PolicyNames, 3, wxGROW|wxALL, 5);
+  m_PolicyNames = new wxGrid( itemDialog1, ID_POLICYLIST, wxDefaultPosition, FromDIP(wxSize(380, 190)), wxSUNKEN_BORDER|wxHSCROLL|wxVSCROLL );
+  m_PolicyNames->SetMinSize(FromDIP(wxSize(320, 160)));
+  m_PolicyNames->CreateGrid(0, 2, wxGrid::wxGridSelectRows);
+  ConfigureGridAppearance(m_PolicyNames);
+  itemBoxSizer4->Add(m_PolicyNames, 1, wxEXPAND|wxALL, 5);
 
   wxBoxSizer* itemBoxSizer6 = new wxBoxSizer(wxVERTICAL);
-  itemBoxSizer4->Add(itemBoxSizer6, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  itemBoxSizer4->Add(itemBoxSizer6, 0, wxALIGN_TOP|wxALL, 5);
 
   wxGridSizer* itemGridSizer7 = new wxGridSizer(0, 2, 0, 0);
   itemBoxSizer6->Add(itemGridSizer7, 0, wxALIGN_CENTER_HORIZONTAL|wxALL, 5);
@@ -220,26 +231,22 @@ void CManagePasswordPolicies::CreateControls()
   itemBoxSizer16->Add(itemBitmapButton18, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
   m_lowerTableDesc = new wxStaticText( itemDialog1, wxID_STATIC, _("Selected policy details:"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer2->Add(m_lowerTableDesc, 0, wxALIGN_LEFT|wxALL, 5);
+  itemBoxSizer2->Add(m_lowerTableDesc, 0, wxALIGN_LEFT|wxLEFT|wxRIGHT|wxTOP, 5);
 
   wxBoxSizer* itemBoxSizer20 = new wxBoxSizer(wxHORIZONTAL);
-  itemBoxSizer2->Add(itemBoxSizer20, 0, wxGROW|wxALL, 5);
+  itemBoxSizer2->Add(itemBoxSizer20, 1, wxEXPAND|wxALL, 5);
 
-  m_PolicyDetails = new wxGrid( itemDialog1, ID_POLICYPROPERTIES, wxDefaultPosition, wxSize(-1, 150), wxSUNKEN_BORDER|wxHSCROLL|wxVSCROLL );
-  m_PolicyDetails->SetDefaultColSize(210);
-  m_PolicyDetails->SetDefaultRowSize(25);
-  m_PolicyDetails->SetColLabelSize(25);
-  m_PolicyDetails->SetRowLabelSize(50);
-  m_PolicyDetails->CreateGrid(5, 2, wxGrid::wxGridSelectRows);
-  itemBoxSizer20->Add(m_PolicyDetails, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  m_PolicyDetails = new wxGrid( itemDialog1, ID_POLICYPROPERTIES, wxDefaultPosition, FromDIP(wxSize(520, 200)), wxSUNKEN_BORDER|wxHSCROLL|wxVSCROLL );
+  m_PolicyDetails->SetMinSize(FromDIP(wxSize(420, 170)));
+  m_PolicyDetails->CreateGrid(0, 2, wxGrid::wxGridSelectRows);
+  ConfigureGridAppearance(m_PolicyDetails);
+  itemBoxSizer20->Add(m_PolicyDetails, 1, wxEXPAND|wxALL, 5);
 
-  m_PolicyEntries = new wxGrid( itemDialog1, ID_POLICYENTRIES, wxDefaultPosition, wxSize(-1, 150), wxSUNKEN_BORDER|wxHSCROLL|wxVSCROLL );
-  m_PolicyEntries->SetDefaultColSize(140);
-  m_PolicyEntries->SetDefaultRowSize(25);
-  m_PolicyEntries->SetColLabelSize(25);
-  m_PolicyEntries->SetRowLabelSize(50);
-  m_PolicyEntries->CreateGrid(5, 3, wxGrid::wxGridSelectRows);
-  itemBoxSizer20->Add(m_PolicyEntries, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  m_PolicyEntries = new wxGrid( itemDialog1, ID_POLICYENTRIES, wxDefaultPosition, FromDIP(wxSize(520, 200)), wxSUNKEN_BORDER|wxHSCROLL|wxVSCROLL );
+  m_PolicyEntries->SetMinSize(FromDIP(wxSize(420, 170)));
+  m_PolicyEntries->CreateGrid(0, 3, wxGrid::wxGridSelectRows);
+  ConfigureGridAppearance(m_PolicyEntries);
+  itemBoxSizer20->Add(m_PolicyEntries, 1, wxEXPAND|wxALL, 5);
 
   wxStdDialogButtonSizer* itemStdDialogButtonSizer23 = new wxStdDialogButtonSizer;
 
@@ -269,41 +276,24 @@ void CManagePasswordPolicies::CreateControls()
     FindWindow(ID_EDIT_PP)->SetLabel(_("View"));
   }
 
-  // We have 2 grids, but we show only one at a time,
-  // toggle when user clicks on ID_LIST button.
-  // Setting these up:
-  m_PolicyNames->SetRowLabelSize(0);
-  int col0Width = m_PolicyNames->GetColSize(0);
-  col0Width += 45;
-  m_PolicyNames->SetColSize(0, col0Width);
+  // We have 2 lower grids, showing only one at a time (toggled via ID_LIST).
   m_PolicyNames->SetColLabelValue(0, _("Policy Name"));
   m_PolicyNames->SetColLabelValue(1, _("Use count"));
-  UpdateNames();
-  m_PolicyNames->SelectRow(0);
 
-  // Since we select the default policy, disable List & Delete
-  FindWindow(ID_LIST)->Enable(false);
-  FindWindow(wxID_DELETE)->Enable(false);
-
-  m_PolicyDetails->SetRowLabelSize(0);
   m_PolicyDetails->SetColLabelValue(0, _("Policy Field"));
   m_PolicyDetails->SetColLabelValue(1, _("Value"));
-  UpdateDetails();
 
-  m_PolicyEntries->SetRowLabelSize(0);
   m_PolicyEntries->SetColLabelValue(0, _("Group"));
   m_PolicyEntries->SetColLabelValue(1, _("Title"));
   m_PolicyEntries->SetColLabelValue(2, _("User Name"));
 
+  m_PolicyNames->Bind(wxEVT_SIZE, &CManagePasswordPolicies::OnPolicyNamesSize, this);
+  m_PolicyDetails->Bind(wxEVT_SIZE, &CManagePasswordPolicies::OnPolicyDetailsSize, this);
+  m_PolicyEntries->Bind(wxEVT_SIZE, &CManagePasswordPolicies::OnPolicyEntriesSize, this);
+
+  UpdateNames();
+  SelectPolicyRow(0);
   ShowPolicyDetails();
-
-  // Max. of 255 policy names allowed - only 2 hex digits used for number
-  if (m_MapPSWDPLC.size() >= 255)
-    FindWindow(wxID_NEW)->Enable(false);
-
-  // No changes yet
-  FindWindow(wxID_UNDO)->Enable(false);
-  FindWindow(wxID_REDO)->Enable(false);
 
   m_PolicyNames->SetFocus();
 }
@@ -352,45 +342,216 @@ bool CManagePasswordPolicies::Show(bool show)
 }
 
 
+static int GetGridAvailableWidth(wxGrid *grid)
+{
+  if (grid == NULL)
+    return 0;
+  int w = 0;
+  if (grid->GetGridWindow() != NULL) {
+    w = grid->GetGridWindow()->GetClientSize().GetWidth();
+  }
+  if (w <= 0) {
+    w = grid->GetClientSize().GetWidth();
+  }
+  return w;
+}
+
+void CManagePasswordPolicies::ConfigureGridAppearance(wxGrid *grid)
+{
+  if (grid == NULL)
+    return;
+
+  grid->EnableEditing(false);
+  grid->HideRowLabels();
+  grid->DisableDragRowSize();
+  grid->SetDefaultCellAlignment(wxALIGN_LEFT, wxALIGN_CENTRE);
+  grid->SetColLabelAlignment(wxALIGN_LEFT, wxALIGN_CENTRE);
+  grid->SetMargins(0, 0);
+
+  wxClientDC dc(grid);
+  dc.SetFont(grid->GetDefaultCellFont());
+  const int cellTextH = std::max(dc.GetTextExtent(wxT("Ag")).GetHeight(),
+                                 grid->GetCharHeight());
+
+  dc.SetFont(grid->GetLabelFont());
+  const int labelTextH = std::max(dc.GetTextExtent(wxT("Ag")).GetHeight(),
+                                  grid->GetCharHeight());
+
+  const int rowH = std::max(
+      grid->GetDefaultRowSize(),
+      std::max(cellTextH + FromDIP(12), FromDIP(28)));
+  const int colLabelH = std::max(
+      grid->GetColLabelSize(),
+      std::max(labelTextH + FromDIP(14), FromDIP(30)));
+
+  grid->SetRowMinimalAcceptableHeight(rowH);
+  grid->SetDefaultRowSize(rowH, true);
+  grid->SetColLabelSize(colLabelH);
+}
+
+int CManagePasswordPolicies::MeasureColContentWidth(wxGrid *grid, int col,
+                                                    int minWidth) const
+{
+  if (grid == NULL || col < 0 || col >= grid->GetNumberCols())
+    return minWidth;
+
+  wxClientDC dc(grid);
+  dc.SetFont(grid->GetLabelFont());
+  int width = dc.GetTextExtent(grid->GetColLabelValue(col)).GetWidth();
+
+  dc.SetFont(grid->GetDefaultCellFont());
+  const int numRows = grid->GetNumberRows();
+  for (int r = 0; r < numRows; ++r) {
+    const int cellW = dc.GetTextExtent(grid->GetCellValue(r, col)).GetWidth();
+    if (cellW > width)
+      width = cellW;
+  }
+
+  return std::max(minWidth, width + FromDIP(24));
+}
+
+void CManagePasswordPolicies::ResizePolicyNamesColumns()
+{
+  if (m_resizingColumns || m_PolicyNames == NULL || m_PolicyNames->GetNumberCols() < 2)
+    return;
+
+  m_resizingColumns = true;
+  const int col1W = MeasureColContentWidth(m_PolicyNames, 1, FromDIP(100));
+  const int col0Min = MeasureColContentWidth(m_PolicyNames, 0, FromDIP(200));
+  const int availW = GetGridAvailableWidth(m_PolicyNames) - FromDIP(2);
+  const int col0W = std::max(col0Min, availW - col1W);
+
+  if (m_PolicyNames->GetColSize(0) != col0W)
+    m_PolicyNames->SetColSize(0, col0W);
+  if (m_PolicyNames->GetColSize(1) != col1W)
+    m_PolicyNames->SetColSize(1, col1W);
+  m_resizingColumns = false;
+}
+
+void CManagePasswordPolicies::ResizePolicyDetailsColumns()
+{
+  if (m_resizingColumns || m_PolicyDetails == NULL || m_PolicyDetails->GetNumberCols() < 2)
+    return;
+
+  m_resizingColumns = true;
+  const int col0W = MeasureColContentWidth(m_PolicyDetails, 0, FromDIP(200));
+  const int col1Min = MeasureColContentWidth(m_PolicyDetails, 1, FromDIP(220));
+  const int availW = GetGridAvailableWidth(m_PolicyDetails) - FromDIP(2);
+  const int col1W = std::max(col1Min, availW - col0W);
+
+  if (m_PolicyDetails->GetColSize(0) != col0W)
+    m_PolicyDetails->SetColSize(0, col0W);
+  if (m_PolicyDetails->GetColSize(1) != col1W)
+    m_PolicyDetails->SetColSize(1, col1W);
+  m_resizingColumns = false;
+}
+
+void CManagePasswordPolicies::ResizePolicyEntriesColumns()
+{
+  if (m_resizingColumns || m_PolicyEntries == NULL || m_PolicyEntries->GetNumberCols() < 3)
+    return;
+
+  m_resizingColumns = true;
+  int col0W = MeasureColContentWidth(m_PolicyEntries, 0, FromDIP(120));
+  int col1W = MeasureColContentWidth(m_PolicyEntries, 1, FromDIP(160));
+  int col2W = MeasureColContentWidth(m_PolicyEntries, 2, FromDIP(140));
+  const int availW = GetGridAvailableWidth(m_PolicyEntries) - FromDIP(2);
+  const int totalW = col0W + col1W + col2W;
+  if (availW > totalW) {
+    const int extra = availW - totalW;
+    const int add0 = (extra * 3) / 10;
+    const int add1 = (extra * 4) / 10;
+    const int add2 = extra - add0 - add1;
+    col0W += add0;
+    col1W += add1;
+    col2W += add2;
+  }
+
+  if (m_PolicyEntries->GetColSize(0) != col0W)
+    m_PolicyEntries->SetColSize(0, col0W);
+  if (m_PolicyEntries->GetColSize(1) != col1W)
+    m_PolicyEntries->SetColSize(1, col1W);
+  if (m_PolicyEntries->GetColSize(2) != col2W)
+    m_PolicyEntries->SetColSize(2, col2W);
+  m_resizingColumns = false;
+}
+
+void CManagePasswordPolicies::OnPolicyNamesSize(wxSizeEvent &evt)
+{
+  evt.Skip();
+  CallAfter([this]() { ResizePolicyNamesColumns(); });
+}
+
+void CManagePasswordPolicies::OnPolicyDetailsSize(wxSizeEvent &evt)
+{
+  evt.Skip();
+  CallAfter([this]() { ResizePolicyDetailsColumns(); });
+}
+
+void CManagePasswordPolicies::OnPolicyEntriesSize(wxSizeEvent &evt)
+{
+  evt.Skip();
+  CallAfter([this]() { ResizePolicyEntriesColumns(); });
+}
+
 void CManagePasswordPolicies::ShowPolicyDetails()
 {
+  if (m_PolicyDetails == NULL || m_PolicyEntries == NULL || m_lowerTableDesc == NULL)
+    return;
   m_bViewPolicy = true;
-  FindWindow(ID_LIST)->SetLabel(_("List"));
+  wxWindow *listBtn = FindWindow(ID_LIST);
+  if (listBtn != NULL)
+    listBtn->SetLabel(_("List"));
   m_lowerTableDesc->SetLabel(_("Selected policy details:"));
+  UpdateDetails();
   m_PolicyDetails->Show();
   m_PolicyDetails->Enable(true);
   m_PolicyEntries->Hide();
   m_PolicyEntries->Enable(false);
-  GetSizer()->Layout();
+  if (GetSizer() != NULL)
+    GetSizer()->Layout();
+  ResizePolicyDetailsColumns();
 }
 
 void CManagePasswordPolicies::ShowPolicyEntries()
 {
+  if (m_PolicyDetails == NULL || m_PolicyEntries == NULL || m_lowerTableDesc == NULL)
+    return;
   m_bViewPolicy = false;
-  FindWindow(ID_LIST)->SetLabel(_("Details"));
+  wxWindow *listBtn = FindWindow(ID_LIST);
+  if (listBtn != NULL)
+    listBtn->SetLabel(_("Details"));
   m_lowerTableDesc->SetLabel(_("Entries using selected policy:"));
+  UpdateEntries();
   m_PolicyEntries->Show();
   m_PolicyEntries->Enable(true);
   m_PolicyDetails->Hide();
   m_PolicyDetails->Enable(false);
-  GetSizer()->Layout();
+  if (GetSizer() != NULL)
+    GetSizer()->Layout();
+  ResizePolicyEntriesColumns();
 }
 
 void CManagePasswordPolicies::UpdateNames()
 {
-  int nPos = 0;
-  m_PolicyNames->ClearGrid();
+  if (m_PolicyNames == NULL)
+    return;
+
+  if (m_PolicyNames->GetNumberRows() > 0)
+    m_PolicyNames->DeleteRows(0, m_PolicyNames->GetNumberRows());
 
   // Add in the default policy as the first entry
+  int nPos = 0;
+  m_PolicyNames->AppendRows(1);
   m_PolicyNames->SetCellValue(nPos, 0, _("Default Policy"));
   m_PolicyNames->SetCellValue(nPos, 1, _("N/A"));
-  m_PolicyNames->SetReadOnly(nPos, 0); m_PolicyNames->SetReadOnly(nPos, 1);
+  m_PolicyNames->SetReadOnly(nPos, 0);
+  m_PolicyNames->SetReadOnly(nPos, 1);
 
-  // Add in all other policies - ItemData == offset into map
-  PSWDPolicyMapIter iter;
+  // Add in all other policies in sorted order
   nPos++;
-  for (iter = m_MapPSWDPLC.begin(); iter != m_MapPSWDPLC.end(); iter++) {
-    m_PolicyNames->InsertRows(nPos);
+  for (PSWDPolicyMapCIter iter = m_MapPSWDPLC.begin(); iter != m_MapPSWDPLC.end(); ++iter) {
+    m_PolicyNames->AppendRows(1);
     m_PolicyNames->SetCellValue(nPos, 0, iter->first.c_str());
     wxString useCount;
     if (iter->second.usecount != 0)
@@ -398,40 +559,55 @@ void CManagePasswordPolicies::UpdateNames()
     else
       useCount = _("Not used");
     m_PolicyNames->SetCellValue(nPos, 1, useCount);
-    m_PolicyNames->SetReadOnly(nPos, 0); m_PolicyNames->SetReadOnly(nPos, 1);
+    m_PolicyNames->SetReadOnly(nPos, 0);
+    m_PolicyNames->SetReadOnly(nPos, 1);
+    nPos++;
   }
+
+  m_PolicyNames->AutoSizeRows(false);
+  ResizePolicyNamesColumns();
 }
 
 static void wxRowPutter(int row, const stringT &name, const stringT &value,
                              void *table)
 {
   // Callback function used by PWPolicy::Policy2Table
-  wxGrid *tableControl = (wxGrid *)table;
-  tableControl->InsertRows(row);
+  wxGrid *tableControl = static_cast<wxGrid *>(table);
+  if (tableControl == NULL || row < 0)
+    return;
+  if (row >= tableControl->GetNumberRows()) {
+    tableControl->AppendRows(row - tableControl->GetNumberRows() + 1);
+  }
   tableControl->SetCellValue(row, 0, name.c_str());
   tableControl->SetCellValue(row, 1, value.c_str());
-  tableControl->SetReadOnly(row, 0); tableControl->SetReadOnly(row, 1);
+  tableControl->SetReadOnly(row, 0);
+  tableControl->SetReadOnly(row, 1);
 }
 
 int CManagePasswordPolicies::GetSelectedRow() const
 {
-  wxArrayInt ai = m_PolicyNames->GetSelectedRows();
-  if (!ai.IsEmpty())
-    return ai[0];
-  else {
+  if (m_PolicyNames == NULL)
+    return -1;
+  const int numRows = m_PolicyNames->GetNumberRows();
+  if (numRows <= 0)
+    return -1;
+  if (m_curPolRow >= 0 && m_curPolRow < numRows)
     return m_curPolRow;
-  }
+  wxArrayInt ai = m_PolicyNames->GetSelectedRows();
+  if (!ai.IsEmpty() && ai[0] >= 0 && ai[0] < numRows)
+    return ai[0];
+  return -1;
 }
 
 PWPolicy CManagePasswordPolicies::GetSelectedPolicy() const
 {
   /*
     If first row or no row selected, then fill in with the database default,
-    otherwise use the name entry
+    otherwise use the named entry
   */
 
   int row = GetSelectedRow();
-  if (row > 0) {
+  if (row > 0 && m_PolicyNames != NULL && row < m_PolicyNames->GetNumberRows()) {
     const wxString policyname = m_PolicyNames->GetCellValue(row, 0);
 
     PSWDPolicyMapCIter iter = m_MapPSWDPLC.find(tostringx(policyname));
@@ -446,76 +622,192 @@ PWPolicy CManagePasswordPolicies::GetSelectedPolicy() const
 
 void CManagePasswordPolicies::UpdateDetails()
 {
+  if (m_PolicyDetails == NULL || m_PolicyNames == NULL)
+    return;
+
+  if (m_PolicyDetails->GetNumberRows() > 0)
+    m_PolicyDetails->DeleteRows(0, m_PolicyDetails->GetNumberRows());
+
   // Update details table to reflect selected policy, if any
-  if (GetSelectedRow() == -1)
+  if (GetSelectedRow() < 0)
     return;
 
   PWPolicy st_pp = GetSelectedPolicy();
-
-  m_PolicyDetails->ClearGrid();
   st_pp.Policy2Table(wxRowPutter, m_PolicyDetails);
+  m_PolicyDetails->AutoSizeRows(false);
+  ResizePolicyDetailsColumns();
 }
 
-void CManagePasswordPolicies::UpdatePolicy(const wxString &polname, const PWPolicy &pol,
-                                           CPP_FLAGS mode)
+void CManagePasswordPolicies::UpdateEntries()
 {
-  if (polname == _("Default Policy"))
-    m_st_default_pp = pol;
-  else
-    m_MapPSWDPLC[tostringx(polname)] = pol;
-#ifdef NOTYET
-    // Save changes for Undo/Redo
-    PWPolicyChange st_change;
-    st_change.flags = mode;
-    st_change.name = policyname;
-    st_change.st_pp_save = m_iSelectedItem != 0 ? m_mapIter->second : m_st_default_pp;
-    switch (mode) {
-    case CPP_ADD:
-      break;
-    case CPP_MODIFIED:
-      break;
-    case CPP_DELETE:
-      break;
-    default:
-      ASSERT(0);
-    }
+  if (m_PolicyEntries == NULL || m_PolicyNames == NULL)
+    return;
 
-    if (m_iSelectedItem != 0) {
-      // Changed a named password policy
-      PSWDPolicyMapIter iter_new = m_MapPSWDPLC.find(StringX(policyname.c_str()));
-      if (iter_new == m_MapPSWDPLC.end())
-        ASSERT(0);
-      st_change.st_pp_new = iter_new->second;
-    } else {
-      // Changed the database default policy
-      st_change.st_pp_new = m_st_default_pp;
+  if (m_PolicyEntries->GetNumberRows() > 0)
+    m_PolicyEntries->DeleteRows(0, m_PolicyEntries->GetNumberRows());
+
+  const int row = GetSelectedRow();
+  if (row <= 0 || row >= m_PolicyNames->GetNumberRows())
+    return;
+
+  const StringX sxPolName = tostringx(m_PolicyNames->GetCellValue(row, 0));
+  if (sxPolName.empty())
+    return;
+
+  std::vector<std::tuple<StringX, StringX, StringX>> entries;
+  for (ItemListConstIter iter = m_core.GetEntryIter();
+       iter != m_core.GetEntryEndIter(); ++iter) {
+    const CItemData &ci = iter->second;
+    if (!ci.IsDependent() && ci.GetPolicyName() == sxPolName) {
+      entries.emplace_back(ci.GetGroup(), ci.GetTitle(), ci.GetUser());
     }
-  if (m_iundo_pos != (int)m_vchanges.size() - 1) {
-    // We did have changes that could have been redone
-    // But not anymore - delete all these to add new change on the end
-    m_vchanges.resize(m_iundo_pos + 1);
+  }
+  std::sort(entries.begin(), entries.end());
+
+  int nPos = 0;
+  for (const auto &entry : entries) {
+    m_PolicyEntries->AppendRows(1);
+    m_PolicyEntries->SetCellValue(nPos, 0, std::get<0>(entry).c_str());
+    m_PolicyEntries->SetCellValue(nPos, 1, std::get<1>(entry).c_str());
+    m_PolicyEntries->SetCellValue(nPos, 2, std::get<2>(entry).c_str());
+    m_PolicyEntries->SetReadOnly(nPos, 0);
+    m_PolicyEntries->SetReadOnly(nPos, 1);
+    m_PolicyEntries->SetReadOnly(nPos, 2);
+    nPos++;
+  }
+  m_PolicyEntries->AutoSizeRows(false);
+  ResizePolicyEntriesColumns();
+}
+
+void CManagePasswordPolicies::UpdateSelectionUI()
+{
+  if (m_PolicyNames == NULL || m_PolicyDetails == NULL || m_PolicyEntries == NULL)
+    return;
+
+  const bool readOnly = m_core.IsReadOnly();
+  const int row = GetSelectedRow();
+  size_t usecount = 0;
+  if (row > 0 && row < m_PolicyNames->GetNumberRows()) {
+    const wxString policyname = m_PolicyNames->GetCellValue(row, 0);
+    PSWDPolicyMapCIter iter = m_MapPSWDPLC.find(tostringx(policyname));
+    if (iter != m_MapPSWDPLC.end())
+      usecount = iter->second.usecount;
   }
 
-  // Add new change
-  m_vchanges.push_back(st_change);
-  // Update pointer to the one that is next to be undone
-  m_iundo_pos++;
-  // Update buttons appropriately
-  FindWindow(wxID_UNDO)->Enable(true);
-  FindWindow(wxID_REDO)->Enable(false);
-#else
-  UNREFERENCED_PARAMETER(mode);
-#endif
-  // Update lists
-  UpdateNames();
-  int N = m_PolicyNames->GetNumberRows();
-  for (int row = 0; row < N; row++)
-    if (m_PolicyNames->GetCellValue(row, 0) == polname) {
-      m_PolicyNames->SelectRow(row);
-      break;
-    }
+  wxWindow *newBtn = FindWindow(wxID_NEW);
+  if (newBtn != NULL)
+    newBtn->Enable(!readOnly && m_MapPSWDPLC.size() < 255);
 
-  UpdateDetails();
+  wxWindow *editBtn = FindWindow(ID_EDIT_PP);
+  if (editBtn != NULL)
+    editBtn->Enable(row >= 0);
+
+  wxWindow *delBtn = FindWindow(wxID_DELETE);
+  if (delBtn != NULL)
+    delBtn->Enable(!readOnly && row > 0 && usecount == 0);
+
+  wxWindow *listBtn = FindWindow(ID_LIST);
+  if (listBtn != NULL)
+    listBtn->Enable(row > 0 && usecount > 0);
+
+  wxWindow *undoBtn = FindWindow(wxID_UNDO);
+  if (undoBtn != NULL)
+    undoBtn->Enable(!readOnly && m_iundo_pos >= 0);
+
+  wxWindow *redoBtn = FindWindow(wxID_REDO);
+  if (redoBtn != NULL)
+    redoBtn->Enable(!readOnly &&
+                    m_iundo_pos < static_cast<int>(m_vchanges.size()) - 1);
+
+  if (!m_bViewPolicy) {
+    if (row <= 0 || usecount == 0) {
+      ShowPolicyDetails();
+    } else {
+      UpdateEntries();
+    }
+  } else {
+    UpdateDetails();
+  }
+}
+
+void CManagePasswordPolicies::SelectPolicyRow(int row)
+{
+  if (m_PolicyNames == NULL)
+    return;
+  const int numRows = m_PolicyNames->GetNumberRows();
+  if (numRows <= 0) {
+    m_curPolRow = -1;
+    UpdateSelectionUI();
+    return;
+  }
+  if (row < 0)
+    row = 0;
+  else if (row >= numRows)
+    row = numRows - 1;
+
+  m_curPolRow = row;
+  m_PolicyNames->SetGridCursor(row, 0);
+  m_PolicyNames->SelectRow(row);
+  UpdateSelectionUI();
+}
+
+void CManagePasswordPolicies::SelectPolicyByName(const wxString &polname, bool isDefault)
+{
+  if (m_PolicyNames == NULL)
+    return;
+  if (isDefault) {
+    SelectPolicyRow(0);
+    return;
+  }
+  const int numRows = m_PolicyNames->GetNumberRows();
+  for (int row = 1; row < numRows; row++) {
+    if (m_PolicyNames->GetCellValue(row, 0) == polname) {
+      SelectPolicyRow(row);
+      return;
+    }
+  }
+  SelectPolicyRow(0);
+}
+
+void CManagePasswordPolicies::RecordChange(const PolicyChange &change)
+{
+  if (m_iundo_pos != static_cast<int>(m_vchanges.size()) - 1) {
+    // Discard any previously undone changes when a new change is recorded
+    const size_t keepCount =
+        (m_iundo_pos < 0) ? 0u : static_cast<size_t>(m_iundo_pos) + 1u;
+    m_vchanges.resize(keepCount);
+  }
+  m_vchanges.push_back(change);
+  m_iundo_pos = static_cast<int>(m_vchanges.size()) - 1;
+}
+
+void CManagePasswordPolicies::ApplyPolicyEdit(const wxString &oldName,
+                                              const wxString &newName,
+                                              const PWPolicy &oldPol,
+                                              const PWPolicy &newPol,
+                                              bool isDefault,
+                                              CPP_FLAGS mode)
+{
+  PolicyChange change;
+  change.flags = mode;
+  change.is_default = isDefault;
+  change.old_name = tostringx(oldName);
+  change.name = tostringx(newName);
+  change.old_policy = oldPol;
+  change.new_policy = newPol;
+
+  if (isDefault) {
+    m_st_default_pp = newPol;
+  } else {
+    if (mode == CPP_MODIFIED && !change.old_name.empty() && change.old_name != change.name) {
+      m_MapPSWDPLC.erase(change.old_name);
+    }
+    m_MapPSWDPLC[change.name] = newPol;
+  }
+
+  RecordChange(change);
+  UpdateNames();
+  SelectPolicyByName(newName, isDefault);
 }
 
 /*!
@@ -524,14 +816,19 @@ void CManagePasswordPolicies::UpdatePolicy(const wxString &polname, const PWPoli
 
 void CManagePasswordPolicies::OnNewClick( wxCommandEvent& )
 {
+  if (m_core.IsReadOnly() || m_MapPSWDPLC.size() >= 255)
+    return;
+
   CPasswordPolicy ppdlg(this, m_core, m_MapPSWDPLC);
   PWPolicy st_pp = m_st_default_pp;
-  ppdlg.SetPolicyData(wxT(""), st_pp);
+  st_pp.usecount = 0;
+  ppdlg.SetPolicyData(wxT(""), st_pp, false, false);
   if (ppdlg.ShowModal() == wxID_OK) {
     wxString policyname;
 
     ppdlg.GetPolicyData(policyname, st_pp);
-    UpdatePolicy(policyname, st_pp, CPP_ADD);
+    st_pp.usecount = 0;
+    ApplyPolicyEdit(wxT(""), policyname, PWPolicy(), st_pp, false, CPP_ADD);
   }
 }
 
@@ -542,30 +839,38 @@ void CManagePasswordPolicies::OnNewClick( wxCommandEvent& )
 
 void CManagePasswordPolicies::OnEditPpClick( wxCommandEvent& )
 {
-  int row = GetSelectedRow();
-  if (row < 0)
+  const int row = GetSelectedRow();
+  if (row < 0 || m_PolicyNames == NULL || row >= m_PolicyNames->GetNumberRows())
     return;
-  wxString policyname = m_PolicyNames->GetCellValue(row, 0);
-  PWPolicy st_pp;
 
-  if (row == 0) { // 1st row is default
-    st_pp = m_st_default_pp;
+  const bool isDefault = (row == 0);
+  const wxString oldName = m_PolicyNames->GetCellValue(row, 0);
+  PWPolicy oldPol;
+
+  if (isDefault) {
+    oldPol = m_st_default_pp;
   } else {
-    PSWDPolicyMapIter mapIter = m_MapPSWDPLC.find(StringX(policyname.c_str()));
-    if (row != 0 && mapIter == m_MapPSWDPLC.end()) {
+    PSWDPolicyMapCIter mapIter = m_MapPSWDPLC.find(tostringx(oldName));
+    if (mapIter == m_MapPSWDPLC.end()) {
       ASSERT(0);
       return;
     }
-    st_pp = mapIter->second;
+    oldPol = mapIter->second;
   }
 
   CPasswordPolicy ppdlg(this, m_core, m_MapPSWDPLC);
+  ppdlg.SetPolicyData(oldName, oldPol, isDefault, !isDefault && oldPol.usecount > 0);
+  if (ppdlg.ShowModal() == wxID_OK && !m_core.IsReadOnly()) {
+    wxString newName;
+    PWPolicy newPol;
+    ppdlg.GetPolicyData(newName, newPol);
+    if (isDefault)
+      newName = _("Default Policy");
+    newPol.usecount = oldPol.usecount;
 
-  ppdlg.SetPolicyData(policyname, st_pp);
-  if (ppdlg.ShowModal() == wxID_OK) {
-    ppdlg.GetPolicyData(policyname, st_pp);
-    ASSERT(!policyname.IsEmpty());
-    UpdatePolicy(policyname, st_pp, CPP_MODIFIED);
+    if (newName != oldName || newPol != oldPol) {
+      ApplyPolicyEdit(oldName, newName, oldPol, newPol, isDefault, CPP_MODIFIED);
+    }
   }
 }
 
@@ -574,12 +879,33 @@ void CManagePasswordPolicies::OnEditPpClick( wxCommandEvent& )
  * wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_DELETE
  */
 
-void CManagePasswordPolicies::OnDeleteClick( wxCommandEvent& event )
+void CManagePasswordPolicies::OnDeleteClick( wxCommandEvent& )
 {
-////@begin wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_DELETE in CManagePasswordPolicies.
-  // Before editing this code, remove the block markers.
-  event.Skip();
-////@end wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_DELETE in CManagePasswordPolicies.
+  if (m_core.IsReadOnly() || m_PolicyNames == NULL)
+    return;
+
+  const int row = GetSelectedRow();
+  if (row <= 0 || row >= m_PolicyNames->GetNumberRows())
+    return;
+
+  const wxString policyname = m_PolicyNames->GetCellValue(row, 0);
+  const StringX sxPolName = tostringx(policyname);
+  PSWDPolicyMapIter iter = m_MapPSWDPLC.find(sxPolName);
+  if (iter == m_MapPSWDPLC.end() || iter->second.usecount != 0)
+    return;
+
+  PolicyChange change;
+  change.flags = CPP_DELETE;
+  change.is_default = false;
+  change.old_name = sxPolName;
+  change.name = sxPolName;
+  change.old_policy = iter->second;
+
+  m_MapPSWDPLC.erase(iter);
+  RecordChange(change);
+
+  UpdateNames();
+  SelectPolicyRow(row);
 }
 
 
@@ -600,12 +926,45 @@ void CManagePasswordPolicies::OnListClick( wxCommandEvent&  )
  * wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_UNDO
  */
 
-void CManagePasswordPolicies::OnUndoClick( wxCommandEvent& event )
+void CManagePasswordPolicies::OnUndoClick( wxCommandEvent& )
 {
-////@begin wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_UNDO in CManagePasswordPolicies.
-  // Before editing this code, remove the block markers.
-  event.Skip();
-////@end wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_UNDO in CManagePasswordPolicies.
+  if (m_core.IsReadOnly() || m_iundo_pos < 0 ||
+      m_iundo_pos >= static_cast<int>(m_vchanges.size()))
+    return;
+
+  const PolicyChange &change = m_vchanges[static_cast<size_t>(m_iundo_pos)];
+  wxString targetName;
+  bool selectDefault = change.is_default;
+
+  switch (change.flags) {
+  case CPP_ADD:
+    m_MapPSWDPLC.erase(change.name);
+    selectDefault = true;
+    break;
+  case CPP_DELETE:
+    m_MapPSWDPLC[change.name] = change.old_policy;
+    targetName = towxstring(change.name);
+    break;
+  case CPP_MODIFIED:
+    if (change.is_default) {
+      m_st_default_pp = change.old_policy;
+    } else {
+      if (!change.old_name.empty() && change.old_name != change.name)
+        m_MapPSWDPLC.erase(change.name);
+      const StringX &restoredName =
+          change.old_name.empty() ? change.name : change.old_name;
+      m_MapPSWDPLC[restoredName] = change.old_policy;
+      targetName = towxstring(restoredName);
+    }
+    break;
+  default:
+    ASSERT(0);
+    return;
+  }
+
+  m_iundo_pos--;
+  UpdateNames();
+  SelectPolicyByName(targetName, selectDefault);
 }
 
 
@@ -613,12 +972,43 @@ void CManagePasswordPolicies::OnUndoClick( wxCommandEvent& event )
  * wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_REDO
  */
 
-void CManagePasswordPolicies::OnRedoClick( wxCommandEvent& event )
+void CManagePasswordPolicies::OnRedoClick( wxCommandEvent& )
 {
-////@begin wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_REDO in CManagePasswordPolicies.
-  // Before editing this code, remove the block markers.
-  event.Skip();
-////@end wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_REDO in CManagePasswordPolicies.
+  if (m_core.IsReadOnly() ||
+      m_iundo_pos >= static_cast<int>(m_vchanges.size()) - 1)
+    return;
+
+  m_iundo_pos++;
+  const PolicyChange &change = m_vchanges[static_cast<size_t>(m_iundo_pos)];
+  wxString targetName;
+  bool selectDefault = change.is_default;
+
+  switch (change.flags) {
+  case CPP_ADD:
+    m_MapPSWDPLC[change.name] = change.new_policy;
+    targetName = towxstring(change.name);
+    break;
+  case CPP_DELETE:
+    m_MapPSWDPLC.erase(change.name);
+    selectDefault = true;
+    break;
+  case CPP_MODIFIED:
+    if (change.is_default) {
+      m_st_default_pp = change.new_policy;
+    } else {
+      if (!change.old_name.empty() && change.old_name != change.name)
+        m_MapPSWDPLC.erase(change.old_name);
+      m_MapPSWDPLC[change.name] = change.new_policy;
+      targetName = towxstring(change.name);
+    }
+    break;
+  default:
+    ASSERT(0);
+    return;
+  }
+
+  UpdateNames();
+  SelectPolicyByName(targetName, selectDefault);
 }
 
 
@@ -629,37 +1019,46 @@ void CManagePasswordPolicies::OnRedoClick( wxCommandEvent& event )
 void CManagePasswordPolicies::OnOkClick( wxCommandEvent& )
 {
   /*
-   * User may have changed default poliicy, named policy, none or both.
-   * If anything has changed, we trat the change as atomic, creating a multicommand
+   * User may have changed default policy, named policy, none or both.
+   * If anything has changed, we treat the change as atomic, creating a multicommand
    * s.t. Undo/Redo will work as expected.
    */
-  PWPolicy olddefpol(PWSprefs::GetInstance()->GetDefaultPolicy());
-  bool defChanged = (olddefpol != m_st_default_pp);
-  bool namedChanged = (m_MapPSWDPLC != m_core.GetPasswordPolicies());
+  if (!m_core.IsReadOnly()) {
+    PWPolicy olddefpol(PWSprefs::GetInstance()->GetDefaultPolicy());
+    bool defChanged = (olddefpol != m_st_default_pp);
+    bool namedChanged = (m_MapPSWDPLC != m_core.GetPasswordPolicies());
 
-  if (defChanged || namedChanged) {
-    MultiCommands *pmulticmds = MultiCommands::Create(&m_core);
+    if (defChanged || namedChanged) {
+      MultiCommands *pmulticmds = MultiCommands::Create(&m_core);
+      bool hasCommands = false;
 
-    if (defChanged) {
-      // User has changed database default policy - need to update preferences
-      // Update the copy only!
-      PWSprefs::GetInstance()->SetupCopyPrefs();
-      PWSprefs::GetInstance()->SetDefaultPolicy(m_st_default_pp, true);
+      if (defChanged) {
+        // User has changed database default policy - need to update preferences
+        // Update the copy only!
+        PWSprefs::GetInstance()->SetupCopyPrefs();
+        PWSprefs::GetInstance()->SetDefaultPolicy(m_st_default_pp, true);
 
-      // Now get new DB preferences String value
-      StringX sxNewDBPrefsString(PWSprefs::GetInstance()->Store(true));
+        // Now get new DB preferences String value
+        StringX sxNewDBPrefsString(PWSprefs::GetInstance()->Store(true));
 
-      // Set up Command to update string in database
-      if (m_core.GetReadFileVersion() == PWSfile::VCURRENT)
-        pmulticmds->Add(DBPrefsCommand::Create(&m_core, sxNewDBPrefsString));
-    } // defChanged
+        // Set up Command to update string in database
+        if (m_core.GetReadFileVersion() == PWSfile::VCURRENT) {
+          pmulticmds->Add(DBPrefsCommand::Create(&m_core, sxNewDBPrefsString));
+          hasCommands = true;
+        }
+      } // defChanged
 
-    if (namedChanged) {
-      pmulticmds->Add(DBPolicyNamesCommand::Create(&m_core, m_MapPSWDPLC,
-                                                   DBPolicyNamesCommand::NP_REPLACEALL));
-    }
-    m_core.Execute(pmulticmds);
-  } // defChanged || namedChanged
+      if (namedChanged) {
+        pmulticmds->Add(DBPolicyNamesCommand::Create(&m_core, m_MapPSWDPLC,
+                                                     DBPolicyNamesCommand::NP_REPLACEALL));
+        hasCommands = true;
+      }
+      if (hasCommands)
+        m_core.Execute(pmulticmds);
+      else
+        delete pmulticmds;
+    } // defChanged || namedChanged
+  }
   EndModal(wxID_OK);
 }
 
@@ -697,9 +1096,16 @@ void CManagePasswordPolicies::OnHelpClick( wxCommandEvent& event )
 void CManagePasswordPolicies::OnGeneratePasswordClick( wxCommandEvent& event )
 {
   UNREFERENCED_PARAMETER(event);
-  PWPolicy st_pp = GetSelectedPolicy();
+  if (m_passwordCtrl == NULL)
+    return;
 
+  PWPolicy st_pp = GetSelectedPolicy();
   StringX passwd = st_pp.MakeRandomPassword();
+  if (passwd.empty()) {
+    wxMessageBox(_("Couldn't generate password - invalid policy"),
+                 _("Error"), wxOK | wxICON_ERROR, this);
+    return;
+  }
   m_passwordCtrl->SetValue(passwd.c_str());
 }
 
@@ -710,7 +1116,11 @@ void CManagePasswordPolicies::OnGeneratePasswordClick( wxCommandEvent& event )
 
 void CManagePasswordPolicies::OnCopyPasswordClick( wxCommandEvent& )
 {
-  PWSclipboard::GetInstance()->SetData(tostringx(m_passwordCtrl->GetValue()));
+  if (m_passwordCtrl == NULL)
+    return;
+  const wxString pwd = m_passwordCtrl->GetValue();
+  if (!pwd.IsEmpty())
+    PWSclipboard::GetInstance()->SetData(tostringx(pwd));
 }
 
 
@@ -720,9 +1130,14 @@ void CManagePasswordPolicies::OnCopyPasswordClick( wxCommandEvent& )
 
 void CManagePasswordPolicies::OnSelectCell( wxGridEvent& evt )
 {
-  if (evt.GetEventObject() == m_PolicyNames) {
-    m_curPolRow = evt.GetRow();
-    UpdateDetails();
+  evt.Skip();
+  if (evt.GetEventObject() == m_PolicyNames &&
+      m_PolicyNames != NULL && m_PolicyDetails != NULL && m_PolicyEntries != NULL) {
+    const int row = evt.GetRow();
+    if (row >= 0 && row < m_PolicyNames->GetNumberRows()) {
+      m_curPolRow = row;
+      UpdateSelectionUI();
+    }
   }
 }
 

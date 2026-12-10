@@ -156,9 +156,33 @@ public:
   wxGrid* m_PolicyEntries;
 ////@end CManagePasswordPolicies member variables
  private:
+  struct PolicyChange {
+    StringX old_name;
+    StringX name;
+    PWPolicy old_policy;
+    PWPolicy new_policy;
+    CPP_FLAGS flags = CPP_INVALID;
+    bool is_default = false;
+  };
+
+  void ConfigureGridAppearance(wxGrid *grid);
+  int MeasureColContentWidth(wxGrid *grid, int col, int minWidth) const;
+  void ResizePolicyNamesColumns();
+  void ResizePolicyDetailsColumns();
+  void ResizePolicyEntriesColumns();
+  void OnPolicyNamesSize(wxSizeEvent &evt);
+  void OnPolicyDetailsSize(wxSizeEvent &evt);
+  void OnPolicyEntriesSize(wxSizeEvent &evt);
   void UpdateNames();
   void UpdateDetails();
-  void UpdatePolicy(const wxString &polname, const PWPolicy &pol, CPP_FLAGS mode); // called after New/Edit
+  void UpdateEntries();
+  void UpdateSelectionUI();
+  void SelectPolicyRow(int row);
+  void SelectPolicyByName(const wxString &polname, bool isDefault);
+  void RecordChange(const PolicyChange &change);
+  void ApplyPolicyEdit(const wxString &oldName, const wxString &newName,
+                       const PWPolicy &oldPol, const PWPolicy &newPol,
+                       bool isDefault, CPP_FLAGS mode);
   void ShowPolicyDetails();
   void ShowPolicyEntries();
   PWPolicy GetSelectedPolicy() const;
@@ -166,9 +190,9 @@ public:
 
   PWScore &m_core;
   // History of current changes for Undo/Redo and index to current change
-  // that can be undone. Note: if this is less that the size of the vector
+  // that can be undone. Note: if this is less than the size of the vector
   // of saved changes, then there are changes that can be redone.
-  std::vector<st_PSWDPolicyChange> m_vchanges;
+  std::vector<PolicyChange> m_vchanges;
   int m_iundo_pos;
 
   PSWDPolicyMap m_MapPSWDPLC;
@@ -179,8 +203,7 @@ public:
   bool m_bSortNamesAscending, m_bSortEntriesAscending;
 
   bool m_bViewPolicy;
-  
-  bool m_bUndoShortcut, m_bRedoShortcut;
+  bool m_resizingColumns;
 };
 
 #endif

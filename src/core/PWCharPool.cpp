@@ -65,9 +65,7 @@ CPasswordCharPool::CPasswordCharPool(const PWPolicy &policy)
       m_char_array += policy.symbols.c_str();
     }
   }
-  ASSERT(m_char_array.length() > 0);
-  fprintf(stderr, "m_char_array=[%ls] len=%zu\n",
-          m_char_array.c_str(), m_char_array.length());
+  ASSERT(m_char_array.length() > 0 || m_pronounceable);
 }
 
 CPasswordCharPool::~CPasswordCharPool()
@@ -109,9 +107,14 @@ StringX CPasswordCharPool::MakePassword() const
   // back as the user changes their minds!
 
   ASSERT(m_pwlen > 0);
+  if (m_pwlen == 0)
+    return StringX();
 
   if (m_pronounceable)
     return MakePronounceable();
+
+  if (m_char_array.empty())
+    return StringX();
 
   StringX password;
   bool hasalpha, hasdigit;
@@ -163,9 +166,12 @@ StringX CPasswordCharPool::MakePronounceable() const
       for (c3 = 0; c3 < 26; c3++) {
         sum += tris[c1][c2][c3];
         if (sum > ranno) { // Pick first value
-          password[0] = static_cast<charT>(charT('a') + c1);
-          password[1] = static_cast<charT>(charT('a') + c2);
-          password[2] = static_cast<charT>(charT('a') + c3);
+          if (m_pwlen > 0)
+            password[0] = static_cast<charT>(charT('a') + c1);
+          if (m_pwlen > 1)
+            password[1] = static_cast<charT>(charT('a') + c2);
+          if (m_pwlen > 2)
+            password[2] = static_cast<charT>(charT('a') + c3);
           c1 = c2 = c3 = 26; // Break all loops.
         } // if sum
       } // for c3
@@ -173,7 +179,7 @@ StringX CPasswordCharPool::MakePronounceable() const
   } // for c1
 
   /* Do a random walk. */
-  nchar = 3;  // We have three chars so far.
+  nchar = std::min<uint>(3, m_pwlen);  // We have up to three chars so far.
   while (nchar < m_pwlen) {
     c1 = static_cast<int>(password[nchar-2] - charT('a')); // Take the last 2 chars
     c2 = static_cast<int>(password[nchar-1] - charT('a')); // .. and find the next one.

@@ -111,9 +111,6 @@ public:
   /// wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_RESET_SYMBOLS
   void OnResetSymbolsClick( wxCommandEvent& event );
 
-  /// wxEVT_COMMAND_CHECKBOX_CLICKED event handler for ID_CHECKBOX7
-  void OnEZreadCBClick( wxCommandEvent& event );
-
   /// wxEVT_COMMAND_CHECKBOX_CLICKED event handler for ID_CHECKBOX8
   void OnPronouceableCBClick( wxCommandEvent& event );
 
@@ -160,7 +157,8 @@ public:
   /// Retrieves icon resources
   wxIcon GetIconResource( const wxString& name );
 ////@end CPasswordPolicy member function declarations
-  void SetPolicyData(const wxString &polname, const PWPolicy &pol);
+  void SetPolicyData(const wxString &polname, const PWPolicy &pol,
+                     bool isDefault = false, bool isInUse = false);
   void GetPolicyData(wxString &polname, PWPolicy &pol)
   {polname = m_polname; pol = m_st_pp;}
 
@@ -186,7 +184,6 @@ private:
   int m_pwdefaultlength;
 ////@end CPasswordPolicy member variables
   void SetDefaultSymbolDisplay(bool restore_defaults);
-  void CBox2Spin(wxCheckBox *cb, wxSpinCtrl *sp);
   bool UpdatePolicy();
   bool Verify();
 
@@ -200,6 +197,8 @@ private:
   bool m_oldpwUseSymbols;
   bool m_oldpwMakePronounceable;
   wxString m_oldSymbols;
+  bool m_isDefault;
+  bool m_isInUse;
   PWPolicy m_st_pp; // The edited policy
 };
 
