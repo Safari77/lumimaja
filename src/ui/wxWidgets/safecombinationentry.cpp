@@ -180,7 +180,7 @@ void CSafeCombinationEntry::CreateControls()
   wxBoxSizer* itemBoxSizer4 = new wxBoxSizer(wxVERTICAL);
   itemBoxSizer2->Add(itemBoxSizer4, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-  wxBoxSizer* itemBoxSizer5 = new wxBoxSizer(wxHORIZONTAL);
+  wxBoxSizer* itemBoxSizer5 = new wxBoxSizer(wxVERTICAL);
   itemBoxSizer4->Add(itemBoxSizer5, 0, wxALIGN_CENTER_HORIZONTAL|wxALL, 5);
 
   wxStaticText* appTitle = new wxStaticText( itemDialog1, wxID_STATIC, _("Lumimaja"), wxDefaultPosition, wxDefaultSize, 0 );
@@ -188,10 +188,13 @@ void CSafeCombinationEntry::CreateControls()
   titleFont.SetPointSize(titleFont.GetPointSize() + 6);
   titleFont.SetWeight(wxFONTWEIGHT_BOLD);
   appTitle->SetFont(titleFont);
-  itemBoxSizer5->Add(appTitle, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  appTitle->SetLabel(_("Lumimaja"));
+  appTitle->InvalidateBestSize();
+  itemBoxSizer5->Add(appTitle, 0, wxALIGN_CENTER_HORIZONTAL|wxTOP|wxLEFT|wxRIGHT, 5);
 
-  m_version = new wxStaticText( itemDialog1, wxID_STATIC, _("VX.YY"), wxDefaultPosition, wxDefaultSize, 0 );
-  itemBoxSizer5->Add(m_version, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5);
+  m_version = new wxStaticText( itemDialog1, wxID_STATIC, pwsafeVersionString, wxDefaultPosition, wxDefaultSize, 0 );
+  m_version->InvalidateBestSize();
+  itemBoxSizer5->Add(m_version, 0, wxALIGN_CENTER_HORIZONTAL|wxBOTTOM|wxLEFT|wxRIGHT, 5);
 
   wxStaticText* itemStaticText8 = new wxStaticText( itemDialog1, wxID_STATIC, _("Open Password Database:"), wxDefaultPosition, wxDefaultSize, 0 );
   itemBoxSizer4->Add(itemStaticText8, 0, wxALIGN_LEFT|wxALL, 3);
@@ -262,7 +265,6 @@ void CSafeCombinationEntry::CreateControls()
 ////@end CSafeCombinationEntry content construction
   m_combinationEntry->SetValidatorTarget(& m_password);
 
-  m_version->SetLabel(pwsafeVersionString);
   wxArrayString recentFiles;
   wxGetApp().recentDatabases().GetAll(recentFiles);
   m_filenameCB->Append(recentFiles);

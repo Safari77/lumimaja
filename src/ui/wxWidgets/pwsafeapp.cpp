@@ -28,9 +28,12 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
-#include <iostream> // currently for debugging
+#include <iomanip>
+#include <iostream>
 #include <mutex>
 #include <sodium.h>
+#include <string>
+#include <string_view>
 #include <thread>
 
 #ifdef HAVE_PR_SET_DUMPABLE
@@ -107,6 +110,9 @@ static const wxCmdLineEntryDesc cmdLineDesc[] = {
   {wxCMD_LINE_SWITCH, STR("?"), STR("help"),
    STR("displays command line usage"),
    wxCMD_LINE_VAL_NONE, wxCMD_LINE_OPTION_HELP},
+  {wxCMD_LINE_SWITCH, STR("V"), STR("version"),
+   STR("display version information and exit"),
+   wxCMD_LINE_VAL_NONE, wxCMD_LINE_PARAM_OPTIONAL},
   {wxCMD_LINE_SWITCH, STR("r"), STR("read-only"),
    STR("open database read-only"),
    wxCMD_LINE_VAL_NONE, wxCMD_LINE_PARAM_OPTIONAL},
@@ -291,6 +297,58 @@ int RunArgon2OffUiThread(wxTimer *idleTimer, const std::function<int()> &work)
   return result;
 }
 
+void PrintVersionBanner()
+{
+  const std::string appName = pwsafeAppName.utf8_string();
+  const std::string version = pwsafeVersionString.utf8_string();
+  std::cout << appName << ' ' << version << '\n';
+}
+
+void PrintCommandLineUsage(const char *argv0)
+{
+  std::string_view prog = (argv0 != nullptr && argv0[0] != '\0') ? argv0 : "lumimaja";
+  if (const auto slash = prog.rfind('/'); slash != std::string_view::npos) {
+    prog.remove_prefix(slash + 1);
+  }
+
+  PrintVersionBanner();
+  std::cout << "Usage: " << prog << " [options] [database...]\n";
+
+  for (size_t i = 0; cmdLineDesc[i].kind != wxCMD_LINE_NONE; ++i) {
+    const auto &entry = cmdLineDesc[i];
+    if (entry.kind == wxCMD_LINE_PARAM) {
+      continue;
+    }
+
+    std::string spec = "  ";
+    if (entry.shortName != nullptr && entry.shortName[0] != '\0') {
+      spec += '-';
+      spec += entry.shortName;
+      if (entry.longName != nullptr && entry.longName[0] != '\0') {
+        spec += ", ";
+      }
+    }
+    if (entry.longName != nullptr && entry.longName[0] != '\0') {
+      spec += "--";
+      spec += entry.longName;
+    }
+    if (entry.kind == wxCMD_LINE_OPTION) {
+      spec += "=<str>";
+    }
+
+    const char *desc = (entry.description != nullptr) ? entry.description : "";
+    std::cout << std::left << std::setw(26) << spec << desc << '\n';
+  }
+}
+
+bool TakesOptionValue(std::string_view arg)
+{
+  return arg == "-v" || arg == "--validate" ||
+         arg == "-u" || arg == "--username" ||
+         arg == "-h" || arg == "--hostname" ||
+         arg == "-g" || arg == "--config_file";
+}
+
 } // namespace
 
 /*!
@@ -298,8 +356,33 @@ int RunArgon2OffUiThread(wxTimer *idleTimer, const std::function<int()> &work)
  */
 
 ////@begin implement app
-IMPLEMENT_APP( PwsafeApp )
+wxIMPLEMENT_APP_NO_MAIN( PwsafeApp );
 ////@end implement app
+
+int main(int argc, char **argv)
+{
+  // Handle --version and --help before wxEntry initializes GTK+ so both work
+  // in headless terminals and return exit status 0.
+  for (int i = 1; i < argc; ++i) {
+    const std::string_view arg = (argv[i] != nullptr) ? argv[i] : "";
+    if (arg == "--") {
+      break;
+    }
+    if (TakesOptionValue(arg)) {
+      ++i;
+      continue;
+    }
+    if (arg == "-V" || arg == "--version") {
+      PrintVersionBanner();
+      return 0;
+    }
+    if (arg == "-?" || arg == "--help") {
+      PrintCommandLineUsage((argc > 0) ? argv[0] : "lumimaja");
+      return 0;
+    }
+  }
+  return wxEntry(argc, argv);
+}
 
 
 /*!
@@ -411,6 +494,7 @@ bool PwsafeApp::OnInit()
   progName = progName.AfterLast(wxChar('/'));
   // Parse command line
   wxCmdLineParser cmdParser(cmdLineDesc, argc, argv);
+  cmdParser.SetLogo(pwsafeAppName + wxT(" ") + pwsafeVersionString);
   int res = cmdParser.Parse();
   if (res != 0)
     return false;
