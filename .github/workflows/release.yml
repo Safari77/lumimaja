@@ -148,19 +148,21 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.commit_sha }}
 
-      - name: Build and package Portable AppImage in Debian 13
+      - name: Build and package Portable AppImage in Debian 12
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/out"
           docker run --rm \
+            -e LANG=C.UTF-8 \
+            -e LC_ALL=C.UTF-8 \
             -e RELEASE_TAG="${RELEASE_TAG}" \
             -e HOST_UID="$(id -u)" \
             -e HOST_GID="$(id -g)" \
             -v "${GITHUB_WORKSPACE}:/src:ro" \
             -v "${RUNNER_TEMP}/out:/out" \
-            debian:13 \
+            debian:12 \
             bash -euxo pipefail -c '
               export DEBIAN_FRONTEND=noninteractive
               apt-get update
@@ -172,8 +174,6 @@ jobs:
                 desktop-file-utils \
                 file \
                 findutils \
-                libblake3-0 \
-                libblake3-dev \
                 libgirepository1.0-dev \
                 libglib2.0-bin \
                 libgtk-3-bin \
@@ -192,10 +192,22 @@ jobs:
                 pkg-config \
                 uuid-dev
 
-              mkdir -p /root/build /root/AppDir /root/tools
+              # Debian 12 does not package libblake3-dev; build static libblake3 from upstream source
+              # so the AppImage includes BLAKE3 attachment hashing while keeping glibc 2.36 portability.
+              mkdir -p /root/deps /root/build /root/AppDir /root/tools
               chmod 0700 /root
+              curl -fsSL -o /root/deps/blake3.tar.gz \
+                https://github.com/BLAKE3-team/BLAKE3/archive/refs/tags/1.8.3.tar.gz
+              tar -C /root/deps -xzf /root/deps/blake3.tar.gz
+              cmake -S /root/deps/BLAKE3-1.8.3/c -B /root/deps/blake3-build \
+                -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_INSTALL_PREFIX=/usr/local \
+                -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+                -DBUILD_SHARED_LIBS=OFF
+              cmake --build /root/deps/blake3-build -j"$(nproc)"
+              cmake --install /root/deps/blake3-build
 
-              export PKG_CONFIG_PATH="/usr/lib/x86_64-linux-gnu/pkgconfig"
+              export PKG_CONFIG_PATH="/usr/local/lib/pkgconfig:/usr/local/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig"
 
               cmake -S /src -B /root/build \
                 -DCMAKE_BUILD_TYPE=Release \
@@ -204,6 +216,7 @@ jobs:
                 -DLUMIMAJA_VERSION_STRING="${RELEASE_TAG}"
               cmake --build /root/build -j"$(nproc)"
               ctest --test-dir /root/build --output-on-failure
+              /root/build/lumimaja --version | grep -F "${RELEASE_TAG}" >/dev/null
 
               readelf -l /root/build/lumimaja | grep -F "GNU_RELRO" >/dev/null
               readelf -d /root/build/lumimaja | grep -E "BIND_NOW|NOW" >/dev/null
@@ -265,6 +278,8 @@ jobs:
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/out"
           docker run --rm \
+            -e LANG=C.UTF-8 \
+            -e LC_ALL=C.UTF-8 \
             -e RELEASE_TAG="${RELEASE_TAG}" \
             -e HOST_UID="$(id -u)" \
             -e HOST_GID="$(id -g)" \
@@ -302,6 +317,7 @@ jobs:
                 -DLUMIMAJA_VERSION_STRING="${RELEASE_TAG}"
               cmake --build /root/build -j"$(nproc)"
               ctest --test-dir /root/build --output-on-failure
+              /root/build/lumimaja --version | grep -F "${RELEASE_TAG}" >/dev/null
 
               ldd /root/build/lumimaja
               readelf -l /root/build/lumimaja | grep -F "ld-musl" >/dev/null
@@ -345,6 +361,8 @@ jobs:
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/out"
           docker run --rm \
+            -e LANG=C.UTF-8 \
+            -e LC_ALL=C.UTF-8 \
             -e RELEASE_TAG="${RELEASE_TAG}" \
             -e HOST_UID="$(id -u)" \
             -e HOST_GID="$(id -g)" \
@@ -382,6 +400,7 @@ jobs:
                 -DLUMIMAJA_VERSION_STRING="${RELEASE_TAG}"
               cmake --build /root/build -j"$(nproc)"
               ctest --test-dir /root/build --output-on-failure
+              /root/build/lumimaja --version | grep -F "${RELEASE_TAG}" >/dev/null
 
               ldd /root/build/lumimaja
               readelf -l /root/build/lumimaja | grep -F "GNU_RELRO" >/dev/null
