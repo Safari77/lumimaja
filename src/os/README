@@ -3,3 +3,28 @@ The header files provide a common interface, and each subdirectory contains
 the corresponding implementation.
 
 Requirements: UUIDGen requires libuuid (uuid-dev package).
+
+Runtime and Build Package Instructions
+======================================
+
+Alpine Linux (musl)
+-------------------
+Ensure the `community` repository is enabled in `/etc/apk/repositories`.
+
+Runtime packages (to run the prebuilt Alpine musl binary):
+
+  apk add wxwidgets wxwidgets-gtk3 gtk+3.0 xerces-c libsodium blake3-libs ykpers libqrencode libuuid libx11 libxtst libstdc++
+
+Build packages (to compile from source on Alpine):
+
+  apk add build-base cmake pkgconf linux-headers wxwidgets-dev wxwidgets-gtk3 gtk+3.0-dev xerces-c-dev libsodium-dev blake3-dev ykpers-dev libqrencode-dev util-linux-dev libx11-dev libxt-dev libxtst-dev
+
+Fedora 44
+---------
+Runtime packages (to run the prebuilt Fedora 44 binary):
+
+  sudo dnf install wxGTK wxBase gtk3 xerces-c libsodium blake3 ykpers qrencode-libs libuuid libX11 libXtst
+
+Build packages (to compile from source on Fedora 44):
+
+  sudo dnf install gcc-c++ cmake make pkgconf-pkg-config wxGTK-devel gtk3-devel xerces-c-devel libsodium-devel blake3-devel ykpers-devel qrencode-devel libuuid-devel libX11-devel libXt-devel libXtst-devel
