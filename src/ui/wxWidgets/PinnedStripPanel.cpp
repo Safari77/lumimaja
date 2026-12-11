@@ -218,6 +218,7 @@ void PinnedStripPanel::Rebuild()
 
   const wxFont monoFont(wxFontInfo().Family(wxFONTFAMILY_TELETYPE).Bold());
   const bool readOnly = m_core.IsReadOnly();
+  const bool masked = PWSprefs::GetInstance()->GetPref(PWSprefs::MaskPinnedTotp);
 
   int singleRowHeight = 32;
   for (const CItemData *item : pinned) {
@@ -257,7 +258,9 @@ void PinnedStripPanel::Rebuild()
     rowSizer->Add(titleLbl, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 8);
 
     if (hasTotp) {
-      wxStaticText *totpLbl = new wxStaticText(rowPanel, wxID_ANY, wxT("000 000 (30s)"));
+      const wxString initialTotp =
+          m_collapsed ? wxString() : FormatTotpDisplay(*effective, masked);
+      wxStaticText *totpLbl = new wxStaticText(rowPanel, wxID_ANY, initialTotp);
       totpLbl->SetFont(monoFont);
       rowSizer->Add(totpLbl, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
       m_totpRows.push_back(TotpRow{cuuid, totpLbl});
@@ -286,10 +289,15 @@ void PinnedStripPanel::Rebuild()
       wxButton *openBtn = new wxButton(
           rowPanel, wxID_ANY, _("Open Note"), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
       openBtn->Bind(wxEVT_BUTTON, [this, cuuid](wxCommandEvent &) {
-        ItemListIter pos = m_core.Find(cuuid);
-        if (pos != m_core.GetEntryEndIter()) {
-          m_frame->DoEdit(pos->second);
-        }
+        CallAfter([this, cuuid]() {
+          if (m_frame == nullptr) {
+            return;
+          }
+          ItemListIter pos = m_core.Find(cuuid);
+          if (pos != m_core.GetEntryEndIter()) {
+            m_frame->DoEdit(pos->second);
+          }
+        });
       });
       rowSizer->Add(openBtn, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 4);
 
@@ -342,7 +350,11 @@ void PinnedStripPanel::Rebuild()
           rowPanel, wxID_ANY, wxT("\u00d7"), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
       unpinBtn->SetToolTip(_("Unpin entry"));
       unpinBtn->Bind(wxEVT_BUTTON, [this, cuuid](wxCommandEvent &) {
-        m_frame->SetEntryPinned(cuuid, false);
+        CallAfter([this, cuuid]() {
+          if (m_frame != nullptr) {
+            m_frame->SetEntryPinned(cuuid, false);
+          }
+        });
       });
       rowSizer->Add(unpinBtn, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 2);
     }
@@ -395,7 +407,14 @@ void PinnedStripPanel::UpdateTotpCodes()
       row.codeLabel->SetLabel(wxEmptyString);
       continue;
     }
-    row.codeLabel->SetLabel(FormatTotpDisplay(*target, masked));
+    const wxString nextLabel = FormatTotpDisplay(*target, masked);
+    if (row.codeLabel->GetLabel() != nextLabel) {
+      const wxSize oldBest = row.codeLabel->GetBestSize();
+      row.codeLabel->SetLabel(nextLabel);
+      if (row.codeLabel->GetBestSize() != oldBest && row.codeLabel->GetParent() != nullptr) {
+        row.codeLabel->GetParent()->Layout();
+      }
+    }
   }
 }
 
@@ -414,6 +433,13 @@ void PinnedStripPanel::OnToggleCollapse(wxCommandEvent & /*evt*/)
 {
   m_collapsed = !m_collapsed;
   m_toggleBtn->SetLabel(m_collapsed ? _("Show") : _("Hide"));
+  if (m_collapsed) {
+    for (TotpRow &row : m_totpRows) {
+      if (row.codeLabel != nullptr) {
+        row.codeLabel->SetLabel(wxEmptyString);
+      }
+    }
+  }
   if (m_rowsContainer != nullptr) {
     m_rowsContainer->Show(!m_collapsed);
   }

@@ -182,7 +182,6 @@ void PasswordSafeFrame::SetEntryPinned(const CUUID &uuid, bool pinned)
   updated.SetRMTime();
 
   m_core.Execute(EditEntryCommand::Create(&m_core, origItem, updated));
-  GUIRefreshEntry(updated);
   SetChanged(Data);
 }
 
@@ -376,7 +375,6 @@ void PasswordSafeFrame::OnConvertToNote( wxCommandEvent& /* evt */ )
   }
 
   m_core.Execute(EditEntryCommand::Create(&m_core, origItem, updated));
-  GUIRefreshEntry(updated);
   SetChanged(Data);
 }
 

@@ -47,8 +47,13 @@ void CollectExpandedNodes(PWSTreeCtrl* tree, wxTreeItemId root, wxArrayString& e
   wxTreeItemIdValue cookie;
   for( wxTreeItemId id = tree->GetFirstChild(root, cookie); id.IsOk(); id = tree->GetNextChild(root, cookie))
   {
+    if (tree->IsPinnedGroup(id))
+      continue;
     if (tree->ItemHasChildren(id) && tree->IsExpanded(id)) {
-      expanded.Add(tree->GetItemGroup(id));
+      const wxString groupPath = tree->GetItemGroup(id);
+      if (!groupPath.IsEmpty()) {
+        expanded.Add(groupPath);
+      }
       CollectExpandedNodes(tree, id, expanded);
     }
   }
@@ -56,15 +61,28 @@ void CollectExpandedNodes(PWSTreeCtrl* tree, wxTreeItemId root, wxArrayString& e
       
 void GUIInfo::SaveTreeViewInfo(PWSTreeCtrl* tree)
 {
+  const wxTreeItemId root = tree->GetRootItem();
+  const wxTreeItemId pinnedGroup = tree->GetPinnedGroup();
+  if (pinnedGroup.IsOk() && pinnedGroup != root) {
+    m_pinnedExpanded = tree->IsExpanded(pinnedGroup);
+  }
+
   //save the first visible item
   wxTreeItemId treeItem = tree->GetFirstVisibleItem();
-  if (treeItem.IsOk() && treeItem != tree->GetRootItem()) {
+  if (treeItem.IsOk() && treeItem != root) {
     CItemData* item = tree->GetItem(treeItem);
     if (item) {
       m_treeTop = item->GetUUID();
     }
+    else if (tree->IsPinnedGroup(treeItem)) {
+      m_treeTop.Clear();
+    }
     else if (tree->ItemIsGroup(treeItem)) {
-      m_treeTop = tree->GetItemGroup(treeItem);
+      const wxString groupPath = tree->GetItemGroup(treeItem);
+      if (!groupPath.IsEmpty())
+        m_treeTop = groupPath;
+      else
+        m_treeTop.Clear();
     }
     else {
       m_treeTop.Clear();
@@ -78,15 +96,22 @@ void GUIInfo::SaveTreeViewInfo(PWSTreeCtrl* tree)
   m_expanded.Empty();
 
   //find out all the expanded groups in a depth-first manner
-  CollectExpandedNodes(tree, tree->GetRootItem(), m_expanded);
+  CollectExpandedNodes(tree, root, m_expanded);
  
   //save the selected item
   wxTreeItemId selection = tree->GetSelection();
-  if (selection.IsOk() && selection != tree->GetRootItem()) {
-    if(tree->ItemIsGroup(selection)) {
-      m_treeSelection = tree->GetItemGroup(selection);
-      const wxString selectionStr = m_treeSelection;
-      wxASSERT(!selectionStr.IsEmpty());
+  if (selection.IsOk() && selection != root) {
+    if (tree->IsPinnedGroup(selection)) {
+      m_treeSelection.Clear();
+    }
+    else if(tree->ItemIsGroup(selection)) {
+      const wxString selectionStr = tree->GetItemGroup(selection);
+      if (!selectionStr.IsEmpty()) {
+        m_treeSelection = selectionStr;
+      }
+      else {
+        m_treeSelection.Clear();
+      }
     }
     else {
       CItemData* item = tree->GetItem(selection);
@@ -167,13 +192,17 @@ void RestoreTreeItem(PWSTreeCtrl* tree, const string_or_uuid& val, TreeFunc func
     case string_or_uuid::ITEM_NORMAL:
       id = tree->Find(static_cast<pws_os::CUUID> (val));
       break;
-    case string_or_uuid::ITEM_GROUP:
-      id = tree->Find(static_cast<wxString>(val), tree->GetRootItem());
+    case string_or_uuid::ITEM_GROUP: {
+      const wxString groupPath = static_cast<wxString>(val);
+      if (!groupPath.IsEmpty()) {
+        id = tree->Find(groupPath, tree->GetRootItem());
+      }
       break;
+    }
     default:
       break;
   }
-  if (id.IsOk())
+  if (id.IsOk() && id != tree->GetRootItem())
     func(tree, id);
 }
 
@@ -190,10 +219,22 @@ struct BringItemToTop {
 
 void GUIInfo::RestoreTreeViewInfo(PWSTreeCtrl* tree)
 {
+  const wxTreeItemId root = tree->GetRootItem();
+  const wxTreeItemId pinnedGroup = tree->GetPinnedGroup();
+  if (pinnedGroup.IsOk() && pinnedGroup != root && tree->ItemHasChildren(pinnedGroup)) {
+    if (m_pinnedExpanded) {
+      tree->Expand(pinnedGroup);
+    } else {
+      tree->Collapse(pinnedGroup);
+    }
+  }
+
   // We do this first to ensure that item selection and scrolling an item to top are not wasted by this
   for (size_t idx = 0; idx < m_expanded.Count(); ++idx) {
-    wxTreeItemId group = tree->Find(m_expanded[idx], tree->GetRootItem());
-    if (group.IsOk()) {
+    if (m_expanded[idx].IsEmpty())
+      continue;
+    wxTreeItemId group = tree->Find(m_expanded[idx], root);
+    if (group.IsOk() && group != root) {
       tree->Expand(group);
     }
     else {

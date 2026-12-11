@@ -73,6 +73,7 @@ class GUIInfo
     string_or_uuid     m_treeSelection;
 
     wxArrayString      m_expanded;                      //expanded elements in treeview
+    bool               m_pinnedExpanded = true;         //virtual Pinned group expanded state
 
     pws_os::CUUID           m_gridTop;                       //top element in gridview
     pws_os::CUUID           m_gridSelection;                 //selected elements, only one per view

@@ -392,6 +392,10 @@ wxString PWSTreeCtrl::GetItemGroup(const wxTreeItemId& item) const
     else
       return path + wxT(".") + name; //sub-group of some (non-root) group
   }
+  else if (IsPinnedGroup(GetItemParent(item))) {
+    const CItemData *ci = GetItem(item);
+    return ci != nullptr ? wxString(ci->GetGroup().c_str()) : wxString();
+  }
   else
     return GetPath(item);
 }
@@ -481,7 +485,9 @@ void PWSTreeCtrl::SyncPinnedMirror(const CItemData &item)
   SortChildren(m_pinnedGroupId);
   if (createdGroup) {
     SortChildren(root);
-    Expand(m_pinnedGroupId);
+    if (m_pinnedGroupId.IsOk() && m_pinnedGroupId != root) {
+      Expand(m_pinnedGroupId);
+    }
   }
 }
 
@@ -592,7 +598,11 @@ wxTreeItemId PWSTreeCtrl::Find(const CItemData &item) const
 
 wxTreeItemId PWSTreeCtrl::Find(const wxString &path, wxTreeItemId subtree) const
 {
+  if (!subtree.IsOk() || path.IsEmpty())
+    return wxTreeItemId();
   wxArrayString elems(::wxStringTokenize(path, wxT('.')));
+  if (elems.IsEmpty())
+    return wxTreeItemId();
   for( size_t idx = 0; idx < elems.Count(); ++idx) {
     wxTreeItemId next;
     if (ExistsInTree(subtree, tostringx(elems[idx]), next))

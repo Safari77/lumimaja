@@ -705,7 +705,16 @@ bool PasswordSafeFrame::Show(bool show)
 {
   ShowGrid(show && (m_currentView == GRID));
   ShowTree(show && (m_currentView == TREE));
-  return wxFrame::Show(show);
+  if (show) {
+    RefreshPinnedStrip();
+  } else if (m_pinnedStrip != nullptr) {
+    m_pinnedStrip->ClearAndHide();
+  }
+  const bool shown = wxFrame::Show(show);
+  if (show) {
+    Layout();
+  }
+  return shown;
 }
 
 /*!
@@ -2175,6 +2184,7 @@ void PasswordSafeFrame::RebuildGUI(const int iView /*= iBothViews*/)
     ShowGrid();
     if (!m_searchFilterActive) m_guiInfo->Restore(this);
   }
+  RefreshPinnedStrip();
 }
 
 void PasswordSafeFrame::RefreshViews()
@@ -2220,6 +2230,7 @@ void PasswordSafeFrame::UpdateGUI(UpdateGUICommand::GUI_Action ga,
   if (pos != m_core.GetEntryEndIter()) {
     pci = &pos->second;
   } else if (ga == UpdateGUICommand::GUI_ADD_ENTRY ||
+             ga == UpdateGUICommand::GUI_REFRESH_ENTRY ||
              ga == UpdateGUICommand::GUI_REFRESH_ENTRYFIELD ||
              ga == UpdateGUICommand::GUI_REFRESH_ENTRYPASSWORD) {
     pws_os::Trace(wxT("Couldn't find uuid %ls"),
@@ -2274,12 +2285,24 @@ void PasswordSafeFrame::UpdateGUI(UpdateGUICommand::GUI_Action ga,
       UpdateStatusBar();
       break;
 #endif
+    case UpdateGUICommand::GUI_REFRESH_ENTRY:
+      ASSERT(pci != NULL);
+      if (m_searchFilterActive && m_search != NULL) {
+        m_search->ReapplyFilter();
+        RefreshPinnedStrip();
+      } else {
+        GUIRefreshEntry(*pci);
+      }
+      break;
     case UpdateGUICommand::GUI_REFRESH_ENTRYFIELD:
       ASSERT(pci != NULL);
       if (m_searchFilterActive && m_search != NULL) {
         m_search->ReapplyFilter();
       } else {
         RefreshEntryFieldInGUI(*pci, ft);
+      }
+      if (pci->IsPinned() || ft == CItemData::ENTRYFLAGS || ft == CItemData::TWOFACTORKEY) {
+        RefreshPinnedStrip();
       }
       break;
     case UpdateGUICommand::GUI_REFRESH_ENTRYPASSWORD:
