@@ -967,9 +967,10 @@ void XMLFileHandlers::AddXMLEntries()
     Format(sxImportedEntry, GROUPTITLEUSERINCHEVRONS,
                         sxnewgroup.c_str(), cur_entry->title.c_str(),
                         cur_entry->username.c_str());
-    m_prpt->WriteLine(sxImportedEntry.c_str());
+    if (m_prpt != NULL)
+      m_prpt->WriteLine(sxImportedEntry.c_str());
 
-    if (bNoPolicy) {
+    if (bNoPolicy && m_prpt != NULL) {
       Format(sxImportedEntry, IDSC_MISSINGPOLICYNAME, sxMissingPolicyName.c_str());
       m_prpt->WriteLine(sxImportedEntry.c_str());
     }
@@ -998,7 +999,8 @@ void XMLFileHandlers::AddXMLEntries()
         LoadAString(sxImported, IDSC_IMPORTED);
         Format(sxTemp, IDSC_KBSHORTCUT_REMOVED,
                sxImported.c_str(), sxImportedEntry.c_str(), sxExistingEntry.c_str(), sxImported.c_str());
-        m_prpt->WriteLine(sxTemp.c_str());
+        if (m_prpt != NULL)
+          m_prpt->WriteLine(sxTemp.c_str());
         m_numShortcutsRemoved++;
       }
       // Check if already in use as an the PaswordSafe Application HotKey
@@ -1010,7 +1012,8 @@ void XMLFileHandlers::AddXMLEntries()
         StringX sxTemp, sxImported;
         LoadAString(sxImported, IDSC_IMPORTED);
         Format(sxTemp, IDSC_KBSHORTCUT_USEBYAPP, sxImported.c_str(), sxImportedEntry.c_str());
-        m_prpt->WriteLine(sxTemp.c_str());
+        if (m_prpt != NULL)
+          m_prpt->WriteLine(sxTemp.c_str());
         m_numShortcutsRemoved++;
       }
     }
@@ -1037,7 +1040,7 @@ void XMLFileHandlers::AddXMLEntries()
                                             UpdateGUICommand::GUI_REDO_IMPORT);
   m_pmulticmds->Add(pcmd2);
 
-  if (!sxEntriesWithNewNamedPolicies.empty()) {
+  if (!sxEntriesWithNewNamedPolicies.empty() && m_prpt != NULL) {
     StringX sxRenamedPolicies;
     Format(sxRenamedPolicies, IDSC_ENTRIES_POLICIES, m_sxXML_DateTime.c_str(),
                 sxEntriesWithNewNamedPolicies.c_str());

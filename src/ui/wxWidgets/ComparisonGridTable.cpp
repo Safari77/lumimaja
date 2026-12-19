@@ -150,19 +150,28 @@ CItemData::FieldType ComparisonGridTable::ColumnToField(int col)
 
 void ComparisonGridTable::AutoSizeField(CItemData::FieldType ft)
 {
+  wxGrid* view = GetView();
+  if (view == nullptr)
+    return;
   int col = FieldToColumn(ft);
   if (col > 0 && col < GetNumberCols())
-    GetView()->AutoSizeColumn(col);
+    view->AutoSizeColumn(col);
 }
 
 void ComparisonGridTable::RefreshRow(int row) const
 {
-  wxRect rect( GetView()->CellToRect( row, 0 ) );
+  wxGrid* view = GetView();
+  if (view == nullptr)
+    return;
+  wxWindow* gridWin = view->GetGridWindow();
+  if (gridWin == nullptr)
+    return;
+  wxRect rect( view->CellToRect( row, 0 ) );
   rect.x = 0;
-  rect.width = GetView()->GetGridWindow()->GetClientSize().GetWidth();
+  rect.width = gridWin->GetClientSize().GetWidth();
   int dummy;
-  GetView()->CalcScrolledPosition(0, rect.y, &dummy, &rect.y);
-  GetView()->GetGridWindow()->Refresh( false, &rect );
+  view->CalcScrolledPosition(0, rect.y, &dummy, &rect.y);
+  gridWin->Refresh( false, &rect );
 }
 
 ///////////////////////////////////////////////////////////////
@@ -264,7 +273,9 @@ int UniSafeCompareGridTable::GetItemRow(const pws_os::CUUID& uuid) const
 
 pws_os::CUUID UniSafeCompareGridTable::GetSelectedItemId(bool readOnly)
 {
-  wxArrayInt selection = GetView()->GetSelectedRows();
+  wxGrid* view = GetView();
+  wxCHECK_MSG(view != nullptr, pws_os::CUUID::NullUUID(), wxT("Comparison grid table is detached from view"));
+  wxArrayInt selection = view->GetSelectedRows();
   wxCHECK_MSG(!selection.IsEmpty(), pws_os::CUUID::NullUUID(), wxT("Trying to retrieve selected item id when nothing is selected"));
   if (readOnly)
     return m_compData->at(selection[0]).uuid1;
@@ -459,7 +470,9 @@ int MultiSafeCompareGridTable::GetItemRow(const pws_os::CUUID& uuid) const
 
 pws_os::CUUID MultiSafeCompareGridTable::GetSelectedItemId(bool readOnly)
 {
-  wxArrayInt selection = GetView()->GetSelectedRows();
+  wxGrid* view = GetView();
+  wxCHECK_MSG(view != nullptr, pws_os::CUUID::NullUUID(), wxT("Comparison grid table is detached from view"));
+  wxArrayInt selection = view->GetSelectedRows();
   wxCHECK_MSG(!selection.IsEmpty(), pws_os::CUUID::NullUUID(), wxT("Trying to retrieve selected item id when nothing is selected"));
   if (readOnly)
     return m_compData->at(selection[0]/2).uuid1;

@@ -462,6 +462,7 @@ void CompareDlg::OnGridCellRightClick(wxGridEvent& evt)
   if (menuContext.cdata == m_conflicts) {
     wxString strCopyFieldMenu;
     ComparisonGridTable* table = wxDynamicCast(menuContext.cdata->grid->GetTable(), ComparisonGridTable);
+    wxCHECK_RET(table != nullptr, wxT("Could not find ComparisonGridTable derived object in comparison grid"));
     menuContext.field = table->ColumnToField(evt.GetCol());
     if (selectionCount > 1)
       strCopyFieldMenu << _("&Copy ") << selectionCount << _(" selected ") <<
@@ -504,7 +505,11 @@ void CompareDlg::OnGridCellRightClick(wxGridEvent& evt)
 void CompareDlg::OnEditInCurrentDB(wxCommandEvent& evt)
 {
   ContextMenuData* menuContext = reinterpret_cast<ContextMenuData*>(evt.GetClientData());
-  const ComparisonGridTable& table = *wxDynamicCast(menuContext->cdata->grid->GetTable(), ComparisonGridTable);
+  wxCHECK_RET(menuContext != nullptr && menuContext->cdata != nullptr && menuContext->cdata->grid != nullptr,
+              wxT("Missing comparison menu context"));
+  ComparisonGridTable* ptable = wxDynamicCast(menuContext->cdata->grid->GetTable(), ComparisonGridTable);
+  wxCHECK_RET(ptable != nullptr, wxT("Could not find ComparisonGridTable derived object in comparison grid"));
+  const ComparisonGridTable& table = *ptable;
   const pws_os::CUUID& uuid = table[menuContext->selectedRows[0]].uuid0;
   if (ViewEditEntry(m_currentCore, uuid, false)) {
     int idx = menuContext->selectedRows[0];
@@ -537,7 +542,11 @@ void CompareDlg::OnEditInCurrentDB(wxCommandEvent& evt)
 void CompareDlg::OnViewInComparisonDB(wxCommandEvent& evt)
 {
   ContextMenuData* menuContext = reinterpret_cast<ContextMenuData*>(evt.GetClientData());
-  const ComparisonGridTable& table = *wxDynamicCast(menuContext->cdata->grid->GetTable(), ComparisonGridTable);
+  wxCHECK_RET(menuContext != nullptr && menuContext->cdata != nullptr && menuContext->cdata->grid != nullptr,
+              wxT("Missing comparison menu context"));
+  ComparisonGridTable* ptable = wxDynamicCast(menuContext->cdata->grid->GetTable(), ComparisonGridTable);
+  wxCHECK_RET(ptable != nullptr, wxT("Could not find ComparisonGridTable derived object in comparison grid"));
+  const ComparisonGridTable& table = *ptable;
   const pws_os::CUUID& uuid = table[menuContext->selectedRows[0]].uuid1;
   wxCHECK_RET(ViewEditEntry(m_otherCore, uuid, true) == false, wxT("Should not need to refresh grid for just viewing entry"));
 }
@@ -575,6 +584,8 @@ void CompareDlg::OnExpandDataPanels(wxCommandEvent& /*evt*/)
 void CompareDlg::OnCopyItemsToCurrentDB(wxCommandEvent& evt)
 {
   ContextMenuData* menuContext = reinterpret_cast<ContextMenuData*>(evt.GetClientData());
+  wxCHECK_RET(menuContext != nullptr && menuContext->cdata != nullptr && menuContext->cdata->grid != nullptr,
+              wxT("Missing comparison menu context"));
   wxGridTableBase* baseTable = menuContext->cdata->grid->GetTable();
   ComparisonGridTable* ptable = wxDynamicCast(baseTable, ComparisonGridTable);
   wxCHECK_RET(ptable, wxT("Could not find ComparisonGridTable derived object in comparison grid"));
@@ -635,6 +646,8 @@ void CompareDlg::OnCopyItemsToCurrentDB(wxCommandEvent& evt)
 void CompareDlg::OnDeleteItemsFromCurrentDB(wxCommandEvent& evt)
 {
   ContextMenuData* menuContext = reinterpret_cast<ContextMenuData*>(evt.GetClientData());
+  wxCHECK_RET(menuContext != nullptr && menuContext->cdata != nullptr && menuContext->cdata->grid != nullptr,
+              wxT("Missing comparison menu context"));
   wxGridTableBase* baseTable = menuContext->cdata->grid->GetTable();
   ComparisonGridTable* ptable = wxDynamicCast(baseTable, ComparisonGridTable);
   wxCHECK_RET(ptable, wxT("Could not find ComparisonGridTable derived object in comparison grid"));

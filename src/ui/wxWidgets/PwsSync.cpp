@@ -318,7 +318,7 @@ SyncWizardPage::SyncWizardPage(wxWizard* parent, SyncData* data,
 void SyncWizardPage::OnWizardPageChanging(wxWizardEvent& evt)
 {
   SyncWizardPage* page = wxDynamicCast(evt.GetPage(), SyncWizardPage);
-  wxASSERT_MSG(page, wxT("Sync wizard page not derived from SyncWizardPage class"));
+  wxCHECK_RET(page != nullptr, wxT("Sync wizard page not derived from SyncWizardPage class"));
 
   if (!page->OnPageLeave(evt.GetDirection()? FORWARD: BACKWARD))
     evt.Veto();
@@ -330,7 +330,7 @@ void SyncWizardPage::OnWizardPageChanging(wxWizardEvent& evt)
 void SyncWizardPage::OnWizardPageChanged(wxWizardEvent& evt)
 {
   SyncWizardPage* page = wxDynamicCast(evt.GetPage(), SyncWizardPage);
-  wxASSERT_MSG(page, wxT("Sync wizard page not derived from SyncWizardPage class"));
+  wxCHECK_RET(page != nullptr, wxT("Sync wizard page not derived from SyncWizardPage class"));
 
   page->OnPageEnter(evt.GetDirection()? FORWARD: BACKWARD);
 
@@ -340,7 +340,8 @@ void SyncWizardPage::OnWizardPageChanged(wxWizardEvent& evt)
 
 void SyncWizardPage::SetChildWindowText(unsigned id, const wxString& str)
 {
-  FindWindow(id)->SetLabel(str);
+  if (wxWindow* win = FindWindow(id); win != nullptr)
+    win->SetLabel(str);
 }
 
 
@@ -472,30 +473,32 @@ void SyncOptionsSummaryPage::OnPageEnter(PageDirection dir)
   wxString description = m_syncData->selCriteria.GetGroupSelectionDescription();
   description << _(" will be updated with corresponding entries from \"")
               << m_syncData->otherDB.GetFullPath() << wxT('"');
-  FindWindow(ID_DESC)->SetLabel( description);
+  SetChildWindowText(ID_DESC, description);
 
   wxArrayString fieldsSelected, fieldsNotSelected;
   const bool allSelected = m_syncData->selCriteria.GetFieldSelection(fieldsSelected, fieldsNotSelected);
   if (allSelected) {
-    FindWindow(ID_UPDATED_TXT)->SetLabel(_("All fields in matching entries will be updated"));
-    FindWindow(ID_NOT_UPDATED_TXT)->SetLabel(wxEmptyString);
+    SetChildWindowText(ID_UPDATED_TXT, _("All fields in matching entries will be updated"));
+    SetChildWindowText(ID_NOT_UPDATED_TXT, wxEmptyString);
   }
   else {
     wxCHECK_RET(fieldsSelected.Count() > 0, wxT("None of the fields have been selected"));
     wxCHECK_RET(fieldsNotSelected.Count() > 0, wxT("None of the fields have been un-selected"));
-    FindWindow(ID_UPDATED_TXT)->SetLabel(_("Following fields in matching entries will be updated:"));
+    SetChildWindowText(ID_UPDATED_TXT, _("Following fields in matching entries will be updated:"));
     for( size_t idx = 0; idx < fieldsSelected.Count(); ++idx) {
       m_updatedFieldsGrid->Add(new wxStaticText(this, wxID_ANY, wxT("* ") + fieldsSelected[idx]));
     }
-    FindWindow(ID_NOT_UPDATED_TXT)->SetLabel(_("Following fields will not be updated:"));
+    SetChildWindowText(ID_NOT_UPDATED_TXT, _("Following fields will not be updated:"));
     for( size_t idx = 0; idx < fieldsNotSelected.Count(); ++idx) {
       m_notUpdatedFieldsGrid->Add(new wxStaticText(this, wxID_ANY, wxT("* ") + fieldsNotSelected[idx]));
     }
 
     // Set the wxSizer Proportion of the two grids of field lists to the number
     // of rows they have now, or else they overlap each other
-    m_pageSizer->GetItem(m_updatedFieldsGrid)->SetProportion(m_updatedFieldsGrid->GetRows());
-    m_pageSizer->GetItem(m_notUpdatedFieldsGrid)->SetProportion(m_notUpdatedFieldsGrid->GetRows());
+    if (wxSizerItem* item = m_pageSizer->GetItem(m_updatedFieldsGrid); item != nullptr)
+      item->SetProportion(m_updatedFieldsGrid->GetRows());
+    if (wxSizerItem* item = m_pageSizer->GetItem(m_notUpdatedFieldsGrid); item != nullptr)
+      item->SetProportion(m_notUpdatedFieldsGrid->GetRows());
   }
   GetSizer()->Layout();
 }
@@ -552,7 +555,8 @@ void SyncStatusPage::OnPageEnter(PageDirection dir)
   if (dir == FORWARD) {
     //we came here from the previous page
 
-    FindWindow(ID_SHOW_REPORT)->Hide();
+    if (wxWindow* btn = FindWindow(ID_SHOW_REPORT); btn != nullptr)
+      btn->Hide();
 
     PWSAuxCore* othercore = new PWSAuxCore;
     const wxString otherDBPath = m_syncData->otherDB.GetFullPath();
@@ -581,7 +585,7 @@ void SyncStatusPage::OnPageEnter(PageDirection dir)
 void SyncStatusPage::OnSyncStartEvent(wxCommandEvent& evt)
 {
   PWScore* otherCore = reinterpret_cast<PWScore*>(evt.GetClientData());
-  wxASSERT_MSG(otherCore, wxT("Sync Start Event did not arrive with the other PWScore"));
+  wxCHECK_RET(otherCore != nullptr, wxT("Sync Start Event did not arrive with the other PWScore"));
   Synchronize(m_syncData->core, otherCore);
 
   SetHeaderText(wxString::Format(_("Your database has been synchronized with \"%ls\""), otherCore->GetCurFile().c_str()));
@@ -591,8 +595,10 @@ void SyncStatusPage::OnSyncStartEvent(wxCommandEvent& evt)
 
   delete otherCore;
 
-  FindWindow(ID_GAUGE)->Hide();
-  FindWindow(ID_SHOW_REPORT)->Show();
+  if (wxWindow* gauge = FindWindow(ID_GAUGE); gauge != nullptr)
+    gauge->Hide();
+  if (wxWindow* btn = FindWindow(ID_SHOW_REPORT); btn != nullptr)
+    btn->Show();
 
   GetSizer()->Layout();
 }
@@ -618,7 +624,8 @@ bool SyncStatusPage::DbHasNoDuplicates(PWScore* core)
     // Database is not unique to start with - tell user to validate it first
     SetSyncSummary(_("Synchronization failed"));
     SetProgressText(wxString::Format(_("The database:\n\n%ls\n\nhas duplicate entries with the same group/title/user combination. Please fix by validating database."), core->GetCurFile().c_str()));
-    FindWindow(ID_GAUGE)->Hide();
+    if (wxWindow* gauge = FindWindow(ID_GAUGE); gauge != nullptr)
+      gauge->Hide();
     return false;
   }
   return true;
@@ -655,7 +662,8 @@ void SyncStatusPage::Synchronize(PWScore* currentCore, const PWScore *otherCore)
   const stringT subgroup_name = tostdstring(criteria.SubgroupSearchText());
 
   wxGauge* gauge = wxDynamicCast(FindWindow(ID_GAUGE), wxGauge);
-  gauge->SetRange(int(otherCore->GetNumEntries()));
+  if (gauge != nullptr)
+    gauge->SetRange(int(otherCore->GetNumEntries()));
 
   ItemListConstIter otherPos;
   for (otherPos = otherCore->GetEntryIter();
@@ -665,7 +673,8 @@ void SyncStatusPage::Synchronize(PWScore* currentCore, const PWScore *otherCore)
     CItemData::EntryType et = otherItem.GetEntryType();
 
     const size_t currentIndex = std::distance(otherCore->GetEntryIter(), otherPos);
-    gauge->SetValue(int(currentIndex));
+    if (gauge != nullptr)
+      gauge->SetValue(int(currentIndex));
 
     // Do not process Aliases and Shortcuts
     if (et == CItemData::ET_ALIAS || et == CItemData::ET_SHORTCUT)

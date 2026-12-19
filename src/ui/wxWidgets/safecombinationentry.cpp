@@ -281,7 +281,8 @@ void CSafeCombinationEntry::OnActivate( wxActivateEvent& event )
   if (!m_postInitDone) {
     // if filename field not empty, set focus to password:
     if (!m_filename.empty()) {
-      FindWindow(ID_COMBINATION)->SetFocus();
+      if (wxWindow *combo = FindWindow(ID_COMBINATION); combo != nullptr)
+        combo->SetFocus();
     }
     m_postInitDone = true;
   }
@@ -332,7 +333,8 @@ void CSafeCombinationEntry::OnOk( wxCommandEvent& )
       wxMessageDialog err(this, _("The combination cannot be blank."),
                           _("Error"), wxOK | wxICON_EXCLAMATION);
       err.ShowModal();
-      FindWindow(ID_COMBINATION)->SetFocus();
+      if (wxWindow *combo = FindWindow(ID_COMBINATION); combo != nullptr)
+        combo->SetFocus();
       return;
     }
     if (!pws_os::FileExists(tostdstring(m_filename))) {
@@ -374,9 +376,10 @@ int CSafeCombinationEntry::ProcessPhrase()
   wxMessageDialog errdg(this, err,
                       _("Error"), wxOK | wxICON_EXCLAMATION);
   errdg.ShowModal();
-  wxTextCtrl *txt = (wxTextCtrl *)FindWindow(ID_COMBINATION);
-  txt->SetSelection(-1,-1);
-  txt->SetFocus();
+  if (wxTextCtrl *txt = wxDynamicCast(FindWindow(ID_COMBINATION), wxTextCtrl); txt != nullptr) {
+    txt->SetSelection(-1,-1);
+    txt->SetFocus();
+  }
   return status;
 }
 
@@ -406,8 +409,8 @@ void CSafeCombinationEntry::OnEllipsisClick( wxCommandEvent& /* evt */ )
 
   if (fd.ShowModal() == wxID_OK) {
     m_filename = fd.GetPath();
-    wxComboBox *cb = dynamic_cast<wxComboBox *>(FindWindow(ID_DBASECOMBOBOX));
-    cb->SetValue(m_filename);
+    if (wxComboBox *cb = wxDynamicCast(FindWindow(ID_DBASECOMBOBOX), wxComboBox); cb != nullptr)
+      cb->SetValue(m_filename);
     UpdateReadOnlyCheckbox();
   }
 }
@@ -524,8 +527,9 @@ void CSafeCombinationEntry::UpdateReadOnlyCheckbox()
   // Do nothing if the file doesn't exist
   if ( fn.FileExists() ) {
     const bool writeable = fn.IsFileWritable();
-    wxCheckBox *ro = wxDynamicCast(FindWindow(ID_READONLY), wxCheckBox);
-    ro->SetValue( writeable? m_core.IsReadOnly(): true );
-    ro->Enable(writeable);
+    if (wxCheckBox *ro = wxDynamicCast(FindWindow(ID_READONLY), wxCheckBox); ro != nullptr) {
+      ro->SetValue( writeable? m_core.IsReadOnly(): true );
+      ro->Enable(writeable);
+    }
   }
 }

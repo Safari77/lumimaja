@@ -37,9 +37,13 @@ wxSize SizeRestrictedPanel::GetWindowSizeForVirtualSize(const wxSize& size) cons
 
   wxSize screenSize = ::wxGetClientDisplayRect().GetSize();
   wxSize currentSize = this->GetSize();
-  wxSize parentSize = ::wxGetTopLevelParent(const_cast<SizeRestrictedPanel*>(this))->GetSize();
-  if (currentSize.GetWidth() == 0 || currentSize.GetHeight() == 0 || !IsShown()
+  wxWindow* topLevelParent = ::wxGetTopLevelParent(const_cast<SizeRestrictedPanel*>(this));
+  if (topLevelParent == nullptr)
+    return bestSize;
+  wxSize parentSize = topLevelParent->GetSize();
+  if ((currentSize.GetWidth() == 0 || currentSize.GetHeight() == 0 || !IsShown()
       || currentSize.GetWidth() > parentSize.GetWidth() || currentSize.GetHeight() > parentSize.GetHeight())
+      && m_sizingParent != nullptr)
     currentSize = m_sizingParent->GetSize();
 
   wxSize sizeDiff = parentSize - currentSize;

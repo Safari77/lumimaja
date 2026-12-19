@@ -1630,11 +1630,13 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
       m_item.GetUUID(uuid);
       ItemListIter listpos = m_core.Find(uuid);
       ASSERT(listpos != m_core.GetEntryEndIter());
-      m_core.Execute(EditEntryCommand::Create(&m_core,
-                                              m_core.GetEntry(listpos),
-                                              m_item));
-      if (m_ui)
-        m_ui->GUIRefreshEntry(m_item);
+      if (listpos != m_core.GetEntryEndIter()) {
+        m_core.Execute(EditEntryCommand::Create(&m_core,
+                                                m_core.GetEntry(listpos),
+                                                m_item));
+        if (m_ui)
+          m_ui->GUIRefreshEntry(m_item);
+      }
     }
       break;
 

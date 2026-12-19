@@ -490,7 +490,7 @@ bool PwsafeApp::OnInit()
   wxImage::AddHandler(new wxGIFHandler);
 #endif
   // Get progname
-  wxString progName(argv[0]);
+  wxString progName((argc > 0) ? argv[0] : wxString(wxT("lumimaja")));
   progName = progName.AfterLast(wxChar('/'));
   // Parse command line
   wxCmdLineParser cmdParser(cmdLineDesc, argc, argv);
@@ -678,7 +678,8 @@ int PwsafeApp::OnExit()
   // Save Application related preferences
   prefs->SaveApplicationPreferences();
   // Save shortcuts, if changed
-  PWSMenuShortcuts::GetShortcutsManager()->SaveUserShortcuts();
+  if (auto *mgr = PWSMenuShortcuts::GetShortcutsManager(); mgr != nullptr)
+    mgr->SaveUserShortcuts();
 
   PWSMenuShortcuts::DestroyShortcutsManager();
 ////@begin PwsafeApp cleanup
@@ -736,6 +737,8 @@ CRecentDBList &PwsafeApp::recentDatabases()
 
 void PwsafeApp::SaveFrameCoords(void)
 {
+  if (m_frame == nullptr)
+    return;
   if (m_frame->IsMaximized()) {
     PWSprefs::GetInstance()->SetPrefRect(-1, -1, -1, -1);
   }
@@ -752,6 +755,8 @@ void PwsafeApp::SaveFrameCoords(void)
 
 void PwsafeApp::RestoreFrameCoords(void)
 {
+  if (m_frame == nullptr)
+    return;
   long top, bottom, left, right;
   PWSprefs::GetInstance()->GetPrefRect(top, bottom, left, right);
   if (!(left == -1 && top == -1 && right == -1 && bottom == -1)) {
@@ -883,9 +888,10 @@ void PwsafeApp::OnHelp(wxCommandEvent& evt)
   if (topWin != nullptr) {
     const wxString cls = topWin->GetClassInfo()->GetClassName();
     if (auto* propSheet = dynamic_cast<wxPropertySheetDialog*>(topWin); propSheet != nullptr) {
-      const int pageIdx = propSheet->GetBookCtrl()->GetSelection();
-      const wxString pageName = (pageIdx != wxNOT_FOUND)
-                                    ? propSheet->GetBookCtrl()->GetPageText(static_cast<size_t>(pageIdx))
+      wxBookCtrlBase* book = propSheet->GetBookCtrl();
+      const int pageIdx = (book != nullptr) ? book->GetSelection() : wxNOT_FOUND;
+      const wxString pageName = (book != nullptr && pageIdx != wxNOT_FOUND)
+                                    ? book->GetPageText(static_cast<size_t>(pageIdx))
                                     : wxString();
       if (cls == wxT("COptions")) {
         if (pageName == _("Backups")) {

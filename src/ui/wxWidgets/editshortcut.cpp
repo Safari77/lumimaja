@@ -96,6 +96,8 @@ bool EditShortcut::Create( wxWindow* parent, wxWindowID id, const wxString& capt
 
 void EditShortcut::ItemFieldsToDialog()
 {
+  if (m_item == nullptr)
+    return;
   // Populate the combo box
   std::vector<stringT> aryGroups;
   m_core.GetUniqueGroups(aryGroups);
@@ -281,7 +283,7 @@ wxIcon EditShortcut::GetIconResource( const wxString& WXUNUSED(name) )
 
 void EditShortcut::OnOkClick( wxCommandEvent& /* evt */ )
 {
-  if (Validate() && TransferDataFromWindow()) {
+  if (m_item != nullptr && Validate() && TransferDataFromWindow()) {
     bool modified = false;
     CItemData modified_item(*m_item);
     const wxString group = m_groupCtrl->GetValue();
@@ -303,7 +305,8 @@ void EditShortcut::OnOkClick( wxCommandEvent& /* evt */ )
       modified_item.SetRMTime(t);
       m_core.Execute(EditEntryCommand::Create(&m_core,*m_item,
                                               modified_item));
-      m_ui->GUIRefreshEntry(modified_item);
+      if (m_ui != nullptr)
+        m_ui->GUIRefreshEntry(modified_item);
     }
   }
   EndModal(wxID_OK);

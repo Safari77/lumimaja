@@ -555,7 +555,8 @@ DeleteEntryCommand::DeleteEntryCommand(CommandInterface *pcomInt,
       // For aliases or shortcuts, we just need the uuid of the base entry
       const ItemMap &imap = (ci.IsAlias() ? pcomInt->GetAlias2BaseMap() :
                              pcomInt->GetShortcuts2BaseMap());
-      m_base_uuid = imap.find(uuid)->second;
+      const ItemMap::const_iterator it = imap.find(uuid);
+      m_base_uuid = (it != imap.end()) ? it->second : CUUID::NullUUID();
     } else if (ci.IsBase()) {
       /**
        * When a shortcut base is deleted, we need to save all

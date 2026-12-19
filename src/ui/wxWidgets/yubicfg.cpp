@@ -329,7 +329,8 @@ void YubiCfgDlg::ShowSK()
 {
   if (Validate() && TransferDataFromWindow()) {
     m_isSKHidden = false;
-    FindWindow(ID_YK_HIDESHOW)->SetLabel(_("Hide"));
+    if (wxWindow *btn = FindWindow(ID_YK_HIDESHOW); btn != nullptr)
+      btn->SetLabel(_("Hide"));
     ShowHideText(m_SKCtrl, m_yksk, m_SKSizer, true);
   }
 }
@@ -338,7 +339,8 @@ void YubiCfgDlg::HideSK()
 {
   if (Validate() && TransferDataFromWindow()) {
     m_isSKHidden = true;
-    FindWindow(ID_YK_HIDESHOW)->SetLabel(_("Show"));
+    if (wxWindow *btn = FindWindow(ID_YK_HIDESHOW); btn != nullptr)
+      btn->SetLabel(_("Show"));
     ShowHideText(m_SKCtrl, m_yksk, m_SKSizer, false);
   }
 }
@@ -359,17 +361,18 @@ void YubiCfgDlg::ReadYubiSN()
 void YubiCfgDlg::yubiInserted(void)
 {
   m_ykstatus->SetLabel(wxT(""));
-  FindWindow(ID_YK_SERNUM)->Enable(true);
-  FindWindow(ID_YKSK)->Enable(true);
-  FindWindow(ID_YK_GENERATE)->Enable(true);
-  FindWindow(ID_YK_SET)->Enable(true);
+  for (int id : {ID_YK_SERNUM, ID_YKSK, ID_YK_GENERATE, ID_YK_SET}) {
+    if (wxWindow *win = FindWindow(id); win != nullptr)
+      win->Enable(true);
+  }
   if (m_core.GetYubiSK() != NULL) {
     HideSK();
     m_yksk = BinSK2HexStr(m_core.GetYubiSK(), YUBI_SK_LEN).c_str();
   } else
     m_yksk = wxEmptyString;
   ReadYubiSN();
-  FindWindow(ID_YK_SERNUM)->SetLabel(m_yksernum);
+  if (wxWindow *sn = FindWindow(ID_YK_SERNUM); sn != nullptr)
+    sn->SetLabel(m_yksernum);
   Validate(); TransferDataToWindow();
 }
 
@@ -378,10 +381,10 @@ void YubiCfgDlg::yubiRemoved(void)
   m_ykstatus->SetLabel(_("Please insert your YubiKey"));
   m_yksernum = m_yksk = wxT("");
   ShowSK();
-  FindWindow(ID_YK_SERNUM)->Enable(false);
-  FindWindow(ID_YKSK)->Enable(false);
-  FindWindow(ID_YK_GENERATE)->Enable(false);
-  FindWindow(ID_YK_SET)->Enable(false);
+  for (int id : {ID_YK_SERNUM, ID_YKSK, ID_YK_GENERATE, ID_YK_SET}) {
+    if (wxWindow *win = FindWindow(id); win != nullptr)
+      win->Enable(false);
+  }
 }
 
 bool YubiCfgDlg::IsYubiInserted() const

@@ -406,7 +406,7 @@ public:
    NotifyDBModified();}
 
   bool ChangeMode(stringT &locker, int &iErrorCode);
-  PWSFileSig& GetCurrentFileSig() {return *m_pFileSig;}
+  const PWSFileSig* GetCurrentFileSig() const {return m_pFileSig;}
 
   bool IsChanged() const {return m_bDBChanged;}
   bool HaveDBPrefsChanged() const {return m_bDBPrefsChanged;}

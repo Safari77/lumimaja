@@ -272,9 +272,10 @@ void CSafeCombinationPrompt::ProcessPhrase()
   m_core.SetCurFile(L"");
   wxMessageDialog errdg(this, err, _("Error"), wxOK | wxICON_EXCLAMATION);
   errdg.ShowModal();
-  wxTextCtrl *txt = dynamic_cast<wxTextCtrl *>(FindWindow(ID_PASSWORD));
-  txt->SetSelection(-1,-1);
-  txt->SetFocus();
+  if (wxTextCtrl *txt = dynamic_cast<wxTextCtrl *>(FindWindow(ID_PASSWORD)); txt != nullptr) {
+    txt->SetSelection(-1,-1);
+    txt->SetFocus();
+  }
 }
 
 /*!

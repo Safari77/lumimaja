@@ -71,6 +71,8 @@ bool PWYubi::IsYubiInserted() const
 static bool check_firmware_version(YK_KEY *yk)
 {
   YK_STATUS *st = ykds_alloc();
+  if (st == NULL)
+    return false;
   bool retval = false;
 
   if (yk_get_status(yk, st) && 
@@ -115,10 +117,20 @@ bool PWYubi::GetSerial(unsigned int &serial) const
 
 bool PWYubi::WriteSK(const unsigned char *yubi_sk_bin, size_t sklen)
 {
+  if (yubi_sk_bin == NULL) {
+    m_ykerrstr = _S("Internal error: missing key data");
+    return false;
+  }
   bool retval = false;
   YK_KEY *ykey = NULL;
   YKP_CONFIG *cfg = ykp_alloc();
   YK_STATUS *st = ykds_alloc();
+  if (cfg == NULL || st == NULL) {
+    free(cfg);
+    free(st);
+    m_ykerrstr = _S("Internal error: out of memory");
+    return false;
+  }
   pthread_mutex_lock(&s_mutex);
   // if yk isn't init'ed, don't bother
   if (m_isInited) {

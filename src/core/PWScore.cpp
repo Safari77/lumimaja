@@ -289,7 +289,10 @@ void PWScore::DoDeleteEntry(const CItemData &item)
       ItemMMap deps(m_base2shortcuts_mmap.lower_bound(entry_uuid),
                     m_base2shortcuts_mmap.upper_bound(entry_uuid));
       for (ItemMMapIter iter = deps.begin(); iter != deps.end(); iter++) {
-        CItemData depItem = Find(iter->second)->second;
+        ItemListIter depIter = Find(iter->second);
+        if (depIter == m_pwlist.end())
+          continue;
+        CItemData depItem = depIter->second;
         DoDeleteEntry(depItem);
         // Set deleted for GUIRefreshEntry() which will remove from display
         depItem.SetStatus(CItemData::ES_DELETED);
@@ -458,7 +461,10 @@ struct RecordWriter {
         // with the base record's password
         CItemData ci = p.second;
         CItemData *pbase = m_pcore->GetBaseEntry(&(p.second));
-        ci.SetPassword(pbase->GetPassword());
+        if (pbase != NULL)
+          ci.SetPassword(pbase->GetPassword());
+        else
+          ci.SetPassword(_T(""));
         m_pout->WriteRecord(ci);
         return;
       } else {
@@ -660,6 +666,9 @@ int PWScore::Execute(Command *pcmd)
     }
     m_vpcommands.erase(m_redo_iter, m_vpcommands.end());
   }
+
+  if (pcmd == NULL)
+    return FAILURE;
 
   m_vpcommands.push_back(pcmd);
   m_undo_iter = m_redo_iter = m_vpcommands.end();
@@ -3135,7 +3144,7 @@ bool PWScore::ChangeMode(stringT &locker, int &iErrorCode)
     // The one calculated when we read it in is 'm_pFileSig' (R-O - so we haven't changed it)
     // This is the new one
     PWSFileSig newFileSig = PWSFileSig(m_currfile.c_str());
-    if (newFileSig.IsValid() && *m_pFileSig != newFileSig) {
+    if (newFileSig.IsValid() && (m_pFileSig == NULL || *m_pFileSig != newFileSig)) {
       // Oops - someone else has changed this user will need to close and open properly.
       // Or the file signature is invalid e.g. file not there or fie size too small.
       // Tell them the bad news after unlocking file and not changing mode

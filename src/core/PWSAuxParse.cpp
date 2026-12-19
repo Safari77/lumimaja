@@ -150,7 +150,7 @@ StringX PWSAuxParse::GetExpandedString(const StringX &sxRun_Command,
     if (st_rctoken.sxname == _T("p") || st_rctoken.sxname == _T("password")) {
       if (pci->IsAlias()) {
         ASSERT(pbci != NULL);
-        sxretval += pbci->GetPassword();
+        sxretval += (pbci != NULL) ? pbci->GetPassword() : pci->GetPassword();
       } else {
         sxretval += pci->GetPassword();
       }

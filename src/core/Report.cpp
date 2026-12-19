@@ -122,6 +122,14 @@ bool CReport::SaveToDisk()
       // Open new file
       stringT cs_out = m_cs_filename + _S(".tmp");
       FILE *f_out = pws_os::FOpen(cs_out, _S("wb"));
+      if (f_in == NULL || f_out == NULL) {
+        if (f_in != NULL)
+          fclose(f_in);
+        if (f_out != NULL)
+          fclose(f_out);
+        pws_os::IssueError(_T("StartReport: Converting log file"));
+        return false;
+      }
 
       // Write BOM
       putwc(iBOM, f_out);

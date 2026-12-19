@@ -682,9 +682,10 @@ void PWSTreeCtrl::OnTreectrlItemActivated( wxTreeEvent& evt )
   }
   else {
     CItemData *ci = GetItem(item);
-    if (ci != NULL)
-      dynamic_cast<PasswordSafeFrame *>(GetParent())->
-        DispatchDblClickAction(*ci);
+    if (ci != NULL) {
+      if (auto *frame = dynamic_cast<PasswordSafeFrame *>(GetParent()); frame != nullptr)
+        frame->DispatchDblClickAction(*ci);
+    }
   }
 }
 
@@ -698,7 +699,8 @@ void PWSTreeCtrl::OnContextMenu( wxTreeEvent& evt )
   if (IsPinnedGroup(evt.GetItem())) {
     return;
   }
-  dynamic_cast<PasswordSafeFrame*>(GetParent())->OnContextMenu(GetItem(evt.GetItem()));
+  if (auto *frame = dynamic_cast<PasswordSafeFrame*>(GetParent()); frame != nullptr)
+    frame->OnContextMenu(GetItem(evt.GetItem()));
 }
 
 void PWSTreeCtrl::SelectItem(const CUUID & uuid)

@@ -108,14 +108,18 @@ void PasswordSafeSearch::Reset(void)
 
 void PasswordSafeSearch::EnsureFindMenuItems()
 {
+  wxMenuBar *menuBar = m_parentFrame->GetMenuBar();
+  if (menuBar == nullptr) {
+    return;
+  }
   // Replace the "Find" menu item under Edit menu by "Find Next" and "Find Previous"
   wxMenu* editMenu = 0;
-  wxMenuItem* findItem = m_parentFrame->GetMenuBar()->FindItem(wxID_FIND, &editMenu);
+  wxMenuItem* findItem = menuBar->FindItem(wxID_FIND, &editMenu);
   if (findItem && editMenu) {
-    if (!m_parentFrame->GetMenuBar()->FindItem(ID_EDITMENU_FIND_NEXT)) {
+    if (!menuBar->FindItem(ID_EDITMENU_FIND_NEXT)) {
       editMenu->Insert(FIND_MENU_POSITION, ID_EDITMENU_FIND_NEXT, _("&Find next...\tF3"), wxT(""), wxITEM_NORMAL);
     }
-    if (!m_parentFrame->GetMenuBar()->FindItem(ID_EDITMENU_FIND_PREVIOUS)) {
+    if (!menuBar->FindItem(ID_EDITMENU_FIND_PREVIOUS)) {
       editMenu->Insert(FIND_MENU_POSITION+1, ID_EDITMENU_FIND_PREVIOUS, _("&Find previous...\tSHIFT+F3"), wxT(""), wxITEM_NORMAL);
     }
   }
@@ -222,13 +226,18 @@ void PasswordSafeSearch::OnDoSearch(wxCommandEvent& evt)
 
 void PasswordSafeSearch::UpdateView()
 {
+  if (m_toolbar == nullptr) {
+    return;
+  }
   wxStaticText* statusArea = wxDynamicCast(m_toolbar->FindWindow(ID_FIND_STATUS_AREA), wxStaticText);
   wxASSERT(statusArea);
 
   if (!m_searchPointer.IsEmpty()) {
     m_parentFrame->SelectItem(*m_searchPointer);
   }
-  statusArea->SetLabel(m_searchPointer.GetLabel());
+  if (statusArea != nullptr) {
+    statusArea->SetLabel(m_searchPointer.GetLabel());
+  }
 }
 
 void PasswordSafeSearch::FindNext()
@@ -272,17 +281,25 @@ void PasswordSafeSearch::OnSearchClear(wxCommandEvent& /* evt */)
 void PasswordSafeSearch::HideSearchToolbar()
 {
   m_parentFrame->ClearSearchFilter();
-  m_toolbar->Show(false);
-  m_parentFrame->GetSizer()->Layout();
+  if (m_toolbar != nullptr) {
+    m_toolbar->Show(false);
+  }
+  if (wxSizer *sizer = m_parentFrame->GetSizer(); sizer != nullptr) {
+    sizer->Layout();
+  }
   m_parentFrame->FocusActiveView();
 
+  wxMenuBar *menuBar = m_parentFrame->GetMenuBar();
+  if (menuBar == nullptr) {
+    return;
+  }
   wxMenu* editMenu = 0; // will be set by FindItem() below
-  wxMenuItem* findNextItem = m_parentFrame->GetMenuBar()->FindItem(ID_EDITMENU_FIND_NEXT, &editMenu);
+  wxMenuItem* findNextItem = menuBar->FindItem(ID_EDITMENU_FIND_NEXT, &editMenu);
   if (editMenu) { //the menu might not have been modified if nothing was actually searched for
     if (findNextItem)
       editMenu->Delete(findNextItem);
 
-    wxMenuItem* findPreviousItem = m_parentFrame->GetMenuBar()->FindItem(ID_EDITMENU_FIND_PREVIOUS, 0);
+    wxMenuItem* findPreviousItem = menuBar->FindItem(ID_EDITMENU_FIND_PREVIOUS, 0);
     if (findPreviousItem)
       editMenu->Delete(findPreviousItem);
   }
@@ -551,12 +568,18 @@ void PasswordSafeSearch::Activate(void)
     CreateSearchBar();
   else {
     if ( m_toolbar->IsShownOnScreen() ) {
-        m_toolbar->FindControl(ID_FIND_EDITBOX)->SetFocus();
+      if (wxControl *edit = m_toolbar->FindControl(ID_FIND_EDITBOX); edit != nullptr) {
+        edit->SetFocus();
+      }
     }
     else if (m_toolbar->Show(true)) {
       wxSize srchCtrlSize(m_parentFrame->GetSize().GetWidth()/5, wxDefaultSize.GetHeight());
-      m_toolbar->FindControl(ID_FIND_EDITBOX)->SetSize(srchCtrlSize);
-      m_parentFrame->GetSizer()->Layout();
+      if (wxControl *edit = m_toolbar->FindControl(ID_FIND_EDITBOX); edit != nullptr) {
+        edit->SetSize(srchCtrlSize);
+      }
+      if (wxSizer *sizer = m_parentFrame->GetSizer(); sizer != nullptr) {
+        sizer->Layout();
+      }
     }
     else {
       const wxPoint pt = m_toolbar->GetPosition();

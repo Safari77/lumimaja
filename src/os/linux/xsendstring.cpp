@@ -182,13 +182,16 @@ class XModMap {
   XModifierKeymap *modmap;
 
 public:
-  explicit XModMap(Display *disp) : modmap(XGetModifierMapping(disp)) {
-    if (!disp) {
+  explicit XModMap(Display *disp) : modmap(disp ? XGetModifierMapping(disp) : nullptr) {
+    if (!disp || !modmap) {
       g_xerrormsg << "Could not get X modifier map";
       throw autotype_exception();
     }
   }
-  ~XModMap() { XFreeModifiermap(modmap); }
+  ~XModMap() {
+    if (modmap)
+      XFreeModifiermap(modmap);
+  }
 
   KeyCode ModifierKeyCode(XModPos pos) const {
     const KeyCode *start =

@@ -944,14 +944,12 @@ StringX CItemData::GetPlaintext(const TCHAR &separator,
   }
 
   StringX csPassword;
-  if (m_entrytype == ET_ALIAS) {
-    ASSERT(pcibase != NULL);
+  if (m_entrytype == ET_ALIAS && pcibase != NULL) {
     csPassword = _T("[[") +
                  pcibase->GetGroup() + _T(":") +
                  pcibase->GetTitle() + _T(":") +
                  pcibase->GetUser() + _T("]]") ;
-  } else if (m_entrytype == ET_SHORTCUT) {
-    ASSERT(pcibase != NULL);
+  } else if (m_entrytype == ET_SHORTCUT && pcibase != NULL) {
     csPassword = _T("[~") +
                  pcibase->GetGroup() + _T(":") +
                  pcibase->GetTitle() + _T(":") +
@@ -1119,14 +1117,12 @@ string CItemData::GetXML(unsigned id, const FieldBits &bsExport,
 
   // Password mandatory for non-Note entries (see lumimaja.xsd)
   if (!IsNote()) {
-    if (m_entrytype == ET_ALIAS) {
-      ASSERT(pcibase != NULL);
+    if (m_entrytype == ET_ALIAS && pcibase != NULL) {
       tmp = _T("[[") +
             pcibase->GetGroup() + _T(":") +
             pcibase->GetTitle() + _T(":") +
             pcibase->GetUser() + _T("]]") ;
-    } else if (m_entrytype == ET_SHORTCUT) {
-      ASSERT(pcibase != NULL);
+    } else if (m_entrytype == ET_SHORTCUT && pcibase != NULL) {
       tmp = _T("[~") +
             pcibase->GetGroup() + _T(":") +
             pcibase->GetTitle() + _T(":") +
@@ -2388,13 +2384,11 @@ void CItemData::SerializePlainText(vector<char> &v,
   push_string(v, TITLE, GetTitle());
   push_string(v, USER, GetUser());
 
-  if (m_entrytype == ET_ALIAS) {
+  if (m_entrytype == ET_ALIAS && pcibase != NULL) {
     // I am an alias entry
-    ASSERT(pcibase != NULL);
     tmp = _T("[[") + pcibase->GetGroup() + _T(":") + pcibase->GetTitle() + _T(":") + pcibase->GetUser() + _T("]]");
-  } else if (m_entrytype == ET_SHORTCUT) {
+  } else if (m_entrytype == ET_SHORTCUT && pcibase != NULL) {
     // I am a shortcut entry
-    ASSERT(pcibase != NULL);
     tmp = _T("[~") + pcibase->GetGroup() + _T(":") + pcibase->GetTitle() + _T(":") + pcibase->GetUser() + _T("~]");
   } else {
     tmp = GetPassword();

@@ -173,13 +173,13 @@ void PWScore::Compare(PWScore *pothercore,
 
         if (currentItem.IsDependent()) {
           CItemData *pci_base = GetBaseEntry(&currentItem);
-          sxCurrentPassword = pci_base->GetPassword();
+          sxCurrentPassword = (pci_base != NULL) ? pci_base->GetPassword() : currentItem.GetPassword();
         } else
           sxCurrentPassword = currentItem.GetPassword();
 
         if (compItem.IsDependent()) {
           CItemData *pci_base = pothercore->GetBaseEntry(&compItem);
-          sxComparisonPassword = pci_base->GetPassword();
+          sxComparisonPassword = (pci_base != NULL) ? pci_base->GetPassword() : compItem.GetPassword();
         } else
           sxComparisonPassword = compItem.GetPassword();
 
@@ -646,7 +646,8 @@ stringT PWScore::Merge(PWScore *pothercore,
                 iter->second.GetUser().c_str());
             Format(sxTemp, IDSC_KBSHORTCUT_REMOVED, sx_merged.c_str(), sxMergedEntry.c_str(),
                           sxExistingEntry.c_str(), sx_merged.c_str());
-            pRpt->WriteLine(sxTemp.c_str());
+            if (pRpt != NULL)
+              pRpt->WriteLine(sxTemp.c_str());
           }
         }
         
@@ -694,7 +695,8 @@ stringT PWScore::Merge(PWScore *pothercore,
                 iter->second.GetUser().c_str());
           Format(sxTemp, IDSC_KBSHORTCUT_REMOVED, sx_merged.c_str(), sxMergedEntry.c_str(),
                         sxExistingEntry.c_str(), sx_merged.c_str());
-          pRpt->WriteLine(sxTemp.c_str());
+          if (pRpt != NULL)
+            pRpt->WriteLine(sxTemp.c_str());
         }
       }
       
@@ -798,7 +800,8 @@ stringT PWScore::Merge(PWScore *pothercore,
                    numConflicts, str_conflicts.c_str(),
                    numAliasesAdded, str_aliases.c_str(),
                    numShortcutsAdded, str_shortcuts.c_str());
-  pRpt->WriteLine(str_results.c_str());
+  if (pRpt != NULL)
+    pRpt->WriteLine(str_results.c_str());
 
   return str_results;
 }
@@ -1031,7 +1034,8 @@ void PWScore::Synchronize(PWScore *pothercore,
   stringT str_entries;
   LoadAString(str_entries, numUpdated == 1 ? IDSC_ENTRY : IDSC_ENTRIES);
   Format(str_results, IDSC_SYNCHCOMPLETED, numUpdated, str_entries.c_str());
-  pRpt->WriteLine(str_results.c_str());
+  if (pRpt != NULL)
+    pRpt->WriteLine(str_results.c_str());
 }
 
 Command *PWScore::ProcessPolicyName(PWScore *pothercore, CItemData &updtEntry,

@@ -500,6 +500,8 @@ void CPasswordPolicy::OnPwPolUseDigits( wxCommandEvent& )
 
 void CPasswordPolicy::OnPwPolUseSymbols( wxCommandEvent& )
 {
+  if (m_pwpSymCtrl == nullptr || m_OwnSymbols == nullptr)
+    return;
   const bool checked = !m_core.IsReadOnly() && m_pwpSymCtrl->GetValue();
   m_OwnSymbols->Enable(checked);
   wxWindow *resetBtn = FindWindow(ID_RESET_SYMBOLS);

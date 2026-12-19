@@ -384,7 +384,8 @@ void PWSGrid::OnCellRightClick( wxGridEvent& evt )
   //
   SetGridCursor(evt.GetRow(), evt.GetCol());
   SelectRow(evt.GetRow());
-  dynamic_cast<PasswordSafeFrame *>(GetParent())->OnContextMenu(GetItem(evt.GetRow()));
+  if (auto *frame = dynamic_cast<PasswordSafeFrame *>(GetParent()); frame != nullptr)
+    frame->OnContextMenu(GetItem(evt.GetRow()));
 }
 
 /*!
@@ -397,7 +398,8 @@ void PWSGrid::OnContextMenu( wxContextMenuEvent& evt )
   if ( pos == wxDefaultPosition ) { //sent from keyboard?
     const int row = GetGridCursorRow();
     SelectRow(row);
-    dynamic_cast<PasswordSafeFrame *>(GetParent())->OnContextMenu(GetItem(row));
+    if (auto *frame = dynamic_cast<PasswordSafeFrame *>(GetParent()); frame != nullptr)
+      frame->OnContextMenu(GetItem(row));
   }
   else { //sent from mouse.  I don't know how to convert the mouse coords to grid's row,column
     evt.Skip();
@@ -428,9 +430,10 @@ CItemData *PWSGrid::GetItem(int row) const
 void PWSGrid::OnLeftDClick( wxGridEvent& evt )
 {
   CItemData *item = GetItem(evt.GetRow());
-  if (item != NULL)
-    dynamic_cast<PasswordSafeFrame *>(GetParent())->
-      DispatchDblClickAction(*item);
+  if (item != NULL) {
+    if (auto *frame = dynamic_cast<PasswordSafeFrame *>(GetParent()); frame != nullptr)
+      frame->DispatchDblClickAction(*item);
+  }
 }
 
  void PWSGrid::SelectItem(const CUUID & uuid)

@@ -107,8 +107,10 @@ bool CYubiMixin::PerformChallengeResponse(wxWindow *win,
             bool oldYubiChallenge)
 {
   bool retval = false;
-  m_status->SetForegroundColour(wxNullColour);
-  m_status->SetLabel(m_prompt2);
+  if (m_status != nullptr) {
+    m_status->SetForegroundColour(wxNullColour);
+    m_status->SetLabel(m_prompt2);
+  }
   ::wxSafeYield(win); // get text to update
   BYTE chalBuf[PWYubi::SHA1_MAX_BLOCK_SIZE];
   memset(chalBuf, 0, PWYubi::SHA1_MAX_BLOCK_SIZE);
@@ -162,7 +164,7 @@ bool CYubiMixin::PerformChallengeResponse(wxWindow *win,
       // The returned hash is the passkey
       response = Bin2Hex(hmac, PWYubi::RESPLEN);
       retval = true;
-    } else {
+    } else if (m_status != nullptr) {
       if (status == PWYubi::TIMEOUT) {
         m_status->SetForegroundColour(ThemeManager::GetErrorTextColour());
         m_status->SetLabel(_("Timeout - please try again"));
@@ -171,7 +173,7 @@ bool CYubiMixin::PerformChallengeResponse(wxWindow *win,
         m_status->SetLabel(_("Error: Bad response from YubiKey"));
       }
     }
-  } else {
+  } else if (m_status != nullptr) {
     m_status->SetForegroundColour(ThemeManager::GetErrorTextColour());
     m_status->SetLabel(_("Error: Unconfigured YubiKey?"));
   }

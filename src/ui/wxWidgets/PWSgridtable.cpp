@@ -277,6 +277,8 @@ void PWSGridTable::SaveSettings(void) const
 {
   wxString colWidths, colShown;
   wxGrid* grid = GetView();
+  if (grid == nullptr)
+    return;
   const int nCols = grid->GetNumberCols();
 
   for(int idx = 0; idx < nCols; ++idx) {

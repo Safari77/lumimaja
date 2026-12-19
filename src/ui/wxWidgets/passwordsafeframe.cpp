@@ -1590,6 +1590,8 @@ void PasswordSafeFrame::OnGotoBase(wxCommandEvent& /*evt*/)
   CItemData* item = GetSelectedEntry();
   if (item && (item->IsAlias() || item->IsShortcut())) {
     item = m_core.GetBaseEntry(item);
+    if (item == NULL)
+      return;
     CUUID base_uuid = item->GetUUID();
     SelectItem(base_uuid);
     UpdateAccessTime(*item);
@@ -1602,6 +1604,8 @@ void PasswordSafeFrame::OnEditBase(wxCommandEvent& /*evt*/)
   if (item && item->IsDependent()) {
     item = m_core.GetBaseEntry(item);
     ASSERT(item != NULL);
+    if (item == NULL)
+      return;
     DoEdit(*item);
     UpdateAccessTime(*item);
   }
@@ -1759,6 +1763,8 @@ void PasswordSafeFrame::DispatchDblClickAction(CItemData &item)
   short DCA = short(PWSprefs::GetInstance()->GetPref(pref));
 
   CItemData *pci = item.IsShortcut() ? m_core.GetBaseEntry(&item) : &item;
+  if (pci == NULL)
+    pci = &item;
 
   short itemDCA;
   pci->GetDCA(itemDCA, isShift);
@@ -1928,7 +1934,9 @@ void PasswordSafeFrame::OnContextMenu(const CItemData* item)
     }
 
     if (item->IsShortcut()) {
-      item = m_core.GetBaseEntry(item);
+      CItemData *baseItem = m_core.GetBaseEntry(item);
+      if (baseItem != NULL)
+        item = baseItem;
     }
 
     if (item->IsUserEmpty())
@@ -2092,8 +2100,8 @@ void PasswordSafeFrame::OnUpdateUI(wxUpdateUIEvent& evt)
 
     case ID_DUPLICATEENTRY:
     case ID_EDIT:
-      // not allowed if a group is selected in tree view
-      evt.Enable(m_currentView == GRID || GetSelectedEntry() != NULL );
+      // not allowed if no entry (or a group in tree view) is selected
+      evt.Enable(GetSelectedEntry() != NULL);
       break;
 
     case ID_GOTOBASEENTRY:

@@ -716,6 +716,9 @@ void PasswordSafeFrame::OnDuplicateEntry(wxCommandEvent& WXUNUSED(event))
 
   CItemData *pci = GetSelectedEntry();
   ASSERT(pci != NULL);
+  if (pci == NULL) {
+    return;
+  }
 //    DisplayInfo *pdi = (DisplayInfo *)pci->GetDisplayInfo();
 //    ASSERT(pdi != NULL);
 
@@ -769,6 +772,9 @@ void PasswordSafeFrame::OnDuplicateEntry(wxCommandEvent& WXUNUSED(event))
       ci2.SetNormal();
       pcmd = AddEntryCommand::Create(&m_core, ci2);
     }
+
+    if (pcmd == NULL)
+      return;
 
     Execute(pcmd);
 
@@ -1045,6 +1051,8 @@ void PasswordSafeFrame::DoBrowse(CItemData &item, bool bAutotype)
   if (pci->IsDependent()) {
     CItemData *pbci = m_core.GetBaseEntry(pci);
     ASSERT(pbci != NULL);
+    if (pbci == NULL)
+      return;
     sx_pswd = pbci->GetPassword();
     if (pci->IsShortcut())
       pci = pbci;

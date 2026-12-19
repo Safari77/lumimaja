@@ -170,6 +170,7 @@ bool AdvancedSelectionPanel::TransferDataToWindow()
       const bool criteriaChanged = (*m_criteria != SelectionCriteria());
       wxListBox* lbAvailable  = wxDynamicCast(FindWindow(ID_LB_AVAILABLE_FIELDS), wxListBox);
       wxListBox* lbSelected  = wxDynamicCast(FindWindow(ID_LB_SELECTED_FIELDS), wxListBox);
+      wxCHECK_MSG(lbAvailable != nullptr && lbSelected != nullptr, false, wxT("Missing field list boxes"));
       lbAvailable->Clear();
       lbSelected->Clear();
 
@@ -196,7 +197,7 @@ bool AdvancedSelectionPanel::DoValidation()
 {
   if (ShowFieldSelection()) {
     wxListBox* lbSelected  = wxDynamicCast(FindWindow(ID_LB_SELECTED_FIELDS), wxListBox);
-    wxASSERT(lbSelected);
+    wxCHECK_MSG(lbSelected != nullptr, false, wxT("Missing selected fields list box"));
     if (lbSelected->GetCount() == 0) {
       wxMessageBox(wxString(_("You must select some of the fields to ")) << GetTaskWord(),
                         _("No fields selected"), wxOK|wxICON_INFORMATION, this);
@@ -216,7 +217,7 @@ bool AdvancedSelectionPanel::TransferDataFromWindow()
   if ( wxPanel::TransferDataFromWindow()) {
     if (ShowFieldSelection()) {
       wxListBox* lbSelected  = wxDynamicCast(FindWindow(ID_LB_SELECTED_FIELDS), wxListBox);
-      wxASSERT(lbSelected);
+      wxCHECK_MSG(lbSelected != nullptr, false, wxT("Missing selected fields list box"));
 
       //reset the selected field bits
       m_criteria->m_bsFields.reset();
@@ -237,8 +238,7 @@ void AdvancedSelectionPanel::OnSelectSome( wxCommandEvent& /* evt */ )
   wxListBox* lbAvailable = wxDynamicCast(FindWindow(ID_LB_AVAILABLE_FIELDS), wxListBox);
   wxListBox* lbSelected  = wxDynamicCast(FindWindow(ID_LB_SELECTED_FIELDS), wxListBox);
 
-  wxASSERT(lbAvailable);
-  wxASSERT(lbSelected);
+  wxCHECK_RET(lbAvailable != nullptr && lbSelected != nullptr, wxT("Missing field list boxes"));
 
   wxArrayInt aSelected;
   if (lbAvailable->GetSelections(aSelected)) {
@@ -257,8 +257,7 @@ void AdvancedSelectionPanel::OnSelectAll( wxCommandEvent& /* evt */ )
   wxListBox* lbAvailable = wxDynamicCast(FindWindow(ID_LB_AVAILABLE_FIELDS), wxListBox);
   wxListBox* lbSelected  = wxDynamicCast(FindWindow(ID_LB_SELECTED_FIELDS), wxListBox);
 
-  wxASSERT(lbAvailable);
-  wxASSERT(lbSelected);
+  wxCHECK_RET(lbAvailable != nullptr && lbSelected != nullptr, wxT("Missing field list boxes"));
 
   while (lbAvailable->GetCount()) {
       size_t which = reinterpret_cast<size_t>(lbAvailable->GetClientData(0));
@@ -272,8 +271,7 @@ void AdvancedSelectionPanel::OnRemoveSome( wxCommandEvent& /* evt */ )
   wxListBox* lbAvailable = wxDynamicCast(FindWindow(ID_LB_AVAILABLE_FIELDS), wxListBox);
   wxListBox* lbSelected  = wxDynamicCast(FindWindow(ID_LB_SELECTED_FIELDS), wxListBox);
 
-  wxASSERT(lbAvailable);
-  wxASSERT(lbSelected);
+  wxCHECK_RET(lbAvailable != nullptr && lbSelected != nullptr, wxT("Missing field list boxes"));
 
   wxArrayInt aSelected;
   if (lbSelected->GetSelections(aSelected)) {
@@ -294,8 +292,7 @@ void AdvancedSelectionPanel::OnRemoveAll( wxCommandEvent& /* evt */ )
   wxListBox* lbAvailable = wxDynamicCast(FindWindow(ID_LB_AVAILABLE_FIELDS), wxListBox);
   wxListBox* lbSelected  = wxDynamicCast(FindWindow(ID_LB_SELECTED_FIELDS), wxListBox);
 
-  wxASSERT(lbAvailable);
-  wxASSERT(lbSelected);
+  wxCHECK_RET(lbAvailable != nullptr && lbSelected != nullptr, wxT("Missing field list boxes"));
 
   for(size_t itemsLeft = lbSelected->GetCount(), idx = 0; idx < itemsLeft; ) {
       size_t which = reinterpret_cast<size_t>(lbSelected->GetClientData(static_cast<unsigned int>(idx)));

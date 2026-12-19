@@ -280,7 +280,9 @@ void PinnedStripPanel::Rebuild()
             target = base;
           }
         }
-        m_frame->DoCopyTotp(*target);
+        if (m_frame != nullptr) {
+          m_frame->DoCopyTotp(*target);
+        }
       });
       rowSizer->Add(copyTotpBtn, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 4);
     }
@@ -305,6 +307,9 @@ void PinnedStripPanel::Rebuild()
         wxButton *copyNotesBtn = new wxButton(
             rowPanel, wxID_ANY, _("Copy Notes"), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
         copyNotesBtn->Bind(wxEVT_BUTTON, [this, cuuid](wxCommandEvent &) {
+          if (m_frame == nullptr) {
+            return;
+          }
           ItemListIter pos = m_core.Find(cuuid);
           if (pos != m_core.GetEntryEndIter()) {
             m_frame->DoCopyNotes(pos->second);
@@ -317,6 +322,9 @@ void PinnedStripPanel::Rebuild()
           rowPanel, wxID_ANY, _("Copy PW"), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
       copyPwBtn->SetToolTip(_("Copy Password to clipboard"));
       copyPwBtn->Bind(wxEVT_BUTTON, [this, cuuid](wxCommandEvent &) {
+        if (m_frame == nullptr) {
+          return;
+        }
         ItemListIter pos = m_core.Find(cuuid);
         if (pos != m_core.GetEntryEndIter()) {
           CItemData *target = &pos->second;
@@ -336,6 +344,9 @@ void PinnedStripPanel::Rebuild()
             rowPanel, wxID_ANY, _("Copy User"), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
         copyUserBtn->SetToolTip(_("Copy Username to clipboard"));
         copyUserBtn->Bind(wxEVT_BUTTON, [this, cuuid](wxCommandEvent &) {
+          if (m_frame == nullptr) {
+            return;
+          }
           ItemListIter pos = m_core.Find(cuuid);
           if (pos != m_core.GetEntryEndIter()) {
             m_frame->DoCopyUsername(pos->second);

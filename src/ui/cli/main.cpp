@@ -264,7 +264,8 @@ ImportText(PWScore &core, const StringX &fname)
     // deliberate fallthru
   default:
     {
-      rc = core.Execute(pcmd);
+      if (pcmd != NULL)
+        rc = core.Execute(pcmd);
 
       rpt.WriteLine();
       wstring op(bImportPSWDsOnly ? L"Updated " : L"Imported ");

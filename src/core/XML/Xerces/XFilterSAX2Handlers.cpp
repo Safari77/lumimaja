@@ -55,11 +55,24 @@ using namespace std;
 
 XFilterSAX2Handlers::XFilterSAX2Handlers()
 {
+  m_MapFilters = NULL;
+  m_FPool = FPOOL_LAST;
+  m_type = 0;
+  cur_filter = NULL;
+  cur_filterentry = NULL;
+  m_pLocator = NULL;
+  m_pSchema_Version = NULL;
+  m_pAsker = NULL;
   m_sxElemContent = _T("");
+  m_fieldlen = 0;
   m_iXMLVersion = -1;
   m_iSchemaVersion = -1;
+  m_iSchema_Version = -1;
+  m_bValidation = false;
+  m_bEntryBeingProcessed = false;
   m_bErrors = false;
-  m_pAsker = NULL;
+  m_ctype = 0;
+  m_pfield = NULL;
 }
 
 XFilterSAX2Handlers::~XFilterSAX2Handlers()
@@ -83,14 +96,20 @@ void XFilterSAX2Handlers::startElement(const XMLCh* const /* uri */,
     if (m_pSchema_Version == NULL) {
       LoadAString(m_strXMLErrors, IDSC_MISSING_SCHEMA_VER);
       const XMLCh *message = _W2X(m_strXMLErrors.c_str());
-      fatalError(SAXParseException(message, *m_pLocator));
+      if (m_pLocator != NULL)
+        fatalError(SAXParseException(message, *m_pLocator));
+      else
+        m_bErrors = true;
       return;
     }
 
     if (m_iSchemaVersion <= 0) {
       LoadAString(m_strXMLErrors, IDSC_INVALID_SCHEMA_VER);
       const XMLCh *message = _W2X(m_strXMLErrors.c_str());
-      fatalError(SAXParseException(message, *m_pLocator));
+      if (m_pLocator != NULL)
+        fatalError(SAXParseException(message, *m_pLocator));
+      else
+        m_bErrors = true;
       return;
     }
 
@@ -176,21 +195,30 @@ void XFilterSAX2Handlers::endElement(const XMLCh* const /* uri */,
     if (m_iXMLVersion < 0) {
       LoadAString(m_strXMLErrors, IDSC_MISSING_XML_VER);
       const XMLCh *message = _W2X(m_strXMLErrors.c_str());
-      fatalError(SAXParseException(message, *m_pLocator));
+      if (m_pLocator != NULL)
+        fatalError(SAXParseException(message, *m_pLocator));
+      else
+        m_bErrors = true;
       return;
     }
     if (m_iXMLVersion > m_iSchemaVersion) {
       Format(m_strXMLErrors,
              IDSC_INVALID_XML_VER1, m_iXMLVersion, m_iSchemaVersion);
       const XMLCh *message = _W2X(m_strXMLErrors.c_str());
-      fatalError(SAXParseException(message, *m_pLocator));
+      if (m_pLocator != NULL)
+        fatalError(SAXParseException(message, *m_pLocator));
+      else
+        m_bErrors = true;
       return;
     }
     if (m_iXMLVersion > PWS_XML_FILTER_VERSION) {
       Format(m_strXMLErrors,
              IDSC_INVALID_XML_VER2, m_iXMLVersion, PWS_XML_FILTER_VERSION);
       const XMLCh *message = _W2X(m_strXMLErrors.c_str());
-      fatalError(SAXParseException(message, *m_pLocator));
+      if (m_pLocator != NULL)
+        fatalError(SAXParseException(message, *m_pLocator));
+      else
+        m_bErrors = true;
       return;
     }
   }
