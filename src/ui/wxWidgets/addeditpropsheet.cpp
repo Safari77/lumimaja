@@ -1329,18 +1329,7 @@ void AddEditPropSheet::OnOk(wxCommandEvent& /* evt */)
         return;
       }
 
-      if (m_type != VIEW && m_ourPWPRB->GetValue()) {
-      const PWPolicy customPwp = GetPWPolicyFromUI();
-      const uint16 charFlags = PWPolicy::UseLowercase | PWPolicy::UseUppercase |
-                               PWPolicy::UseDigits | PWPolicy::UseSymbols;
-      if ((customPwp.flags & charFlags) == 0) {
-        wxMessageBox(_("At least one type of character (lowercase, uppercase, digits, or symbols) must be chosen"),
-                     _("Policy Error"), wxOK | wxICON_ERROR, this);
-        return;
-      }
-    }
-
-    switch (m_type) {
+      switch (m_type) {
       case EDIT: {
         if (m_isNotesHidden)
           m_notes = m_item.GetNotes().c_str();
