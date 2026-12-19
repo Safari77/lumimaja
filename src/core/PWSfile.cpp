@@ -243,17 +243,19 @@ size_t PWSfile::ReadRaw(unsigned char &type, unsigned char* &data,
     return 0;
   }
   type = m_rawdata.at(m_rawpos++);
-  if (m_rawpos > m_rawdata.size() - 4) {
+  if (m_rawdata.size() - m_rawpos < 4) {
     return 0;
   }
   u32 = vec_pull32(m_rawdata, m_rawpos);
-  if ((u32 + m_rawpos > m_rawdata.size())) {
-      return 0;
+  if (u32 > m_rawdata.size() - m_rawpos) {
+    return 0;
   }
   length = u32;
   delete[] data;
   data = new unsigned char[u32+1]; // for extra char after utf8 string
-  memcpy(data, &m_rawdata[m_rawpos], u32);
+  if (u32 > 0) {
+    memcpy(data, m_rawdata.data() + m_rawpos, u32);
+  }
   m_rawpos += u32;
 #ifdef DEBUG
   fprintf(stderr, "... type=%u len=%zu m_rawpos=%zu\n",

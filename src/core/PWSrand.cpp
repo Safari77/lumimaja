@@ -8,6 +8,7 @@
 #include <limits.h>
 #include "os/rand.h"
 #include <inttypes.h>
+#include <vector>
 
 #include "PwsPlatform.h"
 #include "PWSrand.h"
@@ -64,9 +65,12 @@ stringT PWSrand::RandAZ(const size_t length)
 {
   static const uint8_t rndch[] = "abcdefghijklmnopqrstuvwxyz0123456789";
   stringT az;
-  uint8_t stackaz[length];
+  if (length == 0)
+    return az;
+  std::vector<uint8_t> stackaz(length);
 
-  GetRandomData(stackaz, length);
+  GetRandomData(stackaz.data(), length);
+  az.reserve(length);
   for (size_t i = 0; i < length; i++)
     az += rndch[stackaz[i] % (sizeof(rndch)-1)];
   return az;

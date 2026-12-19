@@ -1343,21 +1343,21 @@ StringX PWScore::GetPassKey() const
 {
   StringX retval(_T(""));
   if (m_passkey_len > 0) {
-    unsigned char pt[m_passkey_len];
+    std::vector<unsigned char> pt(m_passkey_len);
+    ScopedMemZero wipePt(pt.data(), pt.size());
     if (!pws_os::mcryptUnprotect(m_session_key, sizeof(m_session_key))) {
       pws_os::Trace(_T("pws_os::mcryptUnprotect failed"));
     }
     fprintf(stderr, "PWScore::GetPassKey m_passkey_len=%zu\n", m_passkey_len);
-    crypto_stream_chacha20_xor(pt, m_passkey, m_passkey_len,
+    crypto_stream_chacha20_xor(pt.data(), m_passkey, m_passkey_len,
                                m_session_nonce, m_session_key);
     if (!pws_os::mcryptProtect(m_session_key, sizeof(m_session_key))) {
       pws_os::Trace(_T("pws_os::mcryptProtect failed"));
     }
     size_t mlen = 0;
     for (mlen = 0; mlen < m_passkey_len; mlen += sizeof(TCHAR)) {
-      retval += *(reinterpret_cast<TCHAR*>(&pt[mlen]));
+      retval += *(reinterpret_cast<TCHAR*>(pt.data() + mlen));
     }
-    trashMemory(pt, sizeof(pt));
   }
   return retval;
 }

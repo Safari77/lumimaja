@@ -752,8 +752,8 @@ int PWSfileV3::ReadHeader()
   trashMemory(Ptag, sizeof(Ptag));
 
   fprintf(stderr, "fpos=%lu\n", ftell(m_fd));
-  m_rawdata.reserve(sizeof(ENCSIZEHDR));
-  if (fread(&m_rawdata[0], sizeof(ENCSIZEHDR), 1, m_fd) != 1) {
+  m_rawdata.resize(sizeof(ENCSIZEHDR));
+  if (fread(m_rawdata.data(), sizeof(ENCSIZEHDR), 1, m_fd) != 1) {
     fprintf(stderr, "PWSfileV3::ReadHeader failed to read %lu bytes\n",
             sizeof(ENCSIZEHDR));
     Close();
@@ -764,7 +764,7 @@ int PWSfileV3::ReadHeader()
   unsigned long long ptlen;
 
   if (crypto_aead_chacha20poly1305_decrypt(reinterpret_cast<unsigned char*>(&sz64),
-            &ptlen, NULL, &m_rawdata[0], sizeof(ENCSIZEHDR), NULL, 0, m_nonce, m_key) != 0) {
+            &ptlen, NULL, m_rawdata.data(), sizeof(ENCSIZEHDR), NULL, 0, m_nonce, m_key) != 0) {
     fprintf(stderr, "PWSfileV3::ReadHeader encrypted size decrypt failed\n");
     Close();
     m_rawdata.clear();
@@ -777,7 +777,7 @@ int PWSfileV3::ReadHeader()
   sz64 += crypto_aead_chacha20poly1305_ABYTES;
   m_rawdata.resize(sz64);
   m_nonce[0]++; // 😎
-  size_t nread = fread(&m_rawdata[0], 1, sz64, m_fd);
+  size_t nread = fread(m_rawdata.data(), 1, sz64, m_fd);
   if (nread != sz64) {
     fprintf(stderr, "PWSfileV3::ReadHeader failed to read %lu bytes of "
             "encrypted data, %zu bytes missing\n", sz64, sz64 - nread);
@@ -785,7 +785,7 @@ int PWSfileV3::ReadHeader()
     Close();
     return PWScore::TRUNCATED_FILE;
   }
-  if (crypto_aead_chacha20poly1305_decrypt(&m_rawdata[0], &ptlen, NULL, &m_rawdata[0],
+  if (crypto_aead_chacha20poly1305_decrypt(m_rawdata.data(), &ptlen, NULL, m_rawdata.data(),
             sz64, NULL, 0, m_nonce, m_key) != 0) {
     fprintf(stderr, "PWSfileV3::ReadHeader data decrypt failed\n");
     m_rawdata.clear();
